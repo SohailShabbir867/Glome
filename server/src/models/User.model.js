@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema(
       orderCount: { type: Number, default: 0 },
       totalSpent: { type: Number, default: 0 },
       lastOrderAt: Date,
+      winBackSentAt: Date, // automation guard: one win-back email per quarter
     },
 
     // Hashed refresh tokens, one per signed-in device. Rotated on every refresh.
