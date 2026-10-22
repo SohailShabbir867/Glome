@@ -61,7 +61,7 @@ const variant = z.object({
       .regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #14211d')
       .optional(),
   }),
-  stock: z.coerce.number().int().min(0).default(0),
+  stock: z.coerce.number().int().min(0).optional(),
   priceOverride: z.coerce.number().min(0).optional(),
 });
 
@@ -76,17 +76,17 @@ export const productBody = z.object({
   description: z.string().trim().min(10).max(5000),
   brand: z.string().trim().max(60).optional(),
   category: objectId,
-  audience: z.enum(['men', 'women', 'kids', 'unisex']).default('unisex'),
+  audience: z.enum(['men', 'women', 'kids', 'unisex']).optional(),
   price: z.coerce.number().min(0),
   costPrice: z.coerce.number().min(0).optional(),
-  discountPercent: z.coerce.number().min(0).max(90).default(0),
+  discountPercent: z.coerce.number().min(0).max(90).optional(),
   images: z.array(image).min(1, 'Add at least one image').max(10),
   variants: z.array(variant).min(1, 'Add at least one size and colour').max(60),
   specifications: z.record(z.string(), z.string()).optional(),
   tags: z.array(z.string().trim().toLowerCase()).max(20).optional(),
-  isFeatured: z.boolean().default(false),
-  isActive: z.boolean().default(true),
-  lowStockThreshold: z.coerce.number().int().min(0).default(5),
+  isFeatured: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  lowStockThreshold: z.coerce.number().int().min(0).optional(),
 });
 
 export const productUpdateBody = productBody.partial();
