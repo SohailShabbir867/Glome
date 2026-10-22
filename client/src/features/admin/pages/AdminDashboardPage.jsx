@@ -40,6 +40,7 @@ import AdminMessagesTab from '../components/AdminMessagesTab';
 import AdminReportsTab from '../components/AdminReportsTab';
 import AdminPaymentsTab from '../components/AdminPaymentsTab';
 import AdminDiscountsTab from '../components/AdminDiscountsTab';
+import AdminAutomationsTab from '../components/AdminAutomationsTab';
 import AdminSettingsTab from '../components/AdminSettingsTab';
 import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
 import CameraFeedCard from '@/features/security/components/CameraFeedCard';
@@ -246,6 +247,7 @@ export default function AdminDashboardPage() {
   if (activeTab === 'reports') return <AdminReportsTab />;
   if (activeTab === 'payments') return <AdminPaymentsTab />;
   if (activeTab === 'discounts') return <AdminDiscountsTab />;
+  if (activeTab === 'automations') return <AdminAutomationsTab />;
   if (activeTab === 'settings') return <AdminSettingsTab />;
 
   // Default: Overview Dashboard

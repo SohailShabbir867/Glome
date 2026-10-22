@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   X,
   Trash2,
+  Copy,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -104,6 +105,19 @@ export default function AdminProductsTab() {
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3000);
+  };
+
+  const handleCloneProduct = (product) => {
+    const cloned = {
+      ...product,
+      id: Date.now(),
+      name: `${product.name} (Copy)`,
+      sku: `${product.sku}-COPY`,
+      status: 'Draft',
+      stock: 0,
+    };
+    setProducts((prev) => [cloned, ...prev]);
+    showToast(`Cloned "${product.name}" successfully as draft (${cloned.sku}).`);
   };
 
   const handleAddProduct = (e) => {
@@ -310,6 +324,16 @@ export default function AdminProductsTab() {
                   </td>
                   <td className="py-4 px-5 text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCloneProduct(prod)}
+                        title={`Clone ${prod.name}`}
+                        aria-label={`Clone ${prod.name}`}
+                        className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-gray-500 hover:text-[#012D1D] hover:bg-emerald-50 transition-colors"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => handleDeleteProduct(prod.id, prod.name)}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Play,
   Pause,
@@ -25,8 +25,45 @@ export default function PlaybackTimelineTab({ cameras }) {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [timePosition, setTimePosition] = useState(480); // in minutes (08:00 AM)
   const [toastMessage, setToastMessage] = useState('');
+  const videoRef = useRef(null);
 
   const selectedCamera = cameras.find((c) => c.id === selectedCameraId) || cameras[0];
+
+  // Active playback ticker: advances scrubber time and keeps video in sync
+  useEffect(() => {
+    let timer;
+    if (isPlaying) {
+      if (videoRef.current) {
+        videoRef.current.playbackRate = playbackSpeed;
+        videoRef.current.play().catch(() => {});
+      }
+      timer = setInterval(() => {
+        setTimePosition((prev) => {
+          if (prev >= 1439) return 0;
+          return prev + 1;
+        });
+      }, 1000 / playbackSpeed);
+    } else {
+      if (videoRef.current) {
+        videoRef.current.pause();
+      }
+    }
+    return () => clearInterval(timer);
+  }, [isPlaying, playbackSpeed]);
+
+  const handlePlayRecording = (rec) => {
+    if (rec.cameraId) {
+      setSelectedCameraId(rec.cameraId);
+    }
+    // Parse time if applicable, e.g. 08:00 AM -> 480
+    if (rec.timeRange.includes('08:00')) setTimePosition(480);
+    else if (rec.timeRange.includes('02:00')) setTimePosition(840);
+    else if (rec.timeRange.includes('06:00')) setTimePosition(1080);
+    else if (rec.timeRange.includes('10:00')) setTimePosition(1320);
+    setIsPlaying(true);
+    setToastMessage(`Loaded archived evidence recording: "${rec.title}"`);
+    setTimeout(() => setToastMessage(''), 4000);
+  };
 
   const formatMinutesToTime = (mins) => {
     const h = Math.floor(mins / 60);
@@ -107,12 +144,23 @@ export default function PlaybackTimelineTab({ cameras }) {
         style={{ borderColor: 'rgba(255, 171, 105, 0.3)' }}
       >
         <div className="relative w-full h-[400px] sm:h-[480px] bg-stone-950 overflow-hidden flex items-center justify-center select-none">
-          {/* Main Simulated Stream */}
-          <img
-            src={selectedCamera?.image || '/images/hero-fashion-rack.jpg'}
-            alt="Playback Feed"
-            className="w-full h-full object-cover opacity-85 filter contrast-105"
-          />
+          {/* Main Simulated Stream Video or High-Res Fallback */}
+          {selectedCamera?.videoUrl ? (
+            <video
+              ref={videoRef}
+              src={selectedCamera.videoUrl}
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover opacity-85 filter contrast-105"
+            />
+          ) : (
+            <img
+              src={selectedCamera?.image || '/images/hero-fashion-rack.jpg'}
+              alt="Playback Feed"
+              className="w-full h-full object-cover opacity-85 filter contrast-105"
+            />
+          )}
 
           {/* CRT scanlines texture */}
           <div
@@ -336,15 +384,27 @@ export default function PlaybackTimelineTab({ cameras }) {
                     </div>
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleExportClip(rec.title)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-stone-100 transition-colors cursor-pointer"
-                      style={{ borderColor: BORDER, color: DK }}
-                    >
-                      <Download className="h-3.5 w-3.5 text-gray-500" />
-                      <span>MP4 Clip</span>
-                    </button>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handlePlayRecording(rec)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs hover:brightness-105 active:scale-98"
+                        style={{ backgroundColor: DK, color: '#ffffff' }}
+                      >
+                        <Play className="h-3.5 w-3.5" style={{ color: ACC }} />
+                        <span>Play Clip</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleExportClip(rec.title)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-stone-100 transition-colors cursor-pointer"
+                        style={{ borderColor: BORDER, color: DK }}
+                      >
+                        <Download className="h-3.5 w-3.5 text-gray-500" />
+                        <span>MP4 Clip</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

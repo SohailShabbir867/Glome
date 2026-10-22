@@ -55,3 +55,21 @@ body {
   color: #012D1D;
   -webkit-font-smoothing: antialiased;
 }
+
+.font-serif {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-sans {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Ensure strong contrast and crisp visibility for typography across dark and light surfaces */
+h1, h2, h3, h4, h5, h6 {
+  letter-spacing: -0.015em;
+}
+
+::selection {
+  background-color: #012D1D;
+  color: #FFAB69;
+}

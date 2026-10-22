@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -8,6 +9,8 @@ import {
   Award,
   Users,
   Package,
+  Play,
+  X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -72,6 +75,7 @@ const TEAM = [
 ];
 
 export default function AboutPage() {
+  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   return (
     <div className="min-h-screen bg-[#faf7f2]">
       {/* 1. Hero Section */}
@@ -171,7 +175,7 @@ export default function AboutPage() {
               </div>
             </motion.div>
 
-            {/* Local Imagery (5 cols) */}
+            {/* Local Imagery & Atelier Video Reel (5 cols) */}
             <motion.div
               initial={{ opacity: 0, x: 24 }}
               whileInView={{ opacity: 1, x: 0 }}
@@ -180,27 +184,58 @@ export default function AboutPage() {
               className="lg:col-span-5 relative"
             >
               <div className="relative overflow-hidden rounded-3xl shadow-xl border-4 border-white bg-stone-200">
-                <img
-                  src="/images/about-story.jpg"
-                  alt="Glome studio and wardrobe collection"
-                  className="h-[380px] sm:h-[440px] w-full object-cover hover:scale-103 transition-transform duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
-
-                {/* Floating Glass Tag */}
-                <div className="absolute bottom-5 inset-x-5 flex items-center justify-between rounded-2xl bg-white/95 backdrop-blur-md px-4 py-3 shadow-lg border border-white/60">
-                  <div className="flex flex-col">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#708077]">
-                      Curated In-House
-                    </span>
-                    <span className="text-xs font-bold text-[#14211d]">
-                      Ethical Studio &amp; Atelier
-                    </span>
+                {isPlayingVideo ? (
+                  <div className="relative h-[380px] sm:h-[440px] w-full bg-black">
+                    <video
+                      src="/videos/store-surveillance-1.mp4"
+                      autoPlay
+                      controls
+                      loop
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsPlayingVideo(false)}
+                      className="absolute top-4 right-4 z-20 rounded-full bg-black/80 hover:bg-black text-white p-2 shadow-lg transition-transform hover:scale-105 cursor-pointer"
+                      title="Close video reel"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                  <span className="rounded-full bg-[#0b3b2c] px-3 py-1 text-[11px] font-bold text-white">
-                    Est. 2021
-                  </span>
-                </div>
+                ) : (
+                  <div className="relative group">
+                    <img
+                      src="/images/about-story.jpg"
+                      alt="Glome studio and wardrobe collection"
+                      className="h-[380px] sm:h-[440px] w-full object-cover group-hover:scale-104 transition-transform duration-700"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setIsPlayingVideo(true)}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/95 text-[#012D1D] font-bold text-xs shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                      >
+                        <Play className="h-4 w-4 text-[#8E4E14] fill-[#8E4E14]" />
+                        <span>Watch Atelier Film</span>
+                      </button>
+                    </div>
+
+                    {/* Floating Glass Tag */}
+                    <div className="absolute bottom-5 inset-x-5 flex items-center justify-between rounded-2xl bg-white/95 backdrop-blur-md px-4 py-3 shadow-lg border border-white/60">
+                      <div className="flex flex-col">
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-[#708077]">
+                          Curated In-House
+                        </span>
+                        <span className="text-xs font-bold text-[#14211d]">
+                          Ethical Studio &amp; Atelier
+                        </span>
+                      </div>
+                      <span className="rounded-full bg-[#0b3b2c] px-3 py-1 text-[11px] font-bold text-white">
+                        Est. 2021
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>

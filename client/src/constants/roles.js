@@ -69,6 +69,7 @@ export const DASHBOARD_MODULES = [
   { id: 'reports', label: 'Analytics & Financial Reports', category: 'Finance & Analytics' },
   { id: 'payments', label: 'Payments & Transactions', category: 'Finance & Analytics' },
   { id: 'discounts', label: 'Discounts & Promo Coupons', category: 'Marketing' },
+  { id: 'automations', label: 'Marketing Automations & Background Jobs', category: 'Marketing' },
   { id: 'staff', label: 'Staff Roles & Permissions', category: 'Administration', superAdminOnly: true },
   { id: 'settings', label: 'Store & Platform Settings', category: 'Administration' },
 ];
@@ -89,6 +90,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'reports',
     'payments',
     'discounts',
+    'automations',
     'staff',
     'settings',
   ],
@@ -107,6 +109,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'reports',
     'payments',
     'discounts',
+    'automations',
     'settings',
   ],
   [ROLES.SECURITY]: [

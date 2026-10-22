@@ -27,6 +27,7 @@ import {
   Camera,
   Film,
   Server,
+  Workflow,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -83,6 +84,7 @@ export default function DashboardLayout({ title: _title }) {
     { label: 'Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' },
     { label: 'Payments', path: '/admin?tab=payments', icon: CreditCard, permissionKey: 'payments' },
     { label: 'Discounts', path: '/admin?tab=discounts', icon: Percent, permissionKey: 'discounts' },
+    { label: 'Automations', path: '/admin?tab=automations', icon: Workflow, permissionKey: 'automations' },
     { label: 'Settings', path: '/admin?tab=settings', icon: Settings, permissionKey: 'settings' },
   ];
 

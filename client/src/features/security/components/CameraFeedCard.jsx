@@ -28,6 +28,7 @@ export default function CameraFeedCard({
   const [showPtz, setShowPtz] = useState(false);
   const [snapshotTaken, setSnapshotTaken] = useState(false);
   const [showAiBoxes, setShowAiBoxes] = useState(true);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   // Live ticking clock with milliseconds for authentic CCTV feel
   useEffect(() => {
@@ -107,7 +108,7 @@ export default function CameraFeedCard({
           )}
         </AnimatePresence>
 
-        {/* Scaled & Panned Simulated Stream Image */}
+        {/* Scaled & Panned Stream Video Feed or High-Res Fallback */}
         <div
           className="w-full h-full transition-transform duration-200 ease-out"
           style={{
@@ -115,14 +116,26 @@ export default function CameraFeedCard({
             filter: getFilterStyle(),
           }}
         >
-          <img
-            src={camera.image}
-            alt={camera.name}
-            className="w-full h-full object-cover opacity-90 filter contrast-105 brightness-95"
-            onError={(e) => {
-              e.currentTarget.src = '/images/hero-fashion-rack.jpg';
-            }}
-          />
+          {camera.videoUrl && !videoFailed ? (
+            <video
+              src={camera.videoUrl}
+              autoPlay
+              loop
+              muted={!isAudioActive}
+              playsInline
+              onError={() => setVideoFailed(true)}
+              className="w-full h-full object-cover opacity-90 filter contrast-105 brightness-95"
+            />
+          ) : (
+            <img
+              src={camera.image}
+              alt={camera.name}
+              className="w-full h-full object-cover opacity-90 filter contrast-105 brightness-95"
+              onError={(e) => {
+                e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+              }}
+            />
+          )}
         </div>
 
         {/* Phosphor Night Vision Green Scanline Tint Overlay */}
