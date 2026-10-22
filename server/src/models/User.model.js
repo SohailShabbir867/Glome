@@ -42,7 +42,6 @@ const userSchema = new mongoose.Schema(
 
     // Marketing consent. Order emails are transactional and always sent.
     marketingOptIn: { type: Boolean, default: true },
-    unsubscribeToken: { type: String, select: false },
 
     // Customer value, kept up to date whenever an order is placed or delivered.
     // Lets segments ("VIP", "inactive") and the customers table stay fast.
@@ -90,7 +89,6 @@ userSchema.set('toJSON', {
     delete ret.refreshTokens;
     delete ret.passwordResetToken;
     delete ret.passwordResetExpires;
-    delete ret.unsubscribeToken;
     delete ret.__v;
     return ret;
   },

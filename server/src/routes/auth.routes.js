@@ -1,0 +1,33 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { validate } from '../middlewares/validate.middleware.js';
+import { protect } from '../middlewares/auth.middleware.js';
+import * as ctrl from '../controllers/auth.controller.js';
+import * as v from '../validators/auth.validator.js';
+
+const router = Router();
+
+// Brute-force protection for the endpoints attackers like to hammer.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many attempts, please try again in a few minutes' },
+});
+
+router.post('/register', authLimiter, validate({ body: v.registerBody }), ctrl.register);
+router.post('/login', authLimiter, validate({ body: v.loginBody }), ctrl.login);
+router.post('/refresh', ctrl.refresh);
+router.post('/logout', ctrl.logout);
+router.post('/forgot-password', authLimiter, validate({ body: v.forgotBody }), ctrl.forgotPassword);
+router.post('/reset-password', authLimiter, validate({ body: v.resetBody }), ctrl.resetPassword);
+router.post(
+  '/change-password',
+  protect,
+  validate({ body: v.changePasswordBody }),
+  ctrl.changePassword,
+);
+router.get('/me', protect, ctrl.me);
+
+export default router;
