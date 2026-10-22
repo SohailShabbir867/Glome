@@ -1,57 +1,176 @@
 @import 'tailwindcss';
 
-/* Glome Design System
-   Rich deep forest green + warm linen cream + warm terracotta/caramel gold + editorial serif */
+/* Glome design system
+   Deep forest green + warm linen + caramel, with an editorial serif for headings.
+   Semantic colours (success/warning/danger/info) are tuned to sit well on the cream surface. */
 @theme {
-  --color-forest: #012D1D;
+  --color-forest: #012d1d;
   --color-forest-dark: #012015;
   --color-forest-deep: #011810;
   --color-forest-light: #024a2e;
   --color-forest-subtle: #023823;
 
-  --color-cream: #F7F4EF;
+  --color-cream: #f7f4ef;
   --color-cream-surface: #f2eee7;
   --color-cream-card: #ffffff;
 
-  --color-caramel: #8E4E14;
+  --color-caramel: #8e4e14;
   --color-caramel-hover: #733e0f;
   --color-caramel-light: #fff5ee;
 
-  --color-gold: #FFAB69;
+  --color-gold: #ffab69;
   --color-gold-light: #ffd4b3;
 
-  --color-ink: #012D1D;
+  --color-ink: #012d1d;
   --color-ink-muted: #596b63;
-  --color-ink-light: #8a9c94;
-  --color-line: #E8E2D9;
+  --color-ink-light: #6f8179;
+  --color-line: #e8e2d9;
   --color-line-dark: #194a3a;
 
-  /* RoomBridge Matching Design Tokens */
-  --color-dk: #012D1D;
-  --color-btn: #8E4E14;
-  --color-acc: #FFAB69;
-  --color-cr: #F7F4EF;
-  --color-border-warm: #E8E2D9;
+  --color-success: #1f7a4d;
+  --color-success-soft: #e4f3ea;
+  --color-warning: #9a6200;
+  --color-warning-soft: #fdf0d5;
+  --color-danger: #b3362b;
+  --color-danger-soft: #fbe7e4;
+  --color-info: #2c5d8f;
+  --color-info-soft: #e5eef8;
+
+  /* Chart series, picked to stay distinguishable and to keep contrast on white */
+  --color-chart-1: #0b3b2c;
+  --color-chart-2: #c26b1e;
+  --color-chart-3: #4f9d8a;
+  --color-chart-4: #d9a21f;
+  --color-chart-5: #4a6fa5;
+  --color-chart-6: #8c5a7b;
+
+  /* Legacy aliases used by the storefront sections */
+  --color-dk: #012d1d;
+  --color-btn: #8e4e14;
+  --color-acc: #ffab69;
+  --color-cr: #f7f4ef;
+  --color-border-warm: #e8e2d9;
 
   --font-serif: 'Playfair Display', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(1 45 29 / 0.04), 0 4px 16px rgb(1 45 29 / 0.05);
+  --shadow-pop: 0 12px 40px rgb(1 45 29 / 0.16);
 }
 
 :root {
-  --dk: #012D1D;
-  --btn: #8E4E14;
-  --acc: #FFAB69;
-  --cr: #F7F4EF;
-  --border-warm: #E8E2D9;
+  --dk: #012d1d;
+  --btn: #8e4e14;
+  --acc: #ffab69;
+  --cr: #f7f4ef;
+  --border-warm: #e8e2d9;
 }
 
 html {
   scroll-behavior: smooth;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background-color: #F7F4EF;
-  color: #012D1D;
+  background-color: #f7f4ef;
+  color: #012d1d;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Keyboard focus is always visible; mouse clicks do not draw a ring. */
+:focus-visible {
+  outline: 2px solid #8e4e14;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Numbers in tables and KPIs line up in columns. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slim scrollbars inside dashboards */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cdc5b8 transparent;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #ebe6dd;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+/* Marquee for the announcement bar */
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.anim-drawer {
+  animation: slide-in-right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.anim-fade {
+  animation: fade-in 0.2s ease-out;
+}
+.anim-pop {
+  animation: rise-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* People who ask their system for less motion get none of the above. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print: invoices and reports should not print navigation */
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }
