@@ -64,6 +64,9 @@ export default function ProductCard({ product, onQuickView }) {
               src={displayImage}
               alt={product.name}
               loading="lazy"
+              onError={(e) => {
+                e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+              }}
               className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-106"
             />
           </Link>

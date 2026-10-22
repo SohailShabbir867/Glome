@@ -119,6 +119,9 @@ export default function CameraFeedCard({
             src={camera.image}
             alt={camera.name}
             className="w-full h-full object-cover opacity-90 filter contrast-105 brightness-95"
+            onError={(e) => {
+              e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+            }}
           />
         </div>
 

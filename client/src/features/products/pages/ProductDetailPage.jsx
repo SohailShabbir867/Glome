@@ -178,6 +178,9 @@ export default function ProductDetailPage() {
                         src={img}
                         alt={`${product.name} thumbnail ${idx + 1}`}
                         className="h-full w-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+                        }}
                       />
                     </button>
                   );
@@ -195,6 +198,9 @@ export default function ProductDetailPage() {
               <img
                 src={activeImage}
                 alt={product.name}
+                onError={(e) => {
+                  e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+                }}
                 style={{
                   transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
                   transform: isZoomed ? 'scale(2.4)' : 'scale(1)',
