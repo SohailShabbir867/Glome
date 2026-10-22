@@ -1,354 +1,180 @@
-import { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
-import {
-  Search,
-  Heart,
-  ShoppingBag,
-  User,
-  ChevronDown,
-  Menu,
-  X,
-  Sparkles,
-  ArrowRight,
-  LogOut,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { selectCurrentUser, clearCredentials } from '@/features/auth/authSlice';
-import { selectCartCount, selectWishlist } from '@/features/cart/cartSlice';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
+import { Heart, LayoutDashboard, LogOut, Menu, Package, Search, ShoppingBag, User } from 'lucide-react';
+import { toast } from 'sonner';
+import { Drawer } from '@/components/ui';
+import { logoutThunk, selectCurrentUser } from '@/features/auth/authSlice';
+import { openDrawer, selectCartCount } from '@/features/cart/cartSlice';
+import { HOME_BY_ROLE, ROLE_LABELS, isStaff } from '@/constants/roles';
 
-const NAV_ITEMS = [
-  { label: 'Home', href: '/' },
-  { label: 'Shop', href: '/shop' },
-  { label: 'About', href: '/about' },
-  { label: 'Contact', href: '/contact' },
-  { label: 'Sale', href: '/shop?filter=sale', isBadge: true },
+const NAV = [
+  { label: 'New', to: '/shop?sort=newest' },
+  { label: 'Women', to: '/women' },
+  { label: 'Men', to: '/men' },
+  { label: 'Shoes', to: '/shoes' },
+  { label: 'Accessories', to: '/accessories' },
+  { label: 'Sale', to: '/shop?filter=sale', accent: true },
 ];
 
 export default function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-
-  const location = useLocation();
-  const navigate = useNavigate();
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
   const user = useSelector(selectCurrentUser);
-  const cartCount = useSelector(selectCartCount);
-  const wishlist = useSelector(selectWishlist);
+  const count = useSelector(selectCartCount);
 
-  // Track window scroll to switch button dynamically
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const userRef = useRef(null);
+
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 280);
+    setMenuOpen(false);
+    setUserOpen(false);
+  }, [location.pathname, location.search]);
+
+  // Close the account menu on outside click or Escape.
+  useEffect(() => {
+    if (!userOpen) return undefined;
+    const onDown = (e) => userRef.current && !userRef.current.contains(e.target) && setUserOpen(false);
+    const onKey = (e) => e.key === 'Escape' && setUserOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [userOpen]);
 
-  // Close menus on route navigation
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setUserDropdownOpen(false);
-  }, [location.pathname]);
+  const search = (e) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (q) {
+      navigate(`/shop?q=${encodeURIComponent(q)}`);
+      setQuery('');
+    }
+  };
 
-  const handleLogout = () => {
-    dispatch(clearCredentials());
-    setUserDropdownOpen(false);
+  const logout = async () => {
+    await dispatch(logoutThunk());
+    queryClient.clear();
+    toast.success('You are signed out');
+    navigate('/');
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-gray-100">
-      {/* Main Classical Navbar */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4 lg:gap-8">
-        {/* Brand Logo - GLOME */}
-        <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0b3b2c] text-white shadow-sm group-hover:bg-[#124e3b] transition-colors">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-serif text-2xl font-extrabold tracking-tight text-[#0b3b2c] leading-none">
-              GLOME
-            </span>
-            <span className="text-[9px] uppercase tracking-[0.22em] text-[#708077] font-semibold mt-0.5">
-              Online Mall
-            </span>
-          </div>
-        </Link>
+    <header className="sticky top-0 z-50 border-b border-line bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
+        <button onClick={() => setMenuOpen(true)} aria-label="Open menu" className="-ml-2 grid h-11 w-11 place-items-center rounded-full hover:bg-forest/5 lg:hidden">
+          <Menu className="h-6 w-6 text-forest" />
+        </button>
 
-        {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-6 xl:gap-8 shrink-0">
-          {NAV_ITEMS.map((item) => {
-            const isActive = location.pathname === item.href;
-            return (
-              <Link
-                key={item.label}
-                to={item.href}
-                className={`whitespace-nowrap text-sm font-medium transition-colors py-2 flex items-center gap-1.5 ${
-                  isActive ? 'text-[#0b3b2c] font-semibold' : 'text-[#14211d] hover:text-[#0b3b2c]'
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.isBadge && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-[9px] font-bold text-white uppercase tracking-wider">
-                    Hot
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+        <Link to="/" className="font-serif text-3xl font-extrabold tracking-tight text-forest" aria-label="Glome home">Glome</Link>
+
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          {NAV.map((n) => (
+            <NavLink
+              key={n.label}
+              to={n.to}
+              className={({ isActive }) =>
+                `flex h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors ${
+                  n.accent ? 'text-caramel hover:bg-caramel-light' : isActive && !n.to.includes('?') ? 'bg-forest/[0.07] text-forest' : 'text-forest hover:bg-forest/5'
+                }`
+              }
+            >
+              {n.label}
+            </NavLink>
+          ))}
         </nav>
 
-        {/* Right Section: Search Bar, Wishlist, Cart & Dynamic Auth CTA */}
-        <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
-          {/* Search Box */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (searchQuery.trim()) {
-                navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
-              }
-            }}
-            className="relative hidden md:block w-44 lg:w-52 xl:w-60"
-          >
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search products..."
-              className="w-full rounded-full border border-gray-200 bg-[#f8f9fa] py-2 pl-3.5 pr-8 text-xs text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none transition-all"
-            />
-            <button
-              type="submit"
-              aria-label="Submit search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-[#0b3b2c] transition-colors"
-            >
-              <Search className="h-3.5 w-3.5" />
-            </button>
-          </form>
+        <form onSubmit={search} role="search" className="relative ml-auto hidden max-w-xs flex-1 md:block">
+          <label htmlFor="site-search" className="sr-only">Search products</label>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-light" aria-hidden />
+          <input
+            id="site-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search shoes, shirts, brands"
+            className="h-11 w-full rounded-full border border-line bg-cream pl-10 pr-4 text-sm placeholder:text-ink-light focus:border-forest focus:bg-white focus:outline-none focus:ring-2 focus:ring-forest/15"
+          />
+        </form>
 
-          {/* Wishlist Icon */}
-          <Link
-            to="/wishlist"
-            aria-label="Wishlist"
-            className="relative p-2 text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors hidden sm:flex"
-          >
-            <Heart className="h-5 w-5" />
-            {wishlist.length > 0 && (
-              <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#cf7a3a] px-1 text-[9px] font-bold text-white shadow-xs">
-                {wishlist.length}
-              </span>
-            )}
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
+          <Link to="/shop" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full hover:bg-forest/5 md:hidden">
+            <Search className="h-5 w-5 text-forest" />
           </Link>
-
-          {/* Cart Icon with badge */}
-          <Link
-            to="/cart"
-            aria-label="Cart"
-            className="relative p-2 text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors"
-          >
-            <ShoppingBag className="h-5 w-5" />
-            {cartCount > 0 && (
-              <motion.span
-                key={cartCount}
-                initial={{ scale: 0.6 }}
-                animate={{ scale: 1 }}
-                className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0b3b2c] px-1 text-[9px] font-bold text-white shadow-xs"
-              >
-                {cartCount}
-              </motion.span>
-            )}
+          <Link to="/account/wishlist" aria-label="Wishlist" className="hidden h-11 w-11 place-items-center rounded-full hover:bg-forest/5 sm:grid">
+            <Heart className="h-5 w-5 text-forest" />
           </Link>
+          <button onClick={() => dispatch(openDrawer())} aria-label={`Open bag, ${count} item${count === 1 ? '' : 's'}`} className="relative grid h-11 w-11 place-items-center rounded-full hover:bg-forest/5">
+            <ShoppingBag className="h-5 w-5 text-forest" />
+            {count > 0 && (
+              <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-caramel px-1 text-xs font-bold text-white tabular">{count}</span>
+            )}
+          </button>
 
-          {/* User Auth CTA Logic:
-              - If user is logged in -> Profile Avatar & dropdown
-              - If NOT logged in:
-                - At top of page -> Show "Sign In" button
-                - When scrolled down -> Show "Get Started" / "Shop Now" button */}
           {user ? (
-            <div className="relative">
+            <div className="relative" ref={userRef}>
               <button
-                type="button"
-                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                className="flex items-center gap-2 p-1.5 rounded-full hover:bg-gray-100 transition-colors"
+                onClick={() => setUserOpen((o) => !o)}
+                aria-haspopup="menu"
+                aria-expanded={userOpen}
+                aria-label="Account menu"
+                className="ml-1 grid h-11 w-11 place-items-center rounded-full bg-forest text-sm font-bold text-white hover:bg-forest-light"
               >
-                <div className="h-8 w-8 rounded-full bg-[#0b3b2c] text-white flex items-center justify-center text-xs font-bold uppercase">
-                  {user.name ? user.name[0] : 'U'}
-                </div>
-                <span className="hidden sm:inline text-xs font-semibold text-[#14211d]">
-                  {user.name?.split(' ')[0]}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 text-gray-500 hidden sm:inline" />
+                {user.name[0].toUpperCase()}
               </button>
-
-              <AnimatePresence>
-                {userDropdownOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
-                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-white shadow-xl border border-gray-100 py-2 z-50 text-xs"
-                  >
-                    <div className="px-4 py-2 border-b border-gray-100">
-                      <div className="font-semibold text-gray-900">{user.name}</div>
-                      <div className="text-gray-400 truncate">{user.email}</div>
-                    </div>
-                    <Link
-                      to={user.role === 'admin' ? '/admin' : '/orders'}
-                      className="block px-4 py-2.5 text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                      Dashboard
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full text-left px-4 py-2.5 text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Sign Out
+              {userOpen && (
+                <div role="menu" className="anim-pop absolute right-0 top-14 w-64 overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
+                  <div className="border-b border-line px-4 py-3">
+                    <p className="truncate font-semibold text-forest">{user.name}</p>
+                    <p className="truncate text-xs text-ink-muted">{user.email} · {ROLE_LABELS[user.role]}</p>
+                  </div>
+                  <div className="p-1.5">
+                    {isStaff(user) && <MenuLink to={HOME_BY_ROLE[user.role]} icon={LayoutDashboard}>Open dashboard</MenuLink>}
+                    <MenuLink to="/account/orders" icon={Package}>My orders</MenuLink>
+                    <MenuLink to="/account/wishlist" icon={Heart}>Wishlist</MenuLink>
+                    <MenuLink to="/account/profile" icon={User}>Profile</MenuLink>
+                    <button role="menuitem" onClick={logout} className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-danger-soft">
+                      <LogOut className="h-4 w-4" aria-hidden /> Sign out
                     </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <AnimatePresence mode="wait">
-                {isScrolled ? (
-                  <motion.div
-                    key="get-started-cta"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Link
-                      to="/shop"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0b3b2c] hover:bg-[#124e3b] px-4.5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:scale-103 active:scale-97"
-                    >
-                      <span>Get Started</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="login-cta"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Link
-                      to="/login"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#0b3b2c] text-[#0b3b2c] hover:bg-[#0b3b2c] hover:text-white px-4 py-1.5 sm:px-4.5 sm:py-2 text-xs font-semibold transition-all hover:shadow-xs active:scale-97"
-                    >
-                      <User className="h-3.5 w-3.5" />
-                      <span>Sign In</span>
-                    </Link>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <Link to="/login" className="ml-1 hidden h-11 items-center rounded-full bg-forest px-5 text-sm font-semibold text-white hover:bg-forest-light sm:inline-flex">Sign in</Link>
           )}
-
-          {/* Mobile hamburger */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Open menu"
-            className="lg:hidden p-2 text-[#14211d] hover:bg-gray-100 rounded-lg transition-colors ml-1"
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden border-t border-gray-100 bg-white px-5 py-5 space-y-4"
-          >
-            {/* Search */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (searchQuery.trim()) {
-                  navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
-                  setMobileMenuOpen(false);
-                }
-              }}
-              className="relative"
-            >
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search products..."
-                className="w-full rounded-full border border-gray-200 bg-[#f8f9fa] py-2 pl-4 pr-10 text-xs text-[#14211d] focus:border-[#0b3b2c] focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Submit mobile search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-[#0b3b2c]"
-              >
-                <Search className="h-3.5 w-3.5" />
-              </button>
-            </form>
-
-            {/* Links */}
-            <nav className="flex flex-col space-y-1 pt-1">
-              {NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between text-sm font-medium py-2 px-3 rounded-lg text-[#14211d] hover:bg-gray-50 hover:text-[#0b3b2c]"
-                >
-                  <span>{item.label}</span>
-                  {item.isBadge && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500 text-[10px] font-bold text-white">
-                      HOT
-                    </span>
-                  )}
-                </Link>
-              ))}
-            </nav>
-
-            {/* Auth and Bag in Mobile Drawer */}
-            <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-              <Link
-                to="/cart"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-[#0b3b2c] hover:bg-gray-50 px-2.5 py-1.5 rounded-lg"
-              >
-                <ShoppingBag className="h-4 w-4" />
-                <span>Bag ({cartCount})</span>
-              </Link>
-              <Link
-                to="/wishlist"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-[#0b3b2c] px-2.5 py-1.5 rounded-lg"
-              >
-                <Heart className="h-4 w-4" />
-                <span>Saved</span>
-              </Link>
-              <Link
-                to={user ? (user.role === 'admin' ? '/admin' : '/orders') : '/login'}
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0b3b2c] px-3.5 py-2 text-xs font-semibold text-white shadow-xs"
-              >
-                <User className="h-3.5 w-3.5" />
-                <span>{user ? user.name?.split(' ')[0] : 'Sign In'}</span>
-              </Link>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" side="left" width="max-w-xs">
+        <nav aria-label="Mobile" className="p-4">
+          <form onSubmit={search} role="search" className="mb-4">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products" aria-label="Search products" className="h-12 w-full rounded-full border border-line bg-cream px-5 text-sm focus:border-forest focus:outline-none" />
+          </form>
+          <ul>
+            {NAV.map((n) => (
+              <li key={n.label}>
+                <Link to={n.to} className={`flex h-12 items-center rounded-xl px-3 text-base font-semibold hover:bg-forest/5 ${n.accent ? 'text-caramel' : 'text-forest'}`}>{n.label}</Link>
+              </li>
+            ))}
+            <li><Link to="/account/wishlist" className="flex h-12 items-center rounded-xl px-3 text-base font-semibold text-forest hover:bg-forest/5">Wishlist</Link></li>
+          </ul>
+          {!user && <Link to="/login" className="mt-4 flex h-12 items-center justify-center rounded-full bg-forest text-sm font-semibold text-white">Sign in or create account</Link>}
+        </nav>
+      </Drawer>
     </header>
+  );
+}
+
+function MenuLink({ to, icon: Icon, children }) {
+  return (
+    <Link role="menuitem" to={to} className="flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-forest hover:bg-cream">
+      <Icon className="h-4 w-4 text-ink-muted" aria-hidden /> {children}
+    </Link>
   );
 }

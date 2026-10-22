@@ -1,0 +1,63 @@
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2 } from 'lucide-react';
+import { Button, Card, PageLoader } from '@/components/ui';
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
+
+export default function OrderSuccessPage() {
+  const { id } = useParams();
+  const { state } = useLocation();
+  // The order arrives with the navigation; reloading the page fetches it again.
+  const { data } = useQuery({
+    queryKey: ['orders', id],
+    queryFn: async () => (await get(`/orders/mine/${id}`)).data,
+    initialData: state?.order,
+  });
+
+  if (!data) return <PageLoader />;
+  const bank = data.payment.method === 'bank_transfer';
+
+  return (
+    <main id="main" className="min-h-screen bg-cream px-4 py-14">
+      <div className="mx-auto max-w-xl text-center">
+        <CheckCircle2 className="mx-auto h-14 w-14 text-success" aria-hidden />
+        <h1 className="mt-4 font-serif text-4xl font-bold text-forest">Thank you for your order</h1>
+        <p className="mt-2 text-ink-muted">
+          Order <strong className="text-forest">{data.orderNumber}</strong> is confirmed. We sent the details to your email.
+        </p>
+
+        <Card className="mt-8 text-left">
+          <ul className="divide-y divide-line">
+            {data.items.map((i) => (
+              <li key={i._id} className="flex items-center gap-3 py-3">
+                <img src={i.image} alt="" className="h-14 w-14 rounded-lg bg-cream-surface object-cover" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-forest">{i.name}</p>
+                  <p className="text-xs text-ink-muted">{[i.color, i.size].filter(Boolean).join(' · ')} · Qty {i.quantity}</p>
+                </div>
+                <p className="text-sm font-semibold tabular text-forest">{money(i.price * i.quantity)}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex justify-between border-t border-line pt-4 text-base font-bold text-forest">
+            <span>Total</span>
+            <span className="tabular">{money(data.total)}</span>
+          </div>
+          <p className="mt-4 text-sm text-ink-muted">
+            Delivering to {data.shippingAddress.fullName}, {data.shippingAddress.line1}, {data.shippingAddress.city}.{' '}
+            {bank ? 'Transfer the amount using the bank details in your email and we will ship as soon as it arrives.' : 'You pay the courier when it arrives.'}
+          </p>
+        </Card>
+
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Button to={`/account/orders/${data._id}`} size="lg">Track your order</Button>
+          <Button to="/shop" variant="outline" size="lg">Keep shopping</Button>
+        </div>
+        <p className="mt-6 text-sm text-ink-muted">
+          Questions? <Link to="/contact" className="font-semibold text-caramel hover:underline">Contact us</Link>
+        </p>
+      </div>
+    </main>
+  );
+}

@@ -1,145 +1,73 @@
 import { createSlice } from '@reduxjs/toolkit';
 
-// Load initial cart and wishlist from localStorage if available
-const loadInitialState = () => {
+const STORAGE_KEY = 'glome_bag_v2';
+export const MAX_QTY = 20;
+
+const load = () => {
   try {
-    const savedCart = localStorage.getItem('glome_cart');
-    const savedWishlist = localStorage.getItem('glome_wishlist');
-    return {
-      items: savedCart ? JSON.parse(savedCart) : [],
-      wishlist: savedWishlist ? JSON.parse(savedWishlist) : [],
-      lastAddedItem: null,
-    };
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return {
-      items: [],
-      wishlist: [],
-      lastAddedItem: null,
-    };
+    return [];
   }
 };
 
-const initialState = loadInitialState();
+export const persistCart = (items) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Storage can be blocked (private mode). The bag still works for this visit.
+  }
+};
 
-export const cartSlice = createSlice({
+// A bag line is identified by product + variant (one size/colour of a product).
+// Display fields are copied in so the bag renders instantly, even offline.
+// The server re-prices everything at checkout, so these prices are never trusted.
+const same = (a, b) => a.productId === b.productId && a.variantId === b.variantId;
+
+const slice = createSlice({
   name: 'cart',
-  initialState,
+  initialState: { items: load(), justAdded: null, drawerOpen: false },
   reducers: {
-    addToCart: (state, action) => {
-      const { product, selectedSize, selectedColor, quantity = 1 } = action.payload;
-      const size = selectedSize || product.sizes?.[0] || 'Standard';
-      const color = selectedColor || product.colors?.[0]?.name || 'Standard';
-
-      const existingIndex = state.items.findIndex(
-        (item) => item.id === product.id && item.size === size && item.color === color
-      );
-
-      if (existingIndex >= 0) {
-        state.items[existingIndex].quantity += quantity;
-      } else {
-        state.items.push({
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          image: product.image,
-          size,
-          color,
-          brand: product.brand,
-          quantity,
-        });
-      }
-
-      state.lastAddedItem = {
-        name: product.name,
-        price: product.price,
-        size,
-        color,
-        timestamp: Date.now(),
-      };
-
-      try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
-      } catch {
-        // Ignore storage write issues
-      }
+    addItem: (state, { payload }) => {
+      const { quantity = 1, ...line } = payload;
+      const existing = state.items.find((i) => same(i, line));
+      const max = Math.min(MAX_QTY, line.stock ?? MAX_QTY);
+      if (existing) existing.quantity = Math.min(existing.quantity + quantity, max);
+      else state.items.push({ ...line, quantity: Math.min(quantity, max) });
+      state.justAdded = { name: line.name, image: line.image, size: line.size, color: line.color, at: Date.now() };
+      state.drawerOpen = true;
     },
-    removeFromCart: (state, action) => {
-      const { id, size, color } = action.payload;
-      state.items = state.items.filter(
-        (item) => !(item.id === id && item.size === size && item.color === color)
-      );
-      try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
-      } catch {
-        // Ignore
-      }
+    removeItem: (state, { payload }) => {
+      state.items = state.items.filter((i) => !same(i, payload));
     },
-    updateQuantity: (state, action) => {
-      const { id, size, color, quantity } = action.payload;
-      const item = state.items.find(
-        (i) => i.id === id && i.size === size && i.color === color
-      );
-      if (item) {
-        if (quantity <= 0) {
-          state.items = state.items.filter(
-            (i) => !(i.id === id && i.size === size && i.color === color)
-          );
-        } else {
-          item.quantity = quantity;
-        }
-      }
-      try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
-      } catch {
-        // Ignore
-      }
+    setQuantity: (state, { payload }) => {
+      const item = state.items.find((i) => same(i, payload));
+      if (!item) return;
+      if (payload.quantity <= 0) state.items = state.items.filter((i) => !same(i, payload));
+      else item.quantity = Math.min(payload.quantity, MAX_QTY, item.stock ?? MAX_QTY);
     },
-    toggleWishlist: (state, action) => {
-      const product = action.payload;
-      const existsIndex = state.wishlist.findIndex((id) => id === product.id);
-      if (existsIndex >= 0) {
-        state.wishlist.splice(existsIndex, 1);
-      } else {
-        state.wishlist.push(product.id);
-      }
-      try {
-        localStorage.setItem('glome_wishlist', JSON.stringify(state.wishlist));
-      } catch {
-        // Ignore
-      }
-    },
-    clearLastAdded: (state) => {
-      state.lastAddedItem = null;
+    replaceItems: (state, { payload }) => {
+      state.items = payload;
     },
     clearCart: (state) => {
       state.items = [];
-      state.lastAddedItem = null;
-      try {
-        localStorage.removeItem('glome_cart');
-      } catch {
-        // Ignore
-      }
+      state.justAdded = null;
+    },
+    closeDrawer: (state) => {
+      state.drawerOpen = false;
+    },
+    openDrawer: (state) => {
+      state.drawerOpen = true;
     },
   },
 });
 
-export const {
-  addToCart,
-  removeFromCart,
-  updateQuantity,
-  toggleWishlist,
-  clearLastAdded,
-  clearCart,
-} = cartSlice.actions;
+export const { addItem, removeItem, setQuantity, replaceItems, clearCart, closeDrawer, openDrawer } = slice.actions;
+export default slice.reducer;
 
-export const selectCartItems = (state) => state.cart?.items || [];
-export const selectCartCount = (state) =>
-  state.cart?.items?.reduce((total, item) => total + item.quantity, 0) || 0;
-export const selectCartSubtotal = (state) =>
-  state.cart?.items?.reduce((total, item) => total + item.price * item.quantity, 0) || 0;
-export const selectWishlist = (state) => state.cart?.wishlist || [];
-export const selectIsWishlisted = (id) => (state) =>
-  state.cart?.wishlist?.includes(id) || false;
-export const selectLastAddedItem = (state) => state.cart?.lastAddedItem;
-
-export default cartSlice.reducer;
+export const selectCartItems = (state) => state.cart.items;
+export const selectCartCount = (state) => state.cart.items.reduce((n, i) => n + i.quantity, 0);
+export const selectCartSubtotal = (state) => state.cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
+export const selectDrawerOpen = (state) => state.cart.drawerOpen;
+export const selectJustAdded = (state) => state.cart.justAdded;
