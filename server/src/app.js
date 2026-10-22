@@ -9,6 +9,7 @@ import rateLimit from 'express-rate-limit';
 
 import { env, isProduction } from './config/env.js';
 import routes from './routes/index.js';
+import { UPLOAD_DIR } from './routes/upload.routes.js';
 import { notFound, errorHandler } from './middlewares/error.middleware.js';
 
 const app = express();
@@ -16,7 +17,8 @@ const app = express();
 // Needed when running behind Nginx / a cloud proxy so rate limiting sees the real IP.
 if (isProduction) app.set('trust proxy', 1);
 
-app.use(helmet());
+// Images are loaded by the shop from another origin in development, so allow cross-origin reads.
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
     origin: env.CLIENT_URL,
@@ -29,7 +31,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 app.use(hpp());
 
-if (!isProduction) app.use(morgan('dev'));
+if (!isProduction && env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 app.use(
   '/api',
@@ -42,6 +44,7 @@ app.use(
   }),
 );
 
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use('/api/v1', routes);
 
 app.use(notFound);

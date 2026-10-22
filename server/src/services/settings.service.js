@@ -1,11 +1,19 @@
 import { Setting } from '../models/Setting.model.js';
+import { env } from '../config/env.js';
+
+// Card payments are only offered when a payment provider is actually configured.
+export const availablePaymentMethods = () => [
+  'cod',
+  'bank_transfer',
+  ...(env.STRIPE_SECRET_KEY ? ['card'] : []),
+];
 
 // The store settings live in one document. Create it on first read.
 export const getSettings = async () => {
   const doc = await Setting.findOneAndUpdate(
     { key: 'store' },
     { $setOnInsert: { key: 'store' } },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   );
   return doc;
 };
@@ -31,5 +39,6 @@ export const getPublicSettings = async () => {
     currency: s.store.currency,
     shipping: s.shipping,
     taxRate: s.taxRate,
+    paymentMethods: availablePaymentMethods(),
   };
 };
