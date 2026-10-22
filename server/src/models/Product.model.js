@@ -46,7 +46,8 @@ const productSchema = new mongoose.Schema(
       index: true,
     },
 
-    price: { type: Number, required: true, min: 0 }, // base price
+    price: { type: Number, required: true, min: 0 }, // base (list) price
+    costPrice: { type: Number, min: 0 }, // what the store pays; powers profit analytics
     discountPercent: { type: Number, min: 0, max: 90, default: 0 },
 
     images: {
@@ -73,19 +74,26 @@ const productSchema = new mongoose.Schema(
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } },
 );
 
+// Prices are in the store currency with cents, so round to 2 decimals (not to whole units).
 productSchema.virtual('finalPrice').get(function finalPrice() {
-  return Math.round(this.price * (1 - this.discountPercent / 100));
+  return Math.round(this.price * (1 - this.discountPercent / 100) * 100) / 100;
+});
+
+productSchema.virtual('isLowStock').get(function isLowStock() {
+  return this.totalStock <= this.lowStockThreshold;
 });
 
 productSchema.virtual('totalStock').get(function totalStock() {
   return this.variants.reduce((sum, v) => sum + v.stock, 0);
 });
 
-productSchema.pre('validate', function setSlug() {
-  if (this.isModified('name') || !this.slug) {
-    // Short random suffix keeps slugs unique when two products share a name.
-    this.slug = `${slugify(this.name)}-${Math.random().toString(36).slice(2, 7)}`;
-  }
+// The slug is created once and then stays stable, so shared links and SEO never break
+// when a product is renamed. A short suffix is added only if the slug is already taken.
+productSchema.pre('validate', async function setSlug() {
+  if (this.slug) return;
+  const base = slugify(this.name);
+  const taken = await this.constructor.exists({ slug: base });
+  this.slug = taken ? `${base}-${Math.random().toString(36).slice(2, 6)}` : base;
 });
 
 // Text search for the search bar, plus indexes for the listing page filters/sorting.

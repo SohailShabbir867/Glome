@@ -1,0 +1,53 @@
+import { Router } from 'express';
+import { validate } from '../middlewares/validate.middleware.js';
+import { protect, authorize } from '../middlewares/auth.middleware.js';
+import { ROLES } from '../constants/roles.js';
+import { idParams } from '../validators/common.js';
+import * as v from '../validators/product.validator.js';
+import * as ctrl from '../controllers/catalog.controller.js';
+
+const router = Router();
+const staff = [protect, authorize(ROLES.SALES, ROLES.ADMIN)];
+const owner = [protect, authorize(ROLES.ADMIN)];
+
+// ---- Public ---------------------------------------------------------
+router.get('/products', validate({ query: v.listQuery }), ctrl.listProducts);
+router.get('/products/facets', validate({ query: v.facetQuery }), ctrl.facets);
+router.get('/products/:slug', ctrl.getProduct);
+router.get('/products/:slug/related', ctrl.relatedProducts);
+router.get('/categories', ctrl.listCategories);
+
+// ---- Staff (read) -----------------------------------------------------
+router.get('/staff/products', ...staff, validate({ query: v.adminListQuery }), ctrl.adminList);
+router.get('/staff/products/:id', ...staff, validate({ params: idParams }), ctrl.adminGet);
+router.get('/staff/inventory', ...staff, validate({ query: v.inventoryQuery }), ctrl.inventory);
+router.get('/staff/products/:id/stock-history', ...staff, validate({ params: idParams }), ctrl.stockHistory);
+router.get('/staff/categories', ...staff, ctrl.adminCategories);
+
+// ---- Owner (write) -----------------------------------------------------
+router.post('/staff/products', ...owner, validate({ body: v.productBody }), ctrl.createProduct);
+router.put(
+  '/staff/products/:id',
+  ...owner,
+  validate({ params: idParams, body: v.productUpdateBody }),
+  ctrl.updateProduct,
+);
+router.post('/staff/products/:id/archive', ...owner, validate({ params: idParams }), ctrl.archiveProduct);
+router.post('/staff/products/:id/restore', ...owner, validate({ params: idParams }), ctrl.restoreProduct);
+router.post(
+  '/staff/products/:id/stock',
+  ...owner,
+  validate({ params: idParams, body: v.stockBody }),
+  ctrl.adjustStock,
+);
+
+router.post('/staff/categories', ...owner, validate({ body: v.categoryBody }), ctrl.createCategory);
+router.put(
+  '/staff/categories/:id',
+  ...owner,
+  validate({ params: idParams, body: v.categoryBody.partial() }),
+  ctrl.updateCategory,
+);
+router.delete('/staff/categories/:id', ...owner, validate({ params: idParams }), ctrl.deleteCategory);
+
+export default router;

@@ -1,12 +1,9 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import authRoutes from './auth.routes.js';
+import catalogRoutes from './catalog.routes.js';
 
 const router = Router();
-
-// Feature routers will be mounted here as each module is built:
-//   router.use('/auth', authRoutes);
-//   router.use('/products', productRoutes);
-//   router.use('/orders', orderRoutes);
 
 router.get('/health', (req, res) => {
   res.json({
@@ -16,5 +13,8 @@ router.get('/health', (req, res) => {
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
   });
 });
+
+router.use('/auth', authRoutes);
+router.use('/', catalogRoutes);
 
 export default router;
