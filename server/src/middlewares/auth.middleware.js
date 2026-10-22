@@ -38,3 +38,20 @@ export const authorize =
     if (!allowedRoles.includes(req.user.role)) return next(ApiError.forbidden());
     return next();
   };
+
+// Like `protect`, but anonymous visitors are allowed through (req.user stays undefined).
+// Used by the contact form, which logged-in customers and guests can both use.
+export const optionalAuth = asyncHandler(async (req, res, next) => {
+  const token = extractToken(req);
+  if (!token) return next();
+  try {
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET);
+    const user = await User.findById(payload.sub);
+    if (user && user.status !== USER_STATUS.BLOCKED && !user.changedPasswordAfter(payload.iat)) {
+      req.user = user;
+    }
+  } catch {
+    // An expired or invalid token simply means "treat as a guest".
+  }
+  return next();
+});
