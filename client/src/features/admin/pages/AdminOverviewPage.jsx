@@ -1,0 +1,254 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, ArrowRight, Download, MessageSquare, RefreshCcw, ShoppingBag } from 'lucide-react';
+import { Badge, Card, CardHeader, EmptyState, ErrorState, Skeleton, Table } from '@/components/ui';
+import { get } from '@/lib/api';
+import { compactMoney, money, num, percent, timeAgo } from '@/lib/format';
+import { useSelector } from 'react-redux';
+import { selectCurrentUser } from '@/features/auth/authSlice';
+import { BarList, DonutChart, Funnel, Heatmap, MiniBars, RangeSelect, RevenueChart, StatCard, PALETTE } from '@/features/dashboard/charts';
+import { downloadFile } from '@/features/dashboard/download';
+
+const PAY_LABEL = { cod: 'Cash on delivery', card: 'Card', bank_transfer: 'Bank transfer' };
+
+export default function AdminOverviewPage() {
+  const user = useSelector(selectCurrentUser);
+  const [range, setRange] = useState('30d');
+
+  const dash = useQuery({ queryKey: ['admin-dashboard', range], queryFn: async () => (await get('/staff/analytics/admin', { range })).data, placeholderData: (p) => p });
+  // The work queue comes from the same endpoint the sales team uses.
+  const queue = useQuery({ queryKey: ['sales-dashboard', 'queue'], queryFn: async () => (await get('/staff/analytics/sales', { range: '7d' })).data, refetchInterval: 60 * 1000 });
+
+  if (dash.isError) return <ErrorState error={dash.error} onRetry={dash.refetch} />;
+  if (dash.isPending) return <OverviewSkeleton />;
+
+  const d = dash.data;
+  const k = d.overview.kpis;
+  const spark = (key) => d.overview.series.map((r) => ({ v: r[key] }));
+  const q = queue.data?.queue;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const margin = k.revenue.value ? (k.profit.value / k.revenue.value) * 100 : 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-3xl font-bold text-forest">{greeting}, {user.name.split(' ')[0]}</h1>
+          <p className="mt-1 text-ink-muted">Here is how the store is doing compared with the previous period.</p>
+        </div>
+        <RangeSelect value={range} onChange={setRange} />
+      </div>
+
+      {/* KPIs */}
+      <section aria-label="Key numbers" className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <StatCard label="Revenue" value={compactMoney(k.revenue.value)} change={k.revenue.change} hint={money(k.revenue.value)} spark={spark('revenue')} color={PALETTE[0]} />
+        <StatCard label="Orders" value={num(k.orders.value)} change={k.orders.change} hint={`${num(k.units.value)} items sold`} spark={spark('orders')} color={PALETTE[1]} />
+        <StatCard label="Average order" value={money(k.aov.value)} change={k.aov.change} hint="Per order" color={PALETTE[2]} />
+        <StatCard label="Gross profit" value={compactMoney(k.profit.value)} change={k.profit.change} hint={`${percent(margin, 0)} margin`} color={PALETTE[3]} />
+        <StatCard label="New customers" value={num(k.newCustomers.value)} change={k.newCustomers.change} hint={`${num(d.customers.totalCustomers)} in total`} color={PALETTE[4]} />
+        <StatCard label="Discounts given" value={compactMoney(k.discount.value)} change={k.discount.change} invert hint="Coupons used" color={PALETTE[5]} />
+      </section>
+
+      {/* Revenue + attention */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Card>
+          <CardHeader title="Sales over time" description="Compared with the period before" />
+          <RevenueChart series={d.overview.series} bucket={d.overview.bucket} />
+        </Card>
+
+        <Card>
+          <CardHeader title="Needs your attention" />
+          <ul className="space-y-2.5">
+            <Attention to="/admin/orders?status=pending" icon={ShoppingBag} count={q?.toConfirm} label="Orders to confirm" />
+            <Attention to="/admin/orders?status=confirmed" icon={ShoppingBag} count={q?.toPack} label="Orders to pack" />
+            <Attention to="/admin/exchanges" icon={RefreshCcw} count={q?.exchangesOpen} label="Open exchanges" />
+            <Attention to="/admin/messages" icon={MessageSquare} count={q?.messagesOpen} label="Unanswered messages" />
+            <Attention to="/admin/inventory?low=true" icon={AlertTriangle} count={d.inventory.lowStock + d.inventory.outOfStock} label="Products low or sold out" tone="warn" />
+          </ul>
+        </Card>
+      </div>
+
+      {/* Breakdowns */}
+      <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+        <Card>
+          <CardHeader title="Sales by category" />
+          <DonutChart data={d.breakdowns.byCategory} nameKey="name" valueKey="revenue" label="Revenue by category" />
+        </Card>
+        <Card>
+          <CardHeader title="Best sellers" description="By revenue" />
+          <BarList rows={d.breakdowns.topProducts} labelKey="name" valueKey="revenue" image="image" sub={(r) => `${r.units} sold · ${money(r.profit)} profit`} />
+        </Card>
+        <Card className="lg:col-span-2 2xl:col-span-1">
+          <CardHeader title="How customers pay" />
+          <DonutChart data={d.breakdowns.byPayment.map((p) => ({ name: PAY_LABEL[p.method] || p.method, revenue: p.revenue }))} nameKey="name" valueKey="revenue" label="Revenue by payment method" height={180} />
+        </Card>
+      </div>
+
+      {/* Behaviour */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <Card>
+          <CardHeader title="When customers order" description="Orders by day and hour" />
+          <Heatmap rows={d.heatmap} />
+        </Card>
+        <Card>
+          <CardHeader title="From browsing to buying" description="Shopping sessions that reached each step" />
+          <Funnel steps={d.funnel.steps} />
+          {d.funnel.mostViewed.length > 0 && (
+            <div className="mt-6 border-t border-line pt-4">
+              <p className="mb-3 text-sm font-semibold text-forest">Most viewed</p>
+              <ul className="space-y-2.5">
+                {d.funnel.mostViewed.map((p) => (
+                  <li key={p._id} className="flex items-center gap-3 text-sm">
+                    <img src={p.image} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                    <Link to={`/product/${p.slug}`} target="_blank" className="min-w-0 flex-1 truncate font-semibold text-forest hover:text-caramel">{p.name}</Link>
+                    <span className="tabular text-ink-muted">{num(p.views)} views</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Customers + places */}
+      <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+        <Card>
+          <CardHeader title="Customers" />
+          <dl className="grid grid-cols-3 gap-3 text-center">
+            <Mini label="Repeat buyers" value={percent(d.customers.repeatRate, 0)} />
+            <Mini label="Avg lifetime value" value={money(d.customers.averageLifetimeValue)} />
+            <Mini label="Return rate" value={percent(d.returns.rate)} />
+          </dl>
+          <p className="mb-1 mt-5 text-sm font-semibold text-forest">New vs returning customers (orders)</p>
+          <MiniBars data={d.customers.newVsReturning.map((r) => ({ ...r, type: r.type === 'new' ? 'New' : 'Returning' }))} dataKey="orders" nameKey="type" height={150} />
+          {d.customers.topCustomers.length > 0 && (
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="mb-2 text-sm font-semibold text-forest">Top customers</p>
+              <ul className="space-y-1.5 text-sm">
+                {d.customers.topCustomers.map((c) => (
+                  <li key={c._id} className="flex justify-between gap-3"><span className="truncate text-forest">{c.name}</span><span className="font-semibold tabular text-forest">{money(c.stats.totalSpent)}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+        <Card>
+          <CardHeader title="Where orders go" description="Top cities by revenue" />
+          <BarList rows={d.breakdowns.byCity} labelKey="city" valueKey="revenue" color={PALETTE[2]} sub={(r) => `${r.orders} orders`} />
+        </Card>
+        <Card className="lg:col-span-2 2xl:col-span-1">
+          <CardHeader title="Sales team" description="Orders handled in this period" />
+          {d.team.length === 0 ? (
+            <EmptyState title="No handled orders yet" description="Orders show up here once your team confirms them." />
+          ) : (
+            <Table
+              caption="Sales team performance"
+              rowKey="_id"
+              rows={d.team}
+              columns={[
+                { key: 'name', header: 'Name', render: (r) => <span className="font-semibold text-forest">{r.name}</span> },
+                { key: 'orders', header: 'Orders', align: 'right' },
+                { key: 'delivered', header: 'Delivered', align: 'right' },
+                { key: 'revenue', header: 'Revenue', align: 'right', render: (r) => money(r.revenue) },
+              ]}
+            />
+          )}
+        </Card>
+      </div>
+
+      {/* Stock + marketing */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Inventory health" action={<Link to="/admin/inventory" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Open inventory <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Mini label="Units in stock" value={num(d.inventory.units)} />
+            <Mini label="Stock at cost" value={compactMoney(d.inventory.costValue)} />
+            <Mini label="Stock at retail" value={compactMoney(d.inventory.retailValue)} />
+            <Mini label="Sold out" value={num(d.inventory.outOfStock)} tone={d.inventory.outOfStock ? 'text-danger' : undefined} />
+          </dl>
+          {d.inventory.lowProducts.length > 0 && (
+            <ul className="mt-5 divide-y divide-line border-t border-line">
+              {d.inventory.lowProducts.slice(0, 5).map((p) => (
+                <li key={p._id} className="flex items-center gap-3 py-2.5">
+                  <img src={p.image} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-forest">{p.name}</span>
+                  <Badge tone={p.totalStock === 0 ? 'danger' : 'warning'}>{p.totalStock === 0 ? 'Sold out' : `${p.totalStock} left`}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+          {d.inventory.deadStock.length > 0 && (
+            <p className="mt-4 rounded-xl bg-cream p-3 text-sm text-ink-muted">
+              <strong className="text-forest">Slow movers:</strong> {d.inventory.deadStock.map((p) => p.name).join(', ')} have barely sold in 45+ days. Consider a discount.
+            </p>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader title="Marketing" action={<Link to="/admin/campaigns" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Campaigns <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
+          <dl className="grid grid-cols-3 gap-3">
+            <Mini label="Newsletter subscribers" value={num(d.marketing.subscribers.subscribed || 0)} />
+            <Mini label="Customers who opted in" value={num(d.marketing.optedInCustomers)} />
+            <Mini label="Average rating" value={d.ratings.count ? `${d.ratings.average.toFixed(1)} ★` : 'None'} />
+          </dl>
+          <p className="mb-2 mt-5 text-sm font-semibold text-forest">Recent campaigns</p>
+          {d.marketing.recentCampaigns.length === 0 ? (
+            <p className="text-sm text-ink-muted">You have not sent a campaign yet.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {d.marketing.recentCampaigns.map((c) => (
+                <li key={c._id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0"><span className="block truncate font-semibold text-forest">{c.name}</span><span className="text-xs text-ink-muted">{timeAgo(c.sentAt)}</span></span>
+                  <span className="shrink-0 tabular text-ink-muted">{c.stats.sent}/{c.stats.recipients} delivered</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mb-2 mt-5 text-sm font-semibold text-forest">Emails sent in the last 30 days</p>
+          <div className="flex flex-wrap gap-2">
+            {d.marketing.emailsLast30Days.map((e) => <Badge key={e.type}>{e.type.replace(/_/g, ' ')}: {e.count}</Badge>)}
+          </div>
+        </Card>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={() => downloadFile('/staff/export/orders', 'orders.csv')} className="flex items-center gap-2 text-sm font-semibold text-caramel hover:underline"><Download className="h-4 w-4" aria-hidden /> Download all orders (CSV)</button>
+      </div>
+    </div>
+  );
+}
+
+function Attention({ to, icon: Icon, count, label, tone }) {
+  const has = count > 0;
+  return (
+    <li>
+      <Link to={to} className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-3 hover:border-forest">
+        <span className={`grid h-10 w-10 place-items-center rounded-full ${has ? (tone === 'warn' ? 'bg-warning-soft text-warning' : 'bg-caramel-light text-caramel') : 'bg-forest/[0.06] text-forest'}`}><Icon className="h-5 w-5" aria-hidden /></span>
+        <span className="flex-1 text-sm font-semibold text-forest">{label}</span>
+        <span className={`font-serif text-xl font-bold tabular ${has ? 'text-forest' : 'text-ink-light'}`}>{count ?? '–'}</span>
+      </Link>
+    </li>
+  );
+}
+
+function Mini({ label, value, tone = 'text-forest' }) {
+  return (
+    <div className="rounded-xl bg-cream px-3 py-3">
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className={`mt-1 font-serif text-xl font-bold tabular ${tone}`}>{value}</dd>
+    </div>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <Skeleton className="h-12 w-80" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>
+      <Skeleton className="h-96" />
+      <div className="grid gap-6 lg:grid-cols-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-72" />)}</div>
+    </div>
+  );
+}
