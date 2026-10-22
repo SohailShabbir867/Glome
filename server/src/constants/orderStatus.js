@@ -26,8 +26,9 @@ export const ORDER_STATUS_FLOW = Object.freeze({
 // Stock is given back to the shelf when an order ends in one of these.
 export const STOCK_RESTORING_STATUSES = [ORDER_STATUS.CANCELLED, ORDER_STATUS.RETURNED];
 
-// Statuses that count as real revenue in analytics.
+// Statuses that count as sales in analytics (everything except cancelled and returned).
 export const REVENUE_STATUSES = [
+  ORDER_STATUS.PENDING,
   ORDER_STATUS.CONFIRMED,
   ORDER_STATUS.PROCESSING,
   ORDER_STATUS.SHIPPED,

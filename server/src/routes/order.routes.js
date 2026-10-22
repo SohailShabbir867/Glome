@@ -1,0 +1,67 @@
+import { Router } from 'express';
+import { validate } from '../middlewares/validate.middleware.js';
+import { protect, authorize } from '../middlewares/auth.middleware.js';
+import { ROLES } from '../constants/roles.js';
+import { idParams } from '../validators/common.js';
+import * as v from '../validators/order.validator.js';
+import * as ctrl from '../controllers/order.controller.js';
+
+const router = Router();
+const staff = [protect, authorize(ROLES.SALES, ROLES.ADMIN)];
+const owner = [protect, authorize(ROLES.ADMIN)];
+
+// ---- Customer ---------------------------------------------------------
+router.post('/orders/quote', protect, validate({ body: v.quoteBody }), ctrl.quote);
+router.post('/orders', protect, validate({ body: v.placeOrderBody }), ctrl.placeOrder);
+router.get('/orders/mine', protect, validate({ query: v.myOrdersQuery }), ctrl.myOrders);
+router.get('/orders/mine/:id', protect, validate({ params: idParams }), ctrl.myOrder);
+router.post(
+  '/orders/mine/:id/cancel',
+  protect,
+  validate({ params: idParams, body: v.cancelBody }),
+  ctrl.cancelMine,
+);
+router.post('/coupons/validate', protect, validate({ body: v.couponValidateBody }), ctrl.validateCoupon);
+
+// ---- Staff: sales and admin ----------------------------------------------
+router.get('/staff/orders', ...staff, validate({ query: v.staffOrdersQuery }), ctrl.listOrders);
+router.get('/staff/orders/status-counts', ...staff, ctrl.statusCounts);
+router.get('/staff/orders/:id', ...staff, validate({ params: idParams }), ctrl.getOrder);
+router.post(
+  '/staff/orders/:id/status',
+  ...staff,
+  validate({ params: idParams, body: v.statusBody }),
+  ctrl.changeStatus,
+);
+router.post('/staff/orders/:id/claim', ...staff, validate({ params: idParams }), ctrl.claim);
+router.put(
+  '/staff/orders/:id/note',
+  ...staff,
+  validate({ params: idParams, body: v.noteBody }),
+  ctrl.updateNote,
+);
+router.post(
+  '/staff/orders/:id/paid',
+  ...staff,
+  validate({ params: idParams, body: v.paidBody }),
+  ctrl.markPaid,
+);
+
+// ---- Owner only --------------------------------------------------------------------
+router.post(
+  '/staff/orders/:id/assign',
+  ...owner,
+  validate({ params: idParams, body: v.assignBody }),
+  ctrl.assign,
+);
+router.get('/staff/coupons', ...owner, ctrl.listCoupons);
+router.post('/staff/coupons', ...owner, validate({ body: v.couponBody }), ctrl.createCoupon);
+router.put(
+  '/staff/coupons/:id',
+  ...owner,
+  validate({ params: idParams, body: v.couponUpdateBody }),
+  ctrl.updateCoupon,
+);
+router.delete('/staff/coupons/:id', ...owner, validate({ params: idParams }), ctrl.deleteCoupon);
+
+export default router;

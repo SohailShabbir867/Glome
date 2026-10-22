@@ -1,0 +1,220 @@
+import { ContactMessage } from '../models/ContactMessage.model.js';
+import { Subscriber } from '../models/Subscriber.model.js';
+import { User } from '../models/User.model.js';
+import { Exchange } from '../models/Exchange.model.js';
+import { Order } from '../models/Order.model.js';
+import { Product } from '../models/Product.model.js';
+import { StockMovement } from '../models/StockMovement.model.js';
+import { MESSAGE_STATUS, EXCHANGE_STATUS } from '../constants/index.js';
+import { ORDER_STATUS } from '../constants/orderStatus.js';
+import { ROLES } from '../constants/roles.js';
+import { ApiError } from '../utils/ApiError.js';
+import { escapeRegex } from '../utils/escapeRegex.js';
+import { notify } from './notification.service.js';
+import { sendContactReply, parseUnsubscribeToken } from './email/email.service.js';
+
+// ---- Contact form -------------------------------------------------------------------
+export const createContactMessage = async (data, user) => {
+  const msg = await ContactMessage.create({ ...data, user: user?._id });
+  notify({
+    role: ROLES.SALES,
+    type: 'message',
+    title: `New message from ${msg.name}`,
+    body: msg.subject || msg.message.slice(0, 80),
+    link: '/sales/messages',
+  });
+  return msg;
+};
+
+export const listMessages = async ({ status, q, page, limit }) => {
+  const filter = {};
+  if (status) filter.status = status;
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    filter.$or = [{ name: rx }, { email: rx }, { subject: rx }];
+  }
+  const [items, total] = await Promise.all([
+    ContactMessage.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate('replies.by', 'name')
+      .lean(),
+    ContactMessage.countDocuments(filter),
+  ]);
+  return { items, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+};
+
+export const replyToMessage = async (id, body, staff) => {
+  const msg = await ContactMessage.findById(id);
+  if (!msg) throw ApiError.notFound('Message not found');
+  msg.replies.push({ body, by: staff._id });
+  msg.status = MESSAGE_STATUS.REPLIED;
+  await msg.save();
+  await sendContactReply({ to: msg.email, name: msg.name, reply: body, original: msg.message });
+  return msg;
+};
+
+export const setMessageStatus = async (id, status) => {
+  const msg = await ContactMessage.findByIdAndUpdate(id, { status }, { returnDocument: 'after' });
+  if (!msg) throw ApiError.notFound('Message not found');
+  return msg;
+};
+
+// ---- Newsletter -------------------------------------------------------------------------
+export const subscribe = async (email, source = 'website') => {
+  const existing = await Subscriber.findOne({ email });
+  if (existing) {
+    if (existing.status === 'unsubscribed') {
+      existing.status = 'subscribed';
+      existing.unsubscribedAt = undefined;
+      await existing.save();
+    }
+    return existing;
+  }
+  return Subscriber.create({ email, source });
+};
+
+export const unsubscribe = async (token) => {
+  const parsed = parseUnsubscribeToken(token);
+  if (!parsed) throw ApiError.badRequest('This unsubscribe link is not valid');
+
+  if (parsed.kind === 'user') {
+    const user = await User.findByIdAndUpdate(parsed.id, { marketingOptIn: false });
+    if (user) {
+      await Subscriber.updateOne(
+        { email: user.email },
+        { status: 'unsubscribed', unsubscribedAt: new Date() },
+      );
+    }
+    return;
+  }
+  const sub = await Subscriber.findOneAndUpdate(
+    { unsubscribeToken: parsed.token },
+    { status: 'unsubscribed', unsubscribedAt: new Date() },
+  );
+  if (!sub) throw ApiError.badRequest('This unsubscribe link is not valid');
+};
+
+// ---- Exchanges and returns -------------------------------------------------------------------
+const RETURN_WINDOW_DAYS = 14;
+
+const makeTicket = () => `EX-${Math.floor(100000 + Math.random() * 900000)}`;
+
+export const requestExchange = async (user, { orderId, type, items, reason, desiredSize }) => {
+  const order = await Order.findOne({ _id: orderId, user: user._id });
+  if (!order) throw ApiError.notFound('Order not found');
+  if (order.status !== ORDER_STATUS.DELIVERED) {
+    throw ApiError.badRequest('Only delivered orders can be returned or exchanged');
+  }
+  const deliveredAt = order.tracking?.deliveredAt || order.updatedAt;
+  if (Date.now() - new Date(deliveredAt).getTime() > RETURN_WINDOW_DAYS * 86400000) {
+    throw ApiError.badRequest(`The ${RETURN_WINDOW_DAYS}-day return window for this order has passed`);
+  }
+
+  const lines = items.map((it) => {
+    const line = order.items.id(it.orderItemId);
+    if (!line) throw ApiError.badRequest('One of the selected items is not in this order');
+    if (it.quantity > line.quantity) throw ApiError.badRequest(`You only bought ${line.quantity} of ${line.name}`);
+    return { orderItemId: line._id, name: line.name, quantity: it.quantity };
+  });
+
+  const open = await Exchange.exists({
+    order: order._id,
+    status: { $in: [EXCHANGE_STATUS.REQUESTED, EXCHANGE_STATUS.APPROVED, EXCHANGE_STATUS.RECEIVED] },
+  });
+  if (open) throw ApiError.conflict('You already have an open request for this order');
+
+  const ticket = await Exchange.create({
+    ticketNumber: makeTicket(),
+    order: order._id,
+    user: user._id,
+    type,
+    items: lines,
+    reason,
+    desiredSize,
+  });
+  notify({
+    role: ROLES.SALES,
+    type: 'exchange',
+    title: `${type === 'return' ? 'Return' : 'Exchange'} request ${ticket.ticketNumber}`,
+    body: `${order.orderNumber}: ${reason.slice(0, 80)}`,
+    link: '/sales/exchanges',
+  });
+  return ticket;
+};
+
+export const myExchanges = (userId) =>
+  Exchange.find({ user: userId }).sort({ createdAt: -1 }).populate('order', 'orderNumber').lean();
+
+export const listExchanges = async ({ status, page, limit }) => {
+  const filter = status ? { status } : {};
+  const [items, total] = await Promise.all([
+    Exchange.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate('order', 'orderNumber total')
+      .populate('user', 'name email')
+      .lean(),
+    Exchange.countDocuments(filter),
+  ]);
+  return { items, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+};
+
+const EXCHANGE_FLOW = {
+  [EXCHANGE_STATUS.REQUESTED]: [EXCHANGE_STATUS.APPROVED, EXCHANGE_STATUS.REJECTED],
+  [EXCHANGE_STATUS.APPROVED]: [EXCHANGE_STATUS.RECEIVED, EXCHANGE_STATUS.REJECTED],
+  [EXCHANGE_STATUS.RECEIVED]: [EXCHANGE_STATUS.COMPLETED],
+  [EXCHANGE_STATUS.REJECTED]: [],
+  [EXCHANGE_STATUS.COMPLETED]: [],
+};
+
+export const updateExchange = async (id, { status, resolutionNote }, staff) => {
+  const ticket = await Exchange.findById(id);
+  if (!ticket) throw ApiError.notFound('Request not found');
+  if (!(EXCHANGE_FLOW[ticket.status] || []).includes(status)) {
+    throw ApiError.badRequest(`A ${ticket.status} request cannot become ${status}`);
+  }
+
+  ticket.status = status;
+  if (resolutionNote) ticket.resolutionNote = resolutionNote;
+  ticket.handledBy = staff._id;
+  await ticket.save();
+
+  // Items that come back go back on the shelf.
+  if (status === EXCHANGE_STATUS.RECEIVED) {
+    const order = await Order.findById(ticket.order);
+    for (const it of ticket.items) {
+      const line = order?.items.id(it.orderItemId);
+      if (!line) continue;
+      const updated = await Product.findOneAndUpdate(
+        { _id: line.product, 'variants._id': line.variantId },
+        { $inc: { 'variants.$.stock': it.quantity } },
+        { returnDocument: 'after' },
+      );
+      if (updated) {
+        await StockMovement.create({
+          product: line.product,
+          variantId: line.variantId,
+          sku: line.sku,
+          delta: it.quantity,
+          stockAfter: updated.variants.id(line.variantId).stock,
+          reason: 'return',
+          order: order._id,
+          by: staff._id,
+          note: ticket.ticketNumber,
+        });
+      }
+    }
+  }
+
+  notify({
+    user: ticket.user,
+    type: 'exchange',
+    title: `Your ${ticket.type} request ${ticket.ticketNumber} is ${status}`,
+    body: resolutionNote,
+    link: '/account/orders',
+  });
+  return ticket;
+};

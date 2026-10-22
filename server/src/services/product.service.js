@@ -3,6 +3,7 @@ import { Product } from '../models/Product.model.js';
 import { Category } from '../models/Category.model.js';
 import { StockMovement } from '../models/StockMovement.model.js';
 import { ApiError } from '../utils/ApiError.js';
+import { escapeRegex } from '../utils/escapeRegex.js';
 
 const NEW_PRODUCT_DAYS = 30;
 
@@ -186,7 +187,6 @@ export const getProductById = async (id) => {
   return product;
 };
 
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const createProduct = async (data, userId) => {
   assertUniqueSkus(data.variants);
@@ -236,13 +236,13 @@ export const updateProduct = async (id, data) => {
 };
 
 export const archiveProduct = async (id) => {
-  const product = await Product.findByIdAndUpdate(id, { isActive: false }, { new: true });
+  const product = await Product.findByIdAndUpdate(id, { isActive: false }, { returnDocument: 'after' });
   if (!product) throw ApiError.notFound('Product not found');
   return product;
 };
 
 export const restoreProduct = async (id) => {
-  const product = await Product.findByIdAndUpdate(id, { isActive: true }, { new: true });
+  const product = await Product.findByIdAndUpdate(id, { isActive: true }, { returnDocument: 'after' });
   if (!product) throw ApiError.notFound('Product not found');
   return product;
 };
@@ -261,7 +261,7 @@ export const adjustStock = async ({ productId, variantId, delta, set, reason, no
     // The guard makes it impossible to go below zero, even with two staff members editing at once.
     { _id: productId, variants: { $elemMatch: { _id: variantId, stock: { $gte: -change } } } },
     { $inc: { 'variants.$.stock': change } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw ApiError.badRequest('Stock cannot go below zero');
 
