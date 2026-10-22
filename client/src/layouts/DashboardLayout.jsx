@@ -1,114 +1,664 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, LogOut, Menu } from 'lucide-react';
-import { Avatar, Drawer } from '@/components/ui';
-import { logoutThunk, selectCurrentUser } from '@/features/auth/authSlice';
-import { ROLE_LABELS } from '@/constants/roles';
-import NotificationBell from '@/features/dashboard/NotificationBell';
-import { ADMIN_NAV, SALES_NAV } from '@/features/dashboard/nav';
+import { useState } from 'react';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
+import {
+  LayoutDashboard,
+  ShoppingBag,
+  Package,
+  Layers,
+  Users,
+  UserCheck,
+  MessageSquare,
+  FileText,
+  CreditCard,
+  Percent,
+  Settings,
+  Search,
+  Calendar,
+  Bell,
+  Menu,
+  X,
+  ChevronDown,
+  Box,
+  Truck,
+  RotateCcw,
+  Sparkles,
+  ArrowRightLeft,
+  Camera,
+  Film,
+  Server,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  selectCurrentUser,
+  selectOriginalUser,
+  selectIsImpersonating,
+  stopImpersonation,
+} from '@/features/auth/authSlice';
+import {
+  ROLES,
+  ROLE_LABELS,
+  hasPermission,
+} from '@/constants/roles';
 
-function SidebarContent({ nav, onNavigate }) {
-  return (
-    <nav aria-label="Dashboard" className="flex-1 space-y-6 overflow-y-auto px-3 py-5 thin-scroll">
-      {nav.map((group, i) => (
-        <div key={group.title || i}>
-          {group.title && <p className="mb-1.5 px-3 text-xs font-semibold text-white/50">{group.title}</p>}
-          <ul className="space-y-0.5">
-            {group.items.map(({ to, label, icon: Icon, end }) => (
-              <li key={to}>
-                <NavLink
-                  to={to}
-                  end={end}
-                  onClick={onNavigate}
-                  className={({ isActive }) =>
-                    `flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
-                      isActive ? 'bg-white text-forest' : 'text-white/80 hover:bg-white/10 hover:text-white'
-                    }`
-                  }
-                >
-                  <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
-                  {label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-// One shell for both staff roles. The sidebar changes with the role; the screens decide for themselves
-// what each role may do, and the server enforces it.
-export default function DashboardLayout() {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
+export default function DashboardLayout({ title: _title }) {
   const location = useLocation();
-  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
   const user = useSelector(selectCurrentUser);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const originalUser = useSelector(selectOriginalUser);
+  const isImpersonating = useSelector(selectIsImpersonating);
 
-  const nav = user.role === 'admin' ? ADMIN_NAV : SALES_NAV;
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isSidebarHovered, setIsSidebarHovered] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => setMenuOpen(false), [location.pathname]);
+  // RoomBridge Exact Design Tokens
+  const DK = '#012D1D'; // Obsidian Dark Green
+  const BTN = '#8E4E14'; // Cognac Leather / Warm Brown
+  const ACC = '#FFAB69'; // Peach Gold Accent
+  const CR = '#F7F4EF'; // Cream Background
+  const BORDER = '#E8E2D9'; // Stone Warm Border
 
-  const current = nav.flatMap((g) => g.items).find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to)));
+  const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN;
+  const isAdmin =
+    user?.role === ROLES.ADMIN ||
+    user?.role === ROLES.SUPER_ADMIN ||
+    user?.role === ROLES.INVENTORY_MANAGER;
+  const isAdminPortal = location.pathname.startsWith('/admin');
+  const isSecurityPortal = location.pathname.startsWith('/security');
 
-  const logout = async () => {
-    await dispatch(logoutThunk());
-    queryClient.clear();
-    navigate('/login', { replace: true });
+  // Admin Navigation Menu with Granular Permission Keys
+  const adminNav = [
+    { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, permissionKey: 'dashboard' },
+    { label: 'CCTV Surveillance', path: '/admin?tab=security', icon: Camera, permissionKey: 'security' },
+    { label: 'Orders', path: '/admin?tab=orders', icon: ShoppingBag, badge: '12', permissionKey: 'orders' },
+    { label: 'Products', path: '/admin?tab=products', icon: Package, permissionKey: 'products' },
+    { label: 'Inventory', path: '/admin?tab=inventory', icon: Layers, permissionKey: 'inventory' },
+    { label: 'Customers', path: '/admin?tab=customers', icon: Users, permissionKey: 'customers' },
+    { label: 'Staff & Roles', path: '/admin?tab=staff', icon: UserCheck, permissionKey: 'staff' },
+    { label: 'Contacts & Messages', path: '/admin?tab=messages', icon: MessageSquare, badge: '8', permissionKey: 'messages' },
+    { label: 'Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' },
+    { label: 'Payments', path: '/admin?tab=payments', icon: CreditCard, permissionKey: 'payments' },
+    { label: 'Discounts', path: '/admin?tab=discounts', icon: Percent, permissionKey: 'discounts' },
+    { label: 'Settings', path: '/admin?tab=settings', icon: Settings, permissionKey: 'settings' },
+  ];
+
+  // Salesman Navigation Menu with Granular Permission Keys
+  const salesNav = [
+    { label: 'Dashboard', path: '/sales', icon: LayoutDashboard, permissionKey: 'dashboard' },
+    { label: 'Orders', path: '/sales?tab=orders', icon: ShoppingBag, badge: '18', permissionKey: 'orders' },
+    { label: 'My Sales', path: '/sales?tab=sales', icon: FileText, permissionKey: 'earnings' },
+    { label: 'Customers', path: '/sales?tab=customers', icon: Users, permissionKey: 'customers' },
+    { label: 'Inventory (Stock)', path: '/sales?tab=inventory', icon: Layers, permissionKey: 'inventory' },
+    { label: 'Packing Requests', path: '/sales?tab=packing', icon: Box, badge: '6', permissionKey: 'packing' },
+    { label: 'Deliveries', path: '/sales?tab=deliveries', icon: Truck, badge: '4', permissionKey: 'deliveries' },
+    { label: 'Reported Issues & Exchanges', path: '/sales?tab=exchanges', icon: RotateCcw, badge: '3', permissionKey: 'exchanges' },
+    { label: 'Messages', path: '/sales?tab=messages', icon: MessageSquare, badge: '5', permissionKey: 'messages' },
+    { label: 'Earnings', path: '/sales?tab=earnings', icon: CreditCard, permissionKey: 'earnings' },
+    { label: 'Settings', path: '/sales?tab=settings', icon: Settings, permissionKey: 'settings' },
+  ];
+
+  // Chief Security Officer Navigation Menu
+  const securityNav = [
+    { label: 'Surveillance Wall', path: '/security', icon: Camera, permissionKey: 'security' },
+    { label: 'NVR Playback', path: '/security?tab=playback', icon: Film, permissionKey: 'security' },
+    { label: 'IP Cameras', path: '/security?tab=cameras', icon: Server, permissionKey: 'security' },
+    { label: 'Security Alerts', path: '/security?tab=alerts', icon: Bell, badge: '5', permissionKey: 'security' },
+    { label: 'Incident Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' },
+    { label: 'Settings', path: '/security?tab=settings', icon: Settings, permissionKey: 'settings' },
+  ];
+
+  // Dynamically filter nav items according to the active user's permissions
+  const filteredAdminNav = adminNav.filter((item) => hasPermission(user, item.permissionKey));
+  const filteredSecurityNav = securityNav.filter((item) => hasPermission(user, item.permissionKey));
+
+  // If a salesman has been granted extra administrative permissions by Super Admin, dynamically append them!
+  const extraSalesItems = [];
+  if (hasPermission(user, 'products') && !salesNav.some((i) => i.permissionKey === 'products')) {
+    extraSalesItems.push({ label: 'Products Catalog', path: '/admin?tab=products', icon: Package, permissionKey: 'products' });
+  }
+  if (hasPermission(user, 'reports') && !salesNav.some((i) => i.permissionKey === 'reports')) {
+    extraSalesItems.push({ label: 'Analytics Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' });
+  }
+  if (hasPermission(user, 'discounts') && !salesNav.some((i) => i.permissionKey === 'discounts')) {
+    extraSalesItems.push({ label: 'Discounts & Promos', path: '/admin?tab=discounts', icon: Percent, permissionKey: 'discounts' });
+  }
+
+  const filteredSalesNav = [
+    ...salesNav.filter((item) => hasPermission(user, item.permissionKey)),
+    ...extraSalesItems,
+  ];
+
+  let currentNav = [];
+  if (isSecurityPortal) {
+    currentNav = filteredSecurityNav.length > 0 ? filteredSecurityNav : securityNav;
+  } else if (isAdminPortal) {
+    currentNav = filteredAdminNav;
+  } else {
+    currentNav = filteredSalesNav;
+  }
+
+  const handleToggleRole = () => {
+    if (isAdminPortal) {
+      navigate('/sales');
+    } else if (isSecurityPortal) {
+      navigate('/admin');
+    } else {
+      navigate('/security');
+    }
   };
 
+
   return (
-    <div className="min-h-screen bg-cream lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="no-print sticky top-0 hidden h-screen flex-col bg-forest lg:flex">
-        <Link to="/" className="px-6 pb-2 pt-6 font-serif text-3xl font-extrabold tracking-tight text-white">Glome</Link>
-        <p className="px-6 pb-1 text-sm text-white/60">{user.role === 'admin' ? 'Owner dashboard' : 'Sales dashboard'}</p>
-        <SidebarContent nav={nav} />
-        <div className="border-t border-white/10 p-4">
-          <div className="flex items-center gap-3">
-            <Avatar name={user.name} className="bg-white/15" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-              <p className="text-xs text-white/60">{ROLE_LABELS[user.role]}</p>
+    <div className="min-h-screen text-[#012D1D] flex font-sans" style={{ backgroundColor: CR }}>
+      {/* 1. Desktop Placeholder to reserve 80px space when sidebar is collapsed */}
+      <div className="hidden lg:block w-20 shrink-0" />
+
+      {/* 2. Desktop Hover-Expanding Dark Luxury Sidebar (RoomBridge #012D1D) */}
+      <aside
+        onMouseEnter={() => setIsSidebarHovered(true)}
+        onMouseLeave={() => setIsSidebarHovered(false)}
+        className={`hidden lg:flex fixed top-0 bottom-0 left-0 z-40 flex-col justify-between text-white border-r transition-all duration-300 ease-in-out select-none shadow-2xl ${
+          isSidebarHovered ? 'w-68' : 'w-20'
+        }`}
+        style={{ backgroundColor: DK, borderColor: 'rgba(255,255,255,0.08)' }}
+      >
+        {/* Top: Brand Header */}
+        <div className="p-4 border-b border-white/10 flex items-center min-h-[72px]">
+          <Link to="/" className="flex items-center group w-full">
+            <div
+              className="flex h-11 w-11 items-center justify-center rounded-xl shrink-0 shadow-md group-hover:scale-105 transition-transform"
+              style={{ backgroundColor: ACC, color: DK }}
+            >
+              <Sparkles className="h-5 w-5" />
             </div>
-            <button onClick={logout} aria-label="Sign out" className="grid h-10 w-10 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
-              <LogOut className="h-[18px] w-[18px]" />
-            </button>
+            <div
+              className={`overflow-hidden transition-all duration-300 ${
+                isSidebarHovered ? 'opacity-100 max-w-[190px] ml-3' : 'opacity-0 max-w-0 pointer-events-none'
+              }`}
+            >
+              <div className="font-serif text-2xl font-black tracking-tight text-white leading-none">
+                GLOME
+              </div>
+              <div className="text-[11px] tracking-wider uppercase font-semibold mt-1 truncate" style={{ color: ACC }}>
+                {isSuperAdmin
+                  ? 'Super Administrator'
+                  : isSecurityPortal
+                  ? 'Surveillance & Security'
+                  : isAdmin
+                  ? 'Store Administration'
+                  : ROLE_LABELS[user?.role] || 'Sales Representative'}
+              </div>
+            </div>
+          </Link>
+        </div>
+
+        {/* Center: Scrollable Navigation Menu */}
+        <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1 scrollbar-thin scrollbar-thumb-white/10">
+          {isSidebarHovered && (
+            <div className="px-3 pb-2 text-[11px] font-black uppercase tracking-wider transition-opacity" style={{ color: `${ACC}cc` }}>
+              Navigation Menu
+            </div>
+          )}
+          {currentNav.map((item) => {
+            const [itemPath, itemQuery] = item.path.split('?');
+            const isActive = itemQuery
+              ? location.pathname === itemPath && location.search === `?${itemQuery}`
+              : location.pathname === itemPath && (!location.search || location.search === '?tab=dashboard');
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.label}
+                to={item.path}
+                title={!isSidebarHovered ? item.label : undefined}
+                className={`relative flex items-center min-h-[46px] rounded-xl text-xs font-semibold transition-all duration-150 ${
+                  isSidebarHovered ? 'px-3.5 justify-between' : 'px-0 justify-center'
+                } ${
+                  isActive
+                    ? 'shadow-xs font-bold'
+                    : 'text-white/70 hover:text-white hover:bg-white/8'
+                }`}
+                style={
+                  isActive
+                    ? { backgroundColor: `${ACC}22`, color: ACC }
+                    : {}
+                }
+              >
+                <div className={`flex items-center ${isSidebarHovered ? 'gap-3 min-w-0' : 'justify-center'}`}>
+                  <Icon
+                    className="h-5 w-5 shrink-0 transition-transform"
+                    style={{ color: isActive ? ACC : 'rgba(255,255,255,0.7)' }}
+                  />
+                  {isSidebarHovered && (
+                    <span className="truncate whitespace-nowrap">{item.label}</span>
+                  )}
+                </div>
+                {isSidebarHovered && item.badge && (
+                  <span
+                    className="px-2 py-0.5 rounded-full text-xs font-bold shrink-0 shadow-2xs"
+                    style={
+                      isActive
+                        ? { backgroundColor: ACC, color: DK }
+                        : { backgroundColor: '#ef4444', color: '#ffffff' }
+                    }
+                  >
+                    {item.badge}
+                  </span>
+                )}
+                {!isSidebarHovered && item.badge && (
+                  <span
+                    className="absolute top-2 right-2.5 w-2 h-2 rounded-full"
+                    style={{ backgroundColor: isActive ? ACC : '#ef4444' }}
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Bottom User Info (View Sales button removed completely as requested) */}
+        <div className="p-3 border-t border-white/10">
+          <div className={`flex items-center ${isSidebarHovered ? 'gap-3 px-2 py-1.5' : 'justify-center py-2'}`}>
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden shrink-0 font-bold text-xs shadow-xs"
+              style={{ backgroundColor: `${ACC}25`, color: ACC }}
+            >
+              {user?.name ? user.name[0].toUpperCase() : (isAdmin ? 'A' : 'S')}
+            </div>
+            {isSidebarHovered && (
+              <div className="min-w-0 flex-1">
+                <p className="text-white text-xs font-semibold truncate leading-tight">
+                  {user?.name || (isSuperAdmin ? 'Sohail Shabbir' : isAdmin ? 'Store Admin' : 'Ali Raza')}
+                </p>
+                <p className="text-[11px] truncate mt-0.5" style={{ color: `${ACC}cc` }}>
+                  {ROLE_LABELS[user?.role] || (isSuperAdmin ? 'Super Administrator' : isAdmin ? 'Store Administrator' : 'Sales Representative')}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </aside>
 
-      <div className="min-w-0">
-        <header className="no-print sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-white/90 px-4 backdrop-blur sm:px-6">
-          <button onClick={() => setMenuOpen(true)} aria-label="Open menu" className="-ml-2 grid h-11 w-11 place-items-center rounded-full hover:bg-forest/5 lg:hidden">
-            <Menu className="h-6 w-6 text-forest" />
+      {/* 3. Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        {/* Top Navbar */}
+        <header
+          className="sticky top-0 z-20 bg-white border-b px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4 shadow-2xs"
+          style={{ borderColor: BORDER }}
+        >
+          {/* Mobile hamburger */}
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open sidebar"
+            className="lg:hidden p-2 text-gray-700 hover:bg-gray-100 rounded-xl"
+          >
+            <Menu className="h-5 w-5" />
           </button>
-          <p className="font-serif text-xl font-bold text-forest">{current?.label || 'Dashboard'}</p>
-          <div className="ml-auto flex items-center gap-1">
-            <Link to="/" target="_blank" className="hidden h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-forest hover:bg-forest/5 sm:flex">
-              View store <ExternalLink className="h-4 w-4" aria-hidden />
-            </Link>
-            <NotificationBell />
+
+          {/* Search Bar matching screenshot */}
+          <div className="relative flex-1 max-w-md hidden sm:block">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search orders, customers, products, or anything... (Ctrl + K)"
+              className="w-full rounded-xl border py-2 pl-9 pr-14 text-xs placeholder-gray-400 focus:bg-white focus:outline-none transition-all"
+              style={{
+                backgroundColor: `${CR}`,
+                borderColor: BORDER,
+                color: DK,
+              }}
+            />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+            <span
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono px-1.5 py-0.5 rounded border text-gray-600"
+              style={{ backgroundColor: '#ffffff', borderColor: BORDER }}
+            >
+              ⌘K
+            </span>
+          </div>
+
+          {/* Right Header Badges & Actions */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Quick Portal Switcher */}
+            <button
+              type="button"
+              onClick={handleToggleRole}
+              title="Click to toggle between Admin & Salesman views"
+              className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+              style={{
+                backgroundColor: '#ffffff',
+                borderColor: BORDER,
+                color: DK,
+              }}
+            >
+              <ArrowRightLeft className="h-4 w-4" style={{ color: BTN }} />
+              <span className="hidden md:inline">
+                {isSecurityPortal
+                  ? 'Switch to Admin Portal'
+                  : isAdminPortal
+                  ? 'Switch to Sales Portal'
+                  : 'Switch to Security Portal'}
+              </span>
+            </button>
+
+            {/* Date Indicator Badge */}
+            <div
+              className="hidden xl:flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold"
+              style={{
+                backgroundColor: '#ffffff',
+                borderColor: BORDER,
+                color: DK,
+              }}
+            >
+              <Calendar className="h-4 w-4" style={{ color: BTN }} />
+              <span>{isAdmin ? 'Oct 1, 2026 - Oct 31, 2026' : 'Oct 27, 2026 (Today)'}</span>
+            </div>
+
+            {/* Notification Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                aria-label="Notifications"
+                className="relative p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer border"
+                style={{ borderColor: BORDER, backgroundColor: '#ffffff' }}
+              >
+                <Bell className="h-5 w-5" style={{ color: DK }} />
+                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white shadow-2xs">
+                  {isAdmin ? '3' : '5'}
+                </span>
+              </button>
+
+              <AnimatePresence>
+                {notificationsOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="absolute right-0 mt-2 w-80 rounded-2xl bg-white shadow-xl border py-3 z-50 text-xs"
+                    style={{ borderColor: BORDER }}
+                  >
+                    <div className="px-4 pb-2 border-b flex items-center justify-between" style={{ borderColor: BORDER }}>
+                      <span className="font-bold text-xs" style={{ color: DK }}>Notifications</span>
+                      <span className="text-xs font-semibold cursor-pointer" style={{ color: BTN }}>
+                        Mark all read
+                      </span>
+                    </div>
+                    <div className="divide-y max-h-64 overflow-y-auto" style={{ borderColor: BORDER }}>
+                      <div className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
+                        <div className="font-bold text-xs" style={{ color: DK }}>New Order #ORD-1042</div>
+                        <p className="text-gray-500 text-xs">Ayesha Khan placed an order for $89.99</p>
+                        <span className="text-xs text-gray-400">10 mins ago</span>
+                      </div>
+                      <div className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
+                        <div className="font-bold text-rose-600 text-xs">Low Stock Alert: Classic Loafers</div>
+                        <p className="text-gray-500 text-xs">Only 8 units left in warehouse</p>
+                        <span className="text-xs text-gray-400">1 hour ago</span>
+                      </div>
+                      <div className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
+                        <div className="font-bold text-amber-600 text-xs">Product Exchange Request</div>
+                        <p className="text-gray-500 text-xs">Sara Malik requested size change on #ORD-1040</p>
+                        <span className="text-xs text-gray-400">2 hours ago</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Profile Avatar & Info */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="flex items-center gap-2.5 p-1.5 min-h-[44px] rounded-xl hover:bg-gray-100 transition-colors cursor-pointer border"
+                style={{ borderColor: BORDER, backgroundColor: '#ffffff' }}
+              >
+                <div
+                  className="h-8 w-8 rounded-full text-white flex items-center justify-center font-bold text-xs shadow-xs"
+                  style={{ backgroundColor: DK }}
+                >
+                  {user?.name ? user.name[0] : (isAdmin ? 'S' : 'A')}
+                </div>
+                <div className="hidden sm:flex flex-col text-left">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold leading-none" style={{ color: DK }}>
+                      {user?.name || (isSuperAdmin ? 'Sohail Shabbir' : 'Ali Raza')}
+                    </span>
+                    {isSuperAdmin && (
+                      <span
+                        className="text-[9px] font-extrabold px-1.5 py-0.2 rounded"
+                        style={{ backgroundColor: ACC, color: DK }}
+                      >
+                        Super Admin
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-gray-500 font-medium capitalize mt-0.5">
+                    {ROLE_LABELS[user?.role] || (isAdmin ? 'Administrator' : 'Sales Representative')}
+                  </span>
+                </div>
+                <ChevronDown className="h-3.5 w-3.5 text-gray-400 hidden sm:block" />
+              </button>
+
+              <AnimatePresence>
+                {userMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="absolute right-0 mt-2 w-64 rounded-2xl bg-white shadow-xl border py-2 z-50 text-xs"
+                    style={{ borderColor: BORDER }}
+                  >
+                    <div className="px-4 py-2 border-b" style={{ borderColor: BORDER }}>
+                      <div className="font-bold flex items-center justify-between" style={{ color: DK }}>
+                        <span>{user?.name || (isSuperAdmin ? 'Sohail Shabbir' : 'Ali Raza')}</span>
+                        {isSuperAdmin && (
+                          <span
+                            className="text-[9px] font-bold px-1.5 py-0.2 rounded"
+                            style={{ backgroundColor: ACC, color: DK }}
+                          >
+                            Super
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-gray-400 truncate">{user?.email || 'admin@glomemall.com'}</div>
+                      <div className="text-[11px] font-semibold text-emerald-700 mt-1">
+                        Role: {ROLE_LABELS[user?.role] || user?.role}
+                      </div>
+                    </div>
+
+                    {isImpersonating && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          dispatch(stopImpersonation());
+                          setUserMenuOpen(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-stone-50 flex items-center gap-2 font-bold text-rose-700"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>Exit Test Preview Mode</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleToggleRole();
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-2 hover:bg-stone-50 flex items-center gap-2 font-semibold"
+                      style={{ color: DK }}
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5" style={{ color: BTN }} />
+                      <span>
+                        {isSecurityPortal
+                          ? 'Switch to Admin View'
+                          : isAdminPortal
+                          ? 'Switch to Sales View'
+                          : 'Switch to Security View'}
+                      </span>
+                    </button>
+
+                    <Link
+                      to="/"
+                      className="block px-4 py-2 text-gray-700 hover:bg-stone-50 font-medium"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      Customer Storefront
+                    </Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </header>
 
-        <main id="main" className="mx-auto max-w-[1400px] p-4 pb-16 sm:p-6">
+        {/* Impersonation Banner for Super Admin */}
+        {isImpersonating && (
+          <div
+            className="px-4 sm:px-6 py-2.5 text-xs font-bold text-white flex flex-wrap items-center justify-between gap-3 shadow-xs sticky top-18 z-30"
+            style={{ backgroundColor: BTN }}
+          >
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 shrink-0" style={{ color: ACC }} />
+              <span>
+                Super Admin Test View: Previewing portal as <strong>{user?.name}</strong> ({ROLE_LABELS[user?.role] || user?.role}) with custom assigned permissions.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => dispatch(stopImpersonation())}
+              className="rounded-xl px-3.5 py-1.5 bg-white text-gray-900 font-extrabold hover:bg-stone-100 transition-colors cursor-pointer text-xs shadow-2xs"
+            >
+              Exit Test View ({originalUser?.name || 'Super Admin'})
+            </button>
+          </div>
+        )}
+
+        {/* Dynamic Nested Page Content */}
+        <main className="p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>
 
-      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" side="left" width="max-w-xs">
-        <div className="flex h-full flex-col bg-forest">
-          <SidebarContent nav={nav} onNavigate={() => setMenuOpen(false)} />
-          <div className="border-t border-white/10 p-4">
-            <button onClick={logout} className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-white/80 hover:bg-white/10"><LogOut className="h-[18px] w-[18px]" /> Sign out</button>
+      {/* 4. Mobile Slide-out Drawer */}
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileSidebarOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            />
+
+            {/* Sidebar content (RoomBridge #012D1D) */}
+            <motion.div
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 250 }}
+              className="relative w-72 text-white flex flex-col justify-between h-full shadow-2xl z-10 border-r border-white/10"
+              style={{ backgroundColor: DK }}
+            >
+              <div className="p-5 flex items-center justify-between border-b border-white/10">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-9 w-9 items-center justify-center rounded-xl shadow-md"
+                    style={{ backgroundColor: ACC, color: DK }}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="font-serif text-xl font-black text-white leading-none">GLOME</div>
+                    <div className="text-[11px] font-semibold tracking-wider uppercase mt-0.5" style={{ color: ACC }}>
+                      {isSecurityPortal ? 'Chief Security' : isAdmin ? 'Store Admin' : 'Sales Rep'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  aria-label="Close sidebar"
+                  className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-1">
+                {currentNav.map((item) => {
+                  const [itemPath, itemQuery] = item.path.split('?');
+                  const isActive = itemQuery
+                    ? location.pathname === itemPath && location.search === `?${itemQuery}`
+                    : location.pathname === itemPath && (!location.search || location.search === '?tab=dashboard');
+                  const Icon = item.icon;
+
+                  return (
+                    <Link
+                      key={item.label}
+                      to={item.path}
+                      onClick={() => setMobileSidebarOpen(false)}
+                      className={`flex items-center justify-between px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all ${
+                        isActive
+                          ? 'shadow-xs font-bold'
+                          : 'text-white/70 hover:bg-white/10 hover:text-white'
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: `${ACC}22`, color: ACC }
+                          : {}
+                      }
+                    >
+                      <div className="flex items-center gap-3">
+                        <Icon className="h-4 w-4 shrink-0" style={{ color: isActive ? ACC : 'rgba(255,255,255,0.7)' }} />
+                        <span>{item.label}</span>
+                      </div>
+                      {item.badge && (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-xs font-bold shadow-2xs"
+                          style={
+                            isActive
+                              ? { backgroundColor: ACC, color: DK }
+                              : { backgroundColor: '#ef4444', color: '#ffffff' }
+                          }
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="p-4 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleToggleRole();
+                    setMobileSidebarOpen(false);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 min-h-[44px] text-xs font-bold transition-all shadow-sm"
+                  style={{ backgroundColor: BTN, color: '#ffffff' }}
+                >
+                  <ArrowRightLeft className="h-4 w-4" />
+                  <span>{isAdmin ? 'Switch to Sales Portal' : 'Switch to Admin Portal'}</span>
+                </button>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      </Drawer>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
