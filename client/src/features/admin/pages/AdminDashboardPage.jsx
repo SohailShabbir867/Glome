@@ -14,6 +14,9 @@ import {
   X,
   ShieldAlert,
   Camera,
+  Radio,
+  Maximize2,
+  CheckCircle2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import EcommercePerformanceChart from '@/components/dashboard/EcommercePerformanceChart';
@@ -24,6 +27,7 @@ import { hasPermission, ROLES } from '@/constants/roles';
 const DK = '#012D1D';
 const BTN = '#8E4E14';
 const ACC = '#FFAB69';
+const CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 // Import Modular Admin Sub-Pages
@@ -38,6 +42,9 @@ import AdminPaymentsTab from '../components/AdminPaymentsTab';
 import AdminDiscountsTab from '../components/AdminDiscountsTab';
 import AdminSettingsTab from '../components/AdminSettingsTab';
 import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
+import CameraFeedCard from '@/features/security/components/CameraFeedCard';
+import AddCameraModal from '@/features/security/components/AddCameraModal';
+import { INITIAL_CAMERAS } from '@/features/security/data/mockCameras';
 
 
 // Mock Data for Overview
@@ -98,6 +105,66 @@ export default function AdminDashboardPage() {
   const [restockItem, setRestockItem] = useState(null);
   const [restockAmount, setRestockAmount] = useState(50);
   const [quickActionModal, setQuickActionModal] = useState(null);
+
+  // Live CCTV Surveillance states for Admin Dashboard
+  const [cameras, setCameras] = useState(() => {
+    try {
+      const saved = localStorage.getItem('glome_cameras');
+      return saved ? JSON.parse(saved) : INITIAL_CAMERAS;
+    } catch {
+      return INITIAL_CAMERAS;
+    }
+  });
+  const [selectedDashboardZone, setSelectedDashboardZone] = useState('ALL');
+  const [soloDashboardCameraId, setSoloDashboardCameraId] = useState(null);
+  const [isAddCameraModalOpen, setIsAddCameraModalOpen] = useState(false);
+  const [isFacilityLockdown, setIsFacilityLockdown] = useState(false);
+  const [dashboardToast, setDashboardToast] = useState('');
+
+  const showDashboardToast = (msg) => {
+    setDashboardToast(msg);
+    setTimeout(() => setDashboardToast(''), 4000);
+  };
+
+  const handleAddCameraFromDashboard = (newCam) => {
+    setCameras((prev) => {
+      const updated = [newCam, ...prev];
+      try {
+        localStorage.setItem('glome_cameras', JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+    showDashboardToast(`Camera "${newCam.name}" connected via IP ${newCam.ip} successfully.`);
+  };
+
+  const handleToggleLockdown = () => {
+    if (!isFacilityLockdown) {
+      if (
+        window.confirm(
+          'EMERGENCY WARNING: Activate Mall-Wide Lockdown Protocol?\n\n• Magnetic security doors will engage locks\n• Fire and security shutters deploy\n• High-decibel audio beacons arm'
+        )
+      ) {
+        setIsFacilityLockdown(true);
+        showDashboardToast('🚨 EMERGENCY PROTOCOL ENGAGED: Glome Mall security perimeter locked down.');
+      }
+    } else {
+      setIsFacilityLockdown(false);
+      showDashboardToast('Lockdown disengaged. Normal security perimeter restored.');
+    }
+  };
+
+  // Filter cameras for the dashboard view
+  const displayedDashboardCameras = cameras.filter((cam) => {
+    if (soloDashboardCameraId) {
+      return cam.id === soloDashboardCameraId;
+    }
+    if (selectedDashboardZone === 'ALL') {
+      return ['cam-01', 'cam-03', 'cam-04', 'cam-08'].includes(cam.id);
+    }
+    return cam.zone === selectedDashboardZone;
+  });
 
   // Status badge styling helper
   const getStatusBadge = (status) => {
@@ -365,6 +432,192 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         </Link>
+      </div>
+
+      {/* Toast Notification */}
+      {dashboardToast && (
+        <div
+          className="p-3.5 rounded-2xl text-xs font-bold text-white flex items-center gap-2 shadow-md animate-fade-in"
+          style={{ backgroundColor: DK, border: `1px solid ${ACC}` }}
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: ACC }} />
+          <span>{dashboardToast}</span>
+        </div>
+      )}
+
+      {/* Emergency Facility Lockdown Banner */}
+      {isFacilityLockdown && (
+        <div className="p-5 rounded-2xl bg-red-600 text-white shadow-xl border-2 border-red-400 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-pulse">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-red-700/80 rounded-xl">
+              <ShieldAlert className="h-6 w-6 text-white animate-bounce" />
+            </div>
+            <div>
+              <div className="text-lg font-black tracking-wide flex items-center gap-2">
+                <span>FACILITY LOCKDOWN ACTIVE</span>
+                <span className="text-xs bg-red-800 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono">
+                  CODE RED
+                </span>
+              </div>
+              <p className="text-xs text-red-100 mt-0.5">
+                All electronic access control doors sealed. Local police dispatch notified.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleToggleLockdown}
+            className="px-4 py-2 rounded-xl text-xs font-black bg-white text-red-700 hover:bg-neutral-100 shadow-md transition-all min-h-[44px]"
+          >
+            DISENGAGE LOCKDOWN
+          </button>
+        </div>
+      )}
+
+      {/* 2.5 Live CCTV Surveillance & Mall Security Station (DIRECT ON DASHBOARD) */}
+      <div
+        className="rounded-3xl border shadow-sm p-5 sm:p-6 space-y-4"
+        style={{ backgroundColor: CR, borderColor: BORDER }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full text-white inline-flex items-center gap-1.5 shadow-xs"
+                style={{ backgroundColor: DK }}
+              >
+                <Radio className="h-3 w-3 text-emerald-400 animate-pulse" />
+                Live CCTV Surveillance Matrix
+              </span>
+              <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                {cameras.filter((c) => c.status === 'ONLINE').length}/{cameras.length} IP Feeds Online
+              </span>
+              <span className="text-xs text-neutral-500 font-mono hidden md:inline">
+                • 64.2 Mbps Throughput • H.265 AES-256
+              </span>
+            </div>
+            <h2 className="font-serif text-xl sm:text-2xl font-black" style={{ color: DK }}>
+              Mall Security & IP Camera Feeds
+            </h2>
+            <p className="text-xs text-neutral-600 max-w-2xl">
+              Monitor key entrance, cash vault, warehouse fulfillment, and perimeter cameras
+              directly on this dashboard screen without any external hardware or monitors.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAddCameraModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 shadow-xs transition-colors min-h-[40px]"
+            >
+              <Plus className="h-4 w-4 text-emerald-700" />
+              <span>Connect IP Camera</span>
+            </button>
+
+            <Link
+              to="/admin?tab=security"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-md hover:brightness-110 active:scale-98 transition-all min-h-[40px]"
+              style={{ backgroundColor: BTN }}
+            >
+              <Maximize2 className="h-4 w-4" style={{ color: ACC }} />
+              <span>Full Matrix Wall & NVR</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleToggleLockdown}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all min-h-[40px] ${
+                isFacilityLockdown
+                  ? 'bg-red-700 text-white animate-pulse'
+                  : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
+              }`}
+            >
+              <ShieldAlert className="h-4 w-4" />
+              <span>{isFacilityLockdown ? 'Disengage Lockdown' : 'Facility Lockdown'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Zone Filter Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-neutral-200/80">
+          <div className="flex items-center gap-1.5 overflow-x-auto py-1">
+            <span className="text-xs font-bold text-neutral-500 mr-1 shrink-0">Zone Filter:</span>
+            {dashboardZones.map((zone) => (
+              <button
+                key={zone}
+                type="button"
+                onClick={() => {
+                  setSelectedDashboardZone(zone);
+                  setSoloDashboardCameraId(null);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 min-h-[36px] ${
+                  selectedDashboardZone === zone && !soloDashboardCameraId
+                    ? 'text-white shadow-sm'
+                    : 'text-neutral-600 hover:bg-neutral-200'
+                }`}
+                style={{
+                  backgroundColor: selectedDashboardZone === zone && !soloDashboardCameraId ? DK : 'transparent',
+                }}
+              >
+                {zone === 'ALL' ? 'Priority 4-Feeds (All Zones)' : zone}
+              </button>
+            ))}
+          </div>
+
+          {soloDashboardCameraId && (
+            <button
+              type="button"
+              onClick={() => setSoloDashboardCameraId(null)}
+              className="text-xs font-bold px-3 py-1.5 rounded-xl bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-colors"
+            >
+              Exit Solo Focus
+            </button>
+          )}
+        </div>
+
+        {/* Live Camera Grid Directly Embedded on Overview Dashboard */}
+        <div
+          className={`grid gap-4 transition-all ${
+            soloDashboardCameraId
+              ? 'grid-cols-1'
+              : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
+          }`}
+        >
+          {displayedDashboardCameras.map((cam) => (
+            <CameraFeedCard
+              key={cam.id}
+              camera={cam}
+              isSolo={soloDashboardCameraId === cam.id}
+              onToggleSolo={() => {
+                if (soloDashboardCameraId === cam.id) {
+                  setSoloDashboardCameraId(null);
+                } else {
+                  setSoloDashboardCameraId(cam.id);
+                }
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Quick Diagnostics Strip */}
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 font-mono border-t border-neutral-200/60">
+          <div className="flex items-center gap-3">
+            <span>Tunnel: RTSP over TLS 1.3</span>
+            <span>•</span>
+            <span>NVR Storage Pool: RAID-6 14.2 TB / 32.0 TB</span>
+            <span>•</span>
+            <span className="text-emerald-700 font-bold">Patrol: 3 Guards Active On Duty</span>
+          </div>
+          <Link
+            to="/admin?tab=security"
+            className="font-bold underline hover:text-neutral-800"
+            style={{ color: BTN }}
+          >
+            Launch 24h Playback Scrubber & Incident Logs &rarr;
+          </Link>
+        </div>
       </div>
 
       {/* 3. Middle Section: Advanced Sales Performance Chart & Category Donut + Low Stock */}
@@ -814,6 +1067,13 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Add IP Camera Modal from Overview Dashboard */}
+      <AddCameraModal
+        isOpen={isAddCameraModalOpen}
+        onClose={() => setIsAddCameraModalOpen(false)}
+        onAddCamera={handleAddCameraFromDashboard}
+      />
     </div>
   );
 }
