@@ -27,6 +27,14 @@ const envSchema = z.object({
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+
+  // Background automations (abandoned carts, low stock, digests...). Turn off for tests / extra instances.
+  CRON_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  // Public URL of the shop, used for links inside emails.
+  APP_URL: z.string().url().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -37,5 +45,10 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = { ...parsed.data, APP_URL: parsed.data.APP_URL || parsed.data.CLIENT_URL };
 export const isProduction = env.NODE_ENV === 'production';
+
+if (isProduction && /change-me/i.test(`${env.JWT_ACCESS_SECRET}${env.JWT_REFRESH_SECRET}`)) {
+  console.error('Refusing to start in production with the example JWT secrets.');
+  process.exit(1);
+}

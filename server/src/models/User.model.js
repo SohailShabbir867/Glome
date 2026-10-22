@@ -35,8 +35,27 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ROLE_LIST, default: ROLES.CUSTOMER },
     status: { type: String, enum: Object.values(USER_STATUS), default: USER_STATUS.ACTIVE },
 
+    title: { type: String, trim: true, maxlength: 80 }, // job title for staff
     isEmailVerified: { type: Boolean, default: false },
     addresses: [addressSchema],
+    wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+
+    // Marketing consent. Order emails are transactional and always sent.
+    marketingOptIn: { type: Boolean, default: true },
+    unsubscribeToken: { type: String, select: false },
+
+    // Customer value, kept up to date whenever an order is placed or delivered.
+    // Lets segments ("VIP", "inactive") and the customers table stay fast.
+    stats: {
+      orderCount: { type: Number, default: 0 },
+      totalSpent: { type: Number, default: 0 },
+      lastOrderAt: Date,
+    },
+
+    // Hashed refresh tokens, one per signed-in device. Rotated on every refresh.
+    refreshTokens: { type: [{ hash: String, expiresAt: Date, _id: false }], select: false },
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
 
     // Used to invalidate old tokens after a password change.
     passwordChangedAt: Date,
@@ -45,19 +64,9 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// Normal index for listing users by role (admin user management page).
+// Listing users by role (staff page) and sorting customers by value.
 userSchema.index({ role: 1, createdAt: -1 });
-
-// Only ONE super admin can exist in the whole database.
-// MongoDB enforces this with a partial unique index.
-userSchema.index(
-  { role: 1 },
-  {
-    name: 'only_one_super_admin',
-    unique: true,
-    partialFilterExpression: { role: ROLES.SUPER_ADMIN },
-  },
-);
+userSchema.index({ role: 1, 'stats.totalSpent': -1 });
 
 // Async hook without the `next` callback (works in all current Mongoose versions).
 userSchema.pre('save', async function hashPassword() {
@@ -78,6 +87,10 @@ userSchema.methods.changedPasswordAfter = function changedPasswordAfter(tokenIss
 userSchema.set('toJSON', {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.refreshTokens;
+    delete ret.passwordResetToken;
+    delete ret.passwordResetExpires;
+    delete ret.unsubscribeToken;
     delete ret.__v;
     return ret;
   },
