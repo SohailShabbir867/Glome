@@ -1,0 +1,168 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startApp, stopApp, api, makeUser, makeProduct, loginAs, address, Product, mongoose } from './helpers.js';
+
+before(startApp);
+after(stopApp);
+
+const line = (product, variantIndex = 0, quantity = 1) => ({
+  productId: product._id.toString(),
+  variantId: product.variants[variantIndex]._id.toString(),
+  quantity,
+});
+
+const stockOf = async (product, variantIndex = 0) =>
+  (await Product.findById(product._id)).variants[variantIndex].stock;
+
+test('prices come from the server, not from the request', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct({ price: 100, discountPercent: 10 });
+
+  const res = await api('/orders', {
+    token,
+    method: 'POST',
+    body: { items: [{ ...line(product, 0, 2), price: 1 }], paymentMethod: 'cod', address },
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.data.items[0].price, 90);
+  assert.equal(res.data.subtotal, 180);
+  assert.equal(res.data.shippingFee, 0, 'over the free shipping threshold');
+  assert.equal(res.data.total, 180);
+  assert.equal(await stockOf(product, 0), 8);
+});
+
+test('shipping fee applies under the free-shipping threshold', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct({ price: 20 });
+  const res = await api('/orders', { token, method: 'POST', body: { items: [line(product)], address } });
+  assert.equal(res.data.shippingFee, 5);
+  assert.equal(res.data.total, 25);
+});
+
+test('coupons reduce the total and cannot be reused beyond their per-user limit', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct({ price: 100 });
+
+  const first = await api('/orders', { token, method: 'POST', body: { items: [line(product)], couponCode: 'welcome10', address } });
+  assert.equal(first.status, 201);
+  assert.equal(first.data.discount, 10);
+  assert.equal(first.data.total, 90);
+
+  const second = await api('/orders', { token, method: 'POST', body: { items: [line(product)], couponCode: 'WELCOME10', address } });
+  assert.equal(second.status, 400);
+  assert.match(second.message, /already used/i);
+  // The failed attempt must not leave stock reserved.
+  assert.equal(await stockOf(product, 0), 9);
+});
+
+test('the last unit can only be bought once, even with simultaneous checkouts', async () => {
+  const product = await makeProduct(); // variant 1 has stock 1
+  const buyers = await Promise.all([makeUser(), makeUser(), makeUser(), makeUser()]);
+  const tokens = await Promise.all(buyers.map((b) => loginAs(b)));
+
+  const results = await Promise.all(
+    tokens.map((token) => api('/orders', { token, method: 'POST', body: { items: [line(product, 1)], address } })),
+  );
+  const ok = results.filter((r) => r.status === 201).length;
+  assert.equal(ok, 1, 'exactly one order succeeds');
+  assert.equal(results.filter((r) => r.status === 409).length, 3);
+  assert.equal(await stockOf(product, 1), 0, 'stock never goes negative');
+});
+
+test('a multi-item order that fails midway puts every reserved unit back', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const plenty = await makeProduct();
+  const scarce = await makeProduct();
+  await Product.updateOne({ _id: scarce._id, 'variants._id': scarce.variants[0]._id }, { $set: { 'variants.$.stock': 0 } });
+
+  const res = await api('/orders', { token, method: 'POST', body: { items: [line(plenty, 0, 3), line(scarce, 0, 1)], address } });
+  assert.equal(res.status, 409);
+  assert.equal(await stockOf(plenty, 0), 10, 'first item was not left reserved');
+});
+
+test('customers only see their own orders', async () => {
+  const a = await makeUser();
+  const b = await makeUser();
+  const [ta, tb] = await Promise.all([loginAs(a), loginAs(b)]);
+  const product = await makeProduct();
+  const order = await api('/orders', { token: ta, method: 'POST', body: { items: [line(product)], address } });
+
+  assert.equal((await api(`/orders/mine/${order.data._id}`, { token: ta })).status, 200);
+  assert.equal((await api(`/orders/mine/${order.data._id}`, { token: tb })).status, 404);
+  assert.equal((await api('/orders/mine', { token: tb })).data.length, 0);
+});
+
+test('order status follows the allowed flow and cancelling restores stock', async () => {
+  const buyer = await makeUser();
+  const sales = await makeUser('sales');
+  const [tb, ts] = await Promise.all([loginAs(buyer), loginAs(sales)]);
+  const product = await makeProduct();
+  const order = await api('/orders', { token: tb, method: 'POST', body: { items: [line(product, 0, 3)], address } });
+  const id = order.data._id;
+  assert.equal(await stockOf(product, 0), 7);
+
+  const skip = await api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status: 'delivered' } });
+  assert.equal(skip.status, 400);
+
+  assert.equal((await api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status: 'confirmed' } })).status, 200);
+  assert.equal((await api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status: 'processing' } })).status, 200);
+
+  const noTracking = await api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status: 'shipped' } });
+  assert.equal(noTracking.status, 400);
+
+  const noReason = await api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status: 'cancelled' } });
+  assert.equal(noReason.status, 400);
+
+  const cancelled = await api(`/staff/orders/${id}/status`, {
+    token: ts, method: 'POST', body: { status: 'cancelled', cancelReason: 'Customer request' },
+  });
+  assert.equal(cancelled.status, 200);
+  assert.equal(await stockOf(product, 0), 10, 'units went back on the shelf');
+
+  const again = await api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status: 'confirmed' } });
+  assert.equal(again.status, 400, 'cancelled orders are final');
+});
+
+test('delivering a cash-on-delivery order marks it paid; customers can cancel only early', async () => {
+  const buyer = await makeUser();
+  const sales = await makeUser('sales');
+  const [tb, ts] = await Promise.all([loginAs(buyer), loginAs(sales)]);
+  const product = await makeProduct();
+  const order = await api('/orders', { token: tb, method: 'POST', body: { items: [line(product)], address } });
+  const id = order.data._id;
+
+  const step = (status, extra = {}) => api(`/staff/orders/${id}/status`, { token: ts, method: 'POST', body: { status, ...extra } });
+  await step('confirmed');
+  await step('processing');
+
+  const tooLate = await api(`/orders/mine/${id}/cancel`, { token: tb, method: 'POST', body: {} });
+  assert.equal(tooLate.status, 400);
+
+  assert.equal((await step('shipped', { tracking: { courier: 'TCS', trackingNumber: 'TCS123' } })).status, 200);
+  const delivered = await step('delivered');
+  assert.equal(delivered.data.payment.status, 'paid');
+  assert.ok(delivered.data.tracking.deliveredAt);
+});
+
+test('card payments are refused when no payment provider is configured', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct();
+  const res = await api('/orders', { token, method: 'POST', body: { items: [line(product)], paymentMethod: 'card', address } });
+  assert.equal(res.status, 400);
+});
+
+test('invalid ids and malformed input are rejected cleanly', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  assert.equal((await api('/orders/mine/not-an-id', { token })).status, 400);
+  const bogus = new mongoose.Types.ObjectId().toString();
+  const res = await api('/orders', { token, method: 'POST', body: { items: [{ productId: bogus, variantId: bogus, quantity: 1 }], address } });
+  assert.equal(res.status, 400);
+  const injection = await api('/auth/login', { method: 'POST', body: { email: { $gt: '' }, password: { $gt: '' } } });
+  assert.equal(injection.status, 400, 'NoSQL operators are not accepted as credentials');
+});

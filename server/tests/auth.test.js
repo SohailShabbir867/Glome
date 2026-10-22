@@ -1,0 +1,126 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { startApp, stopApp, api, makeUser, User } from './helpers.js';
+
+before(startApp);
+after(stopApp);
+
+const cookieOf = (res) => res.headers.get('set-cookie')?.split(';')[0];
+
+test('register always creates a customer, even if the request asks for admin', async () => {
+  const res = await api('/auth/register', {
+    method: 'POST',
+    body: { name: 'Eve Attacker', email: 'eve@test.com', password: 'Passw0rd1', role: 'admin' },
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.data.user.role, 'customer');
+  assert.ok(res.data.accessToken);
+  assert.ok(cookieOf(res), 'refresh cookie is set');
+  assert.equal(res.data.user.password, undefined, 'password hash is never returned');
+});
+
+test('register rejects weak passwords and duplicate emails', async () => {
+  const weak = await api('/auth/register', {
+    method: 'POST',
+    body: { name: 'Weak One', email: 'weak@test.com', password: 'short' },
+  });
+  assert.equal(weak.status, 400);
+
+  await makeUser('customer', { email: 'dup@test.com' });
+  const dup = await api('/auth/register', {
+    method: 'POST',
+    body: { name: 'Dup User', email: 'DUP@test.com', password: 'Passw0rd1' },
+  });
+  assert.equal(dup.status, 409);
+});
+
+test('login gives the same error for unknown email and wrong password', async () => {
+  const user = await makeUser();
+  const wrongPw = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Nope1234' } });
+  const unknown = await api('/auth/login', { method: 'POST', body: { email: 'ghost@test.com', password: 'Nope1234' } });
+  assert.equal(wrongPw.status, 401);
+  assert.equal(unknown.status, 401);
+  assert.equal(wrongPw.message, unknown.message);
+});
+
+test('blocked users cannot log in', async () => {
+  const user = await makeUser('customer', { status: 'blocked' });
+  const res = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  assert.equal(res.status, 403);
+});
+
+test('refresh rotates the token and reuse of an old token revokes every session', async () => {
+  const user = await makeUser();
+  const login = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  const first = cookieOf(login);
+
+  const rotated = await api('/auth/refresh', { method: 'POST', cookie: first });
+  assert.equal(rotated.status, 200);
+  const second = cookieOf(rotated);
+  assert.notEqual(first, second);
+
+  // Replaying the first (already used) token looks like theft.
+  const replay = await api('/auth/refresh', { method: 'POST', cookie: first });
+  assert.equal(replay.status, 401);
+
+  // ...and the newest token no longer works either.
+  const afterRevoke = await api('/auth/refresh', { method: 'POST', cookie: second });
+  assert.equal(afterRevoke.status, 401);
+});
+
+test('logout revokes the refresh token', async () => {
+  const user = await makeUser();
+  const login = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  const cookie = cookieOf(login);
+  await api('/auth/logout', { method: 'POST', cookie });
+  const res = await api('/auth/refresh', { method: 'POST', cookie });
+  assert.equal(res.status, 401);
+});
+
+test('protected routes reject missing and tampered tokens', async () => {
+  assert.equal((await api('/auth/me')).status, 401);
+  assert.equal((await api('/auth/me', { token: 'not.a.token' })).status, 401);
+});
+
+test('forgot password answers the same for unknown emails, and reset works once', async () => {
+  const user = await makeUser();
+  const known = await api('/auth/forgot-password', { method: 'POST', body: { email: user.email } });
+  const unknown = await api('/auth/forgot-password', { method: 'POST', body: { email: 'nobody@test.com' } });
+  assert.equal(known.status, 200);
+  assert.equal(known.message, unknown.message);
+
+  // The raw token only exists in the email, so install a known one the same way the service does.
+  const raw = crypto.randomBytes(32).toString('hex');
+  await User.updateOne(
+    { _id: user._id },
+    {
+      passwordResetToken: crypto.createHash('sha256').update(raw).digest('hex'),
+      passwordResetExpires: new Date(Date.now() + 60000),
+    },
+  );
+  const reset = await api('/auth/reset-password', { method: 'POST', body: { token: raw, password: 'BrandNew123' } });
+  assert.equal(reset.status, 200);
+
+  const again = await api('/auth/reset-password', { method: 'POST', body: { token: raw, password: 'Another123' } });
+  assert.equal(again.status, 400);
+
+  const login = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'BrandNew123' } });
+  assert.equal(login.status, 200);
+});
+
+test('an old access token stops working after the password changes', async () => {
+  const user = await makeUser();
+  const login = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  const oldToken = login.data.accessToken;
+  await new Promise((r) => setTimeout(r, 1100));
+
+  const change = await api('/auth/change-password', {
+    method: 'POST',
+    token: oldToken,
+    body: { currentPassword: 'Passw0rd1', newPassword: 'Changed1234' },
+  });
+  assert.equal(change.status, 200);
+  assert.equal((await api('/auth/me', { token: oldToken })).status, 401);
+  assert.equal((await api('/auth/me', { token: change.data.accessToken })).status, 200);
+});

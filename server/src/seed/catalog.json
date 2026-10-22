@@ -1,0 +1,919 @@
+[
+  {
+    "name": "Men's Oversized Fleece Hoodie",
+    "slug": "mens-oversized-fleece-hoodie",
+    "category": "men",
+    "brand": "Glome Originals",
+    "price": 65,
+    "salePrice": 49.99,
+    "image": "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1509967419530-da38b4704bc6?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "description": "Crafted from heavyweight 420 GSM brushed organic cotton fleece. Features a drop-shoulder silhouette, double-layered hood, and ribbed cuffs for all-day structured comfort.",
+    "features": [
+      "100% Organic Cotton Fleece",
+      "Pre-shrunk brushed interior",
+      "Relaxed drop-shoulder cut"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 142,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Women's Casual Linen Dress",
+    "slug": "womens-casual-linen-dress",
+    "category": "women",
+    "brand": "Zara",
+    "price": 79.99,
+    "salePrice": 59.99,
+    "image": "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      },
+      {
+        "name": "Terracotta",
+        "hex": "#cf7a3a"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      }
+    ],
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "description": "Effortless elegance cut from breathable European washed flax linen. Features a flattering A-line tier, side seam pockets, and an adjustable belted waist.",
+    "features": [
+      "100% Washed European Linen",
+      "Breathable & lightweight",
+      "Invisible side pockets"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 118,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Retro Running Sneakers",
+    "slug": "retro-running-sneakers",
+    "category": "shoes",
+    "brand": "Nike",
+    "price": 99.99,
+    "salePrice": 79.99,
+    "image": "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Pure White",
+        "hex": "#ffffff"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "US 7",
+      "US 8",
+      "US 9",
+      "US 10",
+      "US 11"
+    ],
+    "description": "Throwback aesthetic meets responsive modern EVA cushioning. Breathable mesh panels framed by suede leather overlays give durability and lightweight sprint response.",
+    "features": [
+      "Layered mesh & suede upper",
+      "Ergonomic EVA midsole",
+      "High-traction rubber tread"
+    ],
+    "rating": 4.7,
+    "reviewsCount": 96,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Vintage Denim Trucker Jacket",
+    "slug": "vintage-denim-trucker-jacket",
+    "category": "men",
+    "brand": "Levi's",
+    "price": 89.99,
+    "salePrice": 69.99,
+    "image": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Deep Navy",
+        "hex": "#1e293b"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "description": "Timeless 14 oz rigid selvage denim stonewashed for an authentic heritage feel. Antiqued brass shank buttons and twin flap chest pockets make this an everyday layering staple.",
+    "features": [
+      "14 oz Heavyweight Cotton Denim",
+      "Brass hardware",
+      "Reinforced double-needle stitching"
+    ],
+    "rating": 4.9,
+    "reviewsCount": 88,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Full-Grain Leather Handbag",
+    "slug": "full-grain-leather-handbag",
+    "category": "accessories",
+    "brand": "Glome Originals",
+    "price": 115,
+    "salePrice": 89.99,
+    "image": "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      }
+    ],
+    "sizes": [
+      "One Size"
+    ],
+    "description": "Handcrafted from vegetable-tanned full-grain leather that patinas richly over time. Features structured top handles, detachable crossbody strap, and protective metal feet.",
+    "features": [
+      "Full-grain vegetable tanned leather",
+      "Satin gold finish hardware",
+      "Zippered center divider"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 110,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Washed Twill Baseball Cap",
+    "slug": "washed-twill-baseball-cap",
+    "category": "accessories",
+    "brand": "Puma",
+    "price": 24.99,
+    "salePrice": 24.99,
+    "image": "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1534215754734-18e55d13e346?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "Adjustable"
+    ],
+    "description": "Low-profile 6-panel silhouette in vintage enzyme-washed chino cotton. Features embroidered ventilation eyelets and an antique brass buckle adjustment strap.",
+    "features": [
+      "100% Chino Cotton Twill",
+      "Curved pre-shaped brim",
+      "Embroidered ventilation eyelets"
+    ],
+    "rating": 4.6,
+    "reviewsCount": 64,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Classic White Tennis Shoes",
+    "slug": "classic-white-tennis-shoes",
+    "category": "shoes",
+    "brand": "Adidas",
+    "price": 100,
+    "salePrice": 84.99,
+    "image": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Pure White",
+        "hex": "#ffffff"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      }
+    ],
+    "sizes": [
+      "US 7",
+      "US 8",
+      "US 9",
+      "US 10",
+      "US 11",
+      "US 12"
+    ],
+    "description": "Clean low-top profile constructed from supple calfskin leather. Cushioned memory foam insoles paired with vulcanized rubber cupsole for maximum versatility.",
+    "features": [
+      "Supple calfskin leather",
+      "Orthopedic memory foam footbed",
+      "Stitched cupsole construction"
+    ],
+    "rating": 4.7,
+    "reviewsCount": 154,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Heavyweight Boxy Crew T-Shirt",
+    "slug": "heavyweight-boxy-crew-t-shirt",
+    "category": "men",
+    "brand": "Glome Originals",
+    "price": 29.99,
+    "salePrice": 29.99,
+    "image": "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Pure White",
+        "hex": "#ffffff"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "description": "260 GSM combed cotton jersey with a structured drape that holds its shape wash after wash. Seamless collar binding and tight double stitching.",
+    "features": [
+      "260 GSM Heavy Combed Cotton",
+      "Pre-washed anti-shrink finish",
+      "Boxy relaxed drape"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 78,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Water-Resistant Commuter Backpack",
+    "slug": "water-resistant-commuter-backpack",
+    "category": "accessories",
+    "brand": "Glome Originals",
+    "price": 75,
+    "salePrice": 59.99,
+    "image": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1622560480605-d83c853bc5c3?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      }
+    ],
+    "sizes": [
+      "20L"
+    ],
+    "description": "900D ballistic matte nylon shell treated with durable water repellent. Dedicated padded 16-inch laptop pocket, quick-access key clip, and ergonomic breathable back panel.",
+    "features": [
+      "Weatherproof 900D Nylon",
+      "16-inch padded laptop sleeve",
+      "Ergonomic airflow padding"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 82,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Silk Blend Midi Slip Dress",
+    "slug": "silk-blend-midi-slip-dress",
+    "category": "women",
+    "brand": "Zara",
+    "price": 95,
+    "salePrice": 74.99,
+    "image": "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L"
+    ],
+    "description": "Cut on the bias to hug curves with graceful movement. Crafted in a luminous silk-viscose blend with adjustable spaghetti straps and delicate side slit.",
+    "features": [
+      "Bias-cut silk-viscose blend",
+      "Adjustable micro straps",
+      "Subtle side leg slit"
+    ],
+    "rating": 4.9,
+    "reviewsCount": 67,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Architect Minimalist Watch",
+    "slug": "architect-minimalist-watch",
+    "category": "accessories",
+    "brand": "Glome Originals",
+    "price": 160,
+    "salePrice": 129.99,
+    "image": "https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      }
+    ],
+    "sizes": [
+      "40mm"
+    ],
+    "description": "Swiss quartz movement encased in 316L surgical-grade stainless steel. Domed sapphire crystal glass and interchangeable Italian vegetable-tanned leather band.",
+    "features": [
+      "Swiss quartz movement",
+      "Scratchproof sapphire crystal",
+      "5 ATM water resistance"
+    ],
+    "rating": 4.9,
+    "reviewsCount": 215,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Suede Chelsea Boots",
+    "slug": "suede-chelsea-boots",
+    "category": "shoes",
+    "brand": "Glome Originals",
+    "price": 165,
+    "salePrice": 139.99,
+    "image": "https://images.unsplash.com/photo-1638247025967-b4e38f787b76?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "US 8",
+      "US 9",
+      "US 10",
+      "US 11",
+      "US 12"
+    ],
+    "description": "Weather-treated water-resistant Italian calf suede. Dual elastic gore panels, rear pull tab, and genuine Goodyear welted crepe sole for natural bounce.",
+    "features": [
+      "Treated water-resistant suede",
+      "Goodyear welted crepe sole",
+      "Dual stretch gore panels"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 92,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Varsity Wool Bomber Jacket",
+    "slug": "varsity-wool-bomber-jacket",
+    "category": "men",
+    "brand": "Glome Originals",
+    "price": 110,
+    "salePrice": 89.99,
+    "image": "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ],
+    "description": "Melton wool body with vegan leather contrast sleeves. Striped ribbed collar and cuffs with quilted satin interior for lightweight insulation.",
+    "features": [
+      "Heavyweight Melton Wool blend",
+      "Quilted thermal lining",
+      "Classic snap-button front"
+    ],
+    "rating": 4.7,
+    "reviewsCount": 74,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Chunky Knit Wool Cardigan",
+    "slug": "chunky-knit-wool-cardigan",
+    "category": "women",
+    "brand": "H&M",
+    "price": 80,
+    "salePrice": 64.99,
+    "image": "https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1584273143981-41c073dfe8f8?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Terracotta",
+        "hex": "#cf7a3a"
+      }
+    ],
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L"
+    ],
+    "description": "Super-soft alpaca and merino wool blend knit with cable texture. Tortoiseshell horn buttons and oversized patch pockets for relaxed weekend layering.",
+    "features": [
+      "Alpaca & Merino Wool blend",
+      "Natural horn buttons",
+      "Oversized cozy silhouette"
+    ],
+    "rating": 4.7,
+    "reviewsCount": 59,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Double-Breasted Heritage Trench Coat",
+    "slug": "double-breasted-heritage-trench-coat",
+    "category": "women",
+    "brand": "Glome Originals",
+    "price": 180,
+    "salePrice": 149.99,
+    "image": "https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "description": "Water-repellent cotton gabardine weave engineered to block wind and rain. Features storm flap, buckled cuff straps, and a removable waist tie belt.",
+    "features": [
+      "Water-repellent cotton gabardine",
+      "Double-breasted horn button closure",
+      "Adjustable tie waist belt"
+    ],
+    "rating": 4.9,
+    "reviewsCount": 89,
+    "isBestSeller": true,
+    "isNew": true
+  },
+  {
+    "name": "Air Cushion High-Top Sneakers",
+    "slug": "air-cushion-high-top-sneakers",
+    "category": "shoes",
+    "brand": "Nike",
+    "price": 120,
+    "salePrice": 94.99,
+    "image": "https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Pure White",
+        "hex": "#ffffff"
+      },
+      {
+        "name": "Deep Navy",
+        "hex": "#1e293b"
+      }
+    ],
+    "sizes": [
+      "US 8",
+      "US 9",
+      "US 10",
+      "US 11",
+      "US 12"
+    ],
+    "description": "High-top padded ankle support wrapped in perforated premium leather. Encapsulated air sole unit delivers lightweight shock absorption on every stride.",
+    "features": [
+      "Padded high-top collar",
+      "Encapsulated air pocket cushioning",
+      "Pivot-point rubber outsole"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 168,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Relaxed Linen Camp Collar Shirt",
+    "slug": "relaxed-linen-camp-collar-shirt",
+    "category": "men",
+    "brand": "Zara",
+    "price": 50,
+    "salePrice": 39.99,
+    "image": "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Pure White",
+        "hex": "#ffffff"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "description": "100% garment-dyed breathable flax linen with a convertible cuban camp collar. Relaxed straight hem designed to be worn untucked.",
+    "features": [
+      "100% Washed Linen",
+      "Cuban camp collar",
+      "Mother-of-pearl buttons"
+    ],
+    "rating": 4.6,
+    "reviewsCount": 76,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Hand-Stitched Leather Bi-Fold Wallet",
+    "slug": "hand-stitched-leather-bi-fold-wallet",
+    "category": "accessories",
+    "brand": "Levi's",
+    "price": 45,
+    "salePrice": 34.99,
+    "image": "https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "Slim Fit"
+    ],
+    "description": "Full-grain oil-waxed pull-up leather with RFID-blocking aluminum mesh liner. 8 dedicated card slots, cash divider, and dual hidden stash pockets.",
+    "features": [
+      "RFID-blocking protection",
+      "Oil-waxed full-grain leather",
+      "Slim 0.4-inch profile"
+    ],
+    "rating": 4.9,
+    "reviewsCount": 54,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Pleated High-Waist Midi Skirt",
+    "slug": "pleated-high-waist-midi-skirt",
+    "category": "women",
+    "brand": "H&M",
+    "price": 65,
+    "salePrice": 49.99,
+    "image": "https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Terracotta",
+        "hex": "#cf7a3a"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L"
+    ],
+    "description": "Accordion-pleated flowing silhouette that moves effortlessly. High elasticated comfort waistband and hidden zip closure.",
+    "features": [
+      "Precision accordion pleats",
+      "Comfort high waist",
+      "Crease-resistant fabric"
+    ],
+    "rating": 4.7,
+    "reviewsCount": 43,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Urban Outdoor Trail Shoes",
+    "slug": "urban-outdoor-trail-shoes",
+    "category": "shoes",
+    "brand": "Puma",
+    "price": 140,
+    "salePrice": 119.99,
+    "image": "https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      }
+    ],
+    "sizes": [
+      "US 8",
+      "US 9",
+      "US 10",
+      "US 11"
+    ],
+    "description": "GORE-TEX weatherproofing membrane backed by a rugged Vibram deep-lug outsole. TPU toe bumper protection for trail paths and wet city sidewalks.",
+    "features": [
+      "Weatherproof membrane",
+      "Deep-lug rubber outsole",
+      "Speed-lacing system"
+    ],
+    "rating": 4.7,
+    "reviewsCount": 81,
+    "isBestSeller": false,
+    "isNew": true
+  },
+  {
+    "name": "Classic Polarized Acetate Sunglasses",
+    "slug": "classic-polarized-acetate-sunglasses",
+    "category": "accessories",
+    "brand": "Glome Originals",
+    "price": 60,
+    "salePrice": 44.99,
+    "image": "https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      }
+    ],
+    "sizes": [
+      "One Size"
+    ],
+    "description": "Handmade Italian cellulose acetate frame with 5-barrel German hinges. Category 3 polarized TAC lenses provide 100% UV400 solar protection.",
+    "features": [
+      "100% UV400 Polarized TAC Lenses",
+      "Hand-polished Italian acetate",
+      "Five-barrel steel hinges"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 71,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Tailored Wool-Blend Trousers",
+    "slug": "tailored-wool-blend-trousers",
+    "category": "men",
+    "brand": "Zara",
+    "price": 75,
+    "salePrice": 59.99,
+    "image": "https://images.unsplash.com/photo-1506630448388-4e683c67ddb0?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Deep Navy",
+        "hex": "#1e293b"
+      }
+    ],
+    "sizes": [
+      "30",
+      "32",
+      "34",
+      "36"
+    ],
+    "description": "Contemporary tapered fit with single front pleats and waistband extension tab. Wool-spandex stretch blend ensures crease recovery during travel.",
+    "features": [
+      "Wool stretch blend",
+      "Front single pleats",
+      "Side slant pockets & welt back pockets"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 65,
+    "isBestSeller": false,
+    "isNew": false
+  },
+  {
+    "name": "Casual Slip-on Suede Loafers",
+    "slug": "casual-slip-on-suede-loafers",
+    "category": "shoes",
+    "brand": "Glome Originals",
+    "price": 135,
+    "salePrice": 109.99,
+    "image": "https://images.unsplash.com/photo-1533867617858-e7b97e060509?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Cognac Tan",
+        "hex": "#c69c6d"
+      },
+      {
+        "name": "Deep Navy",
+        "hex": "#1e293b"
+      },
+      {
+        "name": "Forest Green",
+        "hex": "#0b3b2c"
+      }
+    ],
+    "sizes": [
+      "US 8",
+      "US 9",
+      "US 10",
+      "US 11",
+      "US 12"
+    ],
+    "description": "Unlined velvety suede for glove-like barefoot softness. Features moccasin toe hand-stitching and flexible rubber driving outsole pebbles.",
+    "features": [
+      "Unlined Italian split suede",
+      "Hand-stitched moccasin apron",
+      "Flexible studded driving sole"
+    ],
+    "rating": 4.9,
+    "reviewsCount": 94,
+    "isBestSeller": true,
+    "isNew": false
+  },
+  {
+    "name": "Fine Knit Merino Turtleneck",
+    "slug": "fine-knit-merino-turtleneck",
+    "category": "women",
+    "brand": "H&M",
+    "price": 65,
+    "salePrice": 49.99,
+    "image": "https://images.unsplash.com/photo-1516762689617-e1cffcef479d?auto=format&fit=crop&w=800&q=80",
+    "secondaryImage": "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80",
+    "colors": [
+      {
+        "name": "Onyx Black",
+        "hex": "#14211d"
+      },
+      {
+        "name": "Warm Cream",
+        "hex": "#f4efe9"
+      },
+      {
+        "name": "Terracotta",
+        "hex": "#cf7a3a"
+      }
+    ],
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L"
+    ],
+    "description": "Spun from extra-fine 19.5 micron Australian merino wool. Silky smooth next to skin without itching, offering natural thermal insulation.",
+    "features": [
+      "100% Extra-Fine Merino Wool",
+      "Ribbed neck, cuffs, and hem",
+      "Breathable temperature regulation"
+    ],
+    "rating": 4.8,
+    "reviewsCount": 52,
+    "isBestSeller": false,
+    "isNew": false
+  }
+]
