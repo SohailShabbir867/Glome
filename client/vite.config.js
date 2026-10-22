@@ -11,6 +11,17 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, 'src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change rarely, so they get their own files and stay cached between releases.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          data: ['@reduxjs/toolkit', 'react-redux', '@tanstack/react-query', 'axios'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
