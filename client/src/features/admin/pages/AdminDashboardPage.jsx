@@ -961,13 +961,27 @@ export default function AdminDashboardPage() {
                   'Central warehouse inventory is monitored via automated RFID scanners across all distribution centers.'}
               </p>
 
-              <div className="pt-2">
+              <div className="pt-2 flex items-center gap-3">
+                <Link
+                  to={
+                    quickActionModal === 'product'
+                      ? '/admin?tab=products'
+                      : quickActionModal === 'discount'
+                      ? '/admin?tab=discounts'
+                      : '/admin?tab=inventory'
+                  }
+                  onClick={() => setQuickActionModal(null)}
+                  className="flex-1 rounded-full bg-[#012D1D] py-2.5 min-h-[44px] text-xs font-bold text-white hover:bg-[#124e3b] shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>Launch Module</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
                 <button
                   type="button"
                   onClick={() => setQuickActionModal(null)}
-                  className="w-full rounded-full bg-[#012D1D] py-2.5 min-h-[44px] text-xs font-bold text-white hover:bg-[#124e3b] shadow-sm cursor-pointer"
+                  className="flex-1 rounded-full border border-gray-300 py-2.5 min-h-[44px] text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
                 >
-                  Close Window
+                  Dismiss
                 </button>
               </div>
             </motion.div>
