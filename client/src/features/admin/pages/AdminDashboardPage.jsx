@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { get } from '@/lib/api';
 import {
   Wallet,
   ShoppingBag,
@@ -14,8 +15,6 @@ import {
   X,
   ShieldAlert,
   Camera,
-  Radio,
-  Maximize2,
   CheckCircle2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -27,7 +26,7 @@ import { hasPermission, ROLES } from '@/constants/roles';
 const DK = '#012D1D';
 const BTN = '#8E4E14';
 const ACC = '#FFAB69';
-const CR = '#F7F4EF';
+const _CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 // Import Modular Admin Sub-Pages
@@ -43,9 +42,6 @@ import AdminDiscountsTab from '../components/AdminDiscountsTab';
 import AdminAutomationsTab from '../components/AdminAutomationsTab';
 import AdminSettingsTab from '../components/AdminSettingsTab';
 import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
-import CameraFeedCard from '@/features/security/components/CameraFeedCard';
-import AddCameraModal from '@/features/security/components/AddCameraModal';
-import { INITIAL_CAMERAS } from '@/features/security/data/mockCameras';
 
 
 // Mock Data for Overview
@@ -101,71 +97,142 @@ export default function AdminDashboardPage() {
   const activeTab = searchParams.get('tab') || 'dashboard';
   const user = useSelector(selectCurrentUser);
 
-  const [orders] = useState(INITIAL_ORDERS);
+  const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [lowStock, setLowStock] = useState(INITIAL_LOW_STOCK);
+  const [topProducts, setTopProducts] = useState(TOP_PRODUCTS);
+  const [salesStaff, setSalesStaff] = useState(SALESMEN_STAFF);
+  const [dashboardStats, setDashboardStats] = useState(null);
+  const [chartSeries, setChartSeries] = useState(null);
   const [restockItem, setRestockItem] = useState(null);
   const [restockAmount, setRestockAmount] = useState(50);
   const [quickActionModal, setQuickActionModal] = useState(null);
 
-  // Live CCTV Surveillance states for Admin Dashboard
-  const [cameras, setCameras] = useState(() => {
-    try {
-      const saved = localStorage.getItem('glome_cameras');
-      return saved ? JSON.parse(saved) : INITIAL_CAMERAS;
-    } catch {
-      return INITIAL_CAMERAS;
-    }
-  });
-  const [selectedDashboardZone, setSelectedDashboardZone] = useState('ALL');
-  const [soloDashboardCameraId, setSoloDashboardCameraId] = useState(null);
-  const [isAddCameraModalOpen, setIsAddCameraModalOpen] = useState(false);
-  const [isFacilityLockdown, setIsFacilityLockdown] = useState(false);
+  // Live MongoDB Data Fetch
+  useEffect(() => {
+    let mounted = true;
+    Promise.allSettled([
+      get('/staff/analytics/admin?range=30d'),
+      get('/staff/orders?limit=6'),
+    ]).then(([analyticsRes, ordersRes]) => {
+      if (!mounted) return;
+      if (analyticsRes.status === 'fulfilled' && analyticsRes.value?.data) {
+        const d = analyticsRes.value.data;
+        setDashboardStats(d);
+        if (d.overview?.series) setChartSeries(d.overview.series);
+        if (d.breakdowns?.topProducts?.length) {
+          setTopProducts(
+            d.breakdowns.topProducts.map((p, idx) => ({
+              rank: idx + 1,
+              name: p.name,
+              sales: p.units,
+              growth: '+12%',
+              price: p.revenue && p.units ? Number((p.revenue / p.units).toFixed(2)) : 89.99,
+              image: p.image || '/images/hero-fashion-rack.jpg',
+            }))
+          );
+        }
+        if (d.inventory?.lowProducts?.length) {
+          setLowStock(
+            d.inventory.lowProducts.map((p) => ({
+              id: p._id,
+              name: p.name,
+              category: 'Catalog',
+              stock: p.totalStock ?? 0,
+              threshold: p.lowStockThreshold || 10,
+              image: p.image || '/images/hero-fashion-rack.jpg',
+            }))
+          );
+        }
+        if (d.team?.length) {
+          setSalesStaff(
+            d.team.map((m) => ({
+              name: m.name,
+              orders: m.orders || 0,
+              sales: m.revenue ? Math.round(m.revenue) : 0,
+              conv: '4.2%',
+              rating: '4.9',
+              avatar: m.name ? m.name.split(' ').map((n) => n[0]).join('') : 'ST',
+            }))
+          );
+        }
+      }
+      if (ordersRes.status === 'fulfilled') {
+        const list = Array.isArray(ordersRes.value?.data)
+          ? ordersRes.value.data
+          : Array.isArray(ordersRes.value)
+          ? ordersRes.value
+          : [];
+        if (list.length > 0) {
+          setOrders(
+            list.map((o) => ({
+              id: o.orderNumber || o._id,
+              customer: o.user?.name || o.shippingAddress?.fullName || 'Customer',
+              amount: o.total || 0,
+              status: o.status ? (o.status.charAt(0).toUpperCase() + o.status.slice(1)) : 'Pending',
+              date: new Date(o.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+              items: o.items?.length || 1,
+            }))
+          );
+        }
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const displayRevenue =
+    dashboardStats?.overview?.kpis?.revenue?.value != null
+      ? `$${Number(dashboardStats.overview.kpis.revenue.value).toLocaleString()}`
+      : '$16,382';
+  const displayRevenueGrowth =
+    dashboardStats?.overview?.kpis?.revenue?.change != null
+      ? `+${dashboardStats.overview.kpis.revenue.change}%`
+      : '+55.4%';
+
+  const displayOrders =
+    dashboardStats?.overview?.kpis?.orders?.value != null
+      ? String(dashboardStats.overview.kpis.orders.value)
+      : '116';
+  const displayOrdersGrowth =
+    dashboardStats?.overview?.kpis?.orders?.change != null
+      ? `+${dashboardStats.overview.kpis.orders.change}%`
+      : '+43.2%';
+
+  const displayCustomers =
+    dashboardStats?.customers?.totals?.total != null
+      ? String(dashboardStats.customers.totals.total)
+      : '52';
+
+  const displayStaffCount = salesStaff.length > 0 ? `${salesStaff.length} Active` : '3 Active';
+
+  const totalCategoryRev = dashboardStats?.breakdowns?.byCategory
+    ? dashboardStats.breakdowns.byCategory.reduce((sum, c) => sum + (c.revenue || 0), 0)
+    : 16426;
+
+  const categoryList = dashboardStats?.breakdowns?.byCategory?.length
+    ? dashboardStats.breakdowns.byCategory.map((c, i) => {
+        const colors = ['bg-[#012D1D]', 'bg-emerald-500', 'bg-blue-500', 'bg-amber-500'];
+        const pct = totalCategoryRev > 0 ? Math.round((c.revenue / totalCategoryRev) * 100) : 0;
+        return {
+          name: c.name,
+          pct: `${pct}%`,
+          color: colors[i % colors.length],
+        };
+      })
+    : [
+        { name: 'Clothing', pct: '45%', color: 'bg-[#012D1D]' },
+        { name: 'Shoes', pct: '34%', color: 'bg-emerald-500' },
+        { name: 'Accessories', pct: '21%', color: 'bg-amber-500' },
+      ];
+
+  // Dashboard notifications
   const [dashboardToast, setDashboardToast] = useState('');
 
   const showDashboardToast = (msg) => {
     setDashboardToast(msg);
     setTimeout(() => setDashboardToast(''), 4000);
   };
-
-  const handleAddCameraFromDashboard = (newCam) => {
-    setCameras((prev) => {
-      const updated = [newCam, ...prev];
-      try {
-        localStorage.setItem('glome_cameras', JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-      return updated;
-    });
-    showDashboardToast(`Camera "${newCam.name}" connected via IP ${newCam.ip} successfully.`);
-  };
-
-  const handleToggleLockdown = () => {
-    if (!isFacilityLockdown) {
-      if (
-        window.confirm(
-          'EMERGENCY WARNING: Activate Mall-Wide Lockdown Protocol?\n\n• Magnetic security doors will engage locks\n• Fire and security shutters deploy\n• High-decibel audio beacons arm'
-        )
-      ) {
-        setIsFacilityLockdown(true);
-        showDashboardToast('🚨 EMERGENCY PROTOCOL ENGAGED: Glome Mall security perimeter locked down.');
-      }
-    } else {
-      setIsFacilityLockdown(false);
-      showDashboardToast('Lockdown disengaged. Normal security perimeter restored.');
-    }
-  };
-
-  // Filter cameras for the dashboard view
-  const displayedDashboardCameras = cameras.filter((cam) => {
-    if (soloDashboardCameraId) {
-      return cam.id === soloDashboardCameraId;
-    }
-    if (selectedDashboardZone === 'ALL') {
-      return ['cam-01', 'cam-03', 'cam-04', 'cam-08'].includes(cam.id);
-    }
-    return cam.zone === selectedDashboardZone;
-  });
 
   // Status badge styling helper
   const getStatusBadge = (status) => {
@@ -196,6 +263,7 @@ export default function AdminDashboardPage() {
         item.id === restockItem.id ? { ...item, stock: item.stock + Number(restockAmount) } : item
       )
     );
+    showDashboardToast(`Inventory replenished: added ${restockAmount} units for "${restockItem.name}".`);
     setRestockItem(null);
   };
 
@@ -290,18 +358,20 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              to="/admin?tab=security"
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 min-h-[44px] text-xs font-bold border transition-all hover:bg-white/10 cursor-pointer"
-              style={{
-                backgroundColor: 'rgba(255, 171, 105, 0.15)',
-                color: '#ffffff',
-                borderColor: 'rgba(255, 171, 105, 0.35)',
-              }}
-            >
-              <Camera className="h-3.5 w-3.5" style={{ color: ACC }} />
-              <span>CCTV Surveillance</span>
-            </Link>
+            {hasPermission(user, 'security') && (
+              <Link
+                to="/admin?tab=security"
+                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 min-h-[44px] text-xs font-bold border transition-all hover:bg-white/10 cursor-pointer"
+                style={{
+                  backgroundColor: 'rgba(255, 171, 105, 0.15)',
+                  color: '#ffffff',
+                  borderColor: 'rgba(255, 171, 105, 0.35)',
+                }}
+              >
+                <Camera className="h-3.5 w-3.5" style={{ color: ACC }} />
+                <span>CCTV Surveillance</span>
+              </Link>
+            )}
             <Link
               to="/admin?tab=products"
               className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 min-h-[44px] text-xs font-bold shadow-md transition-all hover:opacity-90 active:scale-98 cursor-pointer"
@@ -344,11 +414,11 @@ export default function AdminDashboardPage() {
           </div>
           <div>
             <div className="font-serif text-2xl sm:text-3xl font-extrabold" style={{ color: DK }}>
-              $12,458
+              {displayRevenue}
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-1">
               <ArrowUpRight className="h-3.5 w-3.5" />
-              <span>+12.5%</span>
+              <span>{displayRevenueGrowth}</span>
               <span className="text-gray-400 font-normal">vs last month</span>
             </div>
           </div>
@@ -371,11 +441,11 @@ export default function AdminDashboardPage() {
           </div>
           <div>
             <div className="font-serif text-2xl sm:text-3xl font-extrabold" style={{ color: DK }}>
-              342
+              {displayOrders}
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-1">
               <ArrowUpRight className="h-3.5 w-3.5" />
-              <span>+8.3%</span>
+              <span>{displayOrdersGrowth}</span>
               <span className="text-gray-400 font-normal">vs last month</span>
             </div>
           </div>
@@ -398,7 +468,7 @@ export default function AdminDashboardPage() {
           </div>
           <div>
             <div className="font-serif text-2xl sm:text-3xl font-extrabold" style={{ color: DK }}>
-              1,280
+              {displayCustomers}
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-1">
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -425,7 +495,7 @@ export default function AdminDashboardPage() {
           </div>
           <div>
             <div className="font-serif text-2xl sm:text-3xl font-extrabold" style={{ color: DK }}>
-              18 Active
+              {displayStaffCount}
             </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-1">
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -447,180 +517,7 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Emergency Facility Lockdown Banner */}
-      {isFacilityLockdown && (
-        <div className="p-5 rounded-2xl bg-red-600 text-white shadow-xl border-2 border-red-400 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-pulse">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-red-700/80 rounded-xl">
-              <ShieldAlert className="h-6 w-6 text-white animate-bounce" />
-            </div>
-            <div>
-              <div className="text-lg font-black tracking-wide flex items-center gap-2">
-                <span>FACILITY LOCKDOWN ACTIVE</span>
-                <span className="text-xs bg-red-800 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono">
-                  CODE RED
-                </span>
-              </div>
-              <p className="text-xs text-red-100 mt-0.5">
-                All electronic access control doors sealed. Local police dispatch notified.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleToggleLockdown}
-            className="px-4 py-2 rounded-xl text-xs font-black bg-white text-red-700 hover:bg-neutral-100 shadow-md transition-all min-h-[44px]"
-          >
-            DISENGAGE LOCKDOWN
-          </button>
-        </div>
-      )}
 
-      {/* 2.5 Live CCTV Surveillance & Mall Security Station (DIRECT ON DASHBOARD) */}
-      <div
-        className="rounded-3xl border shadow-sm p-5 sm:p-6 space-y-4"
-        style={{ backgroundColor: CR, borderColor: BORDER }}
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full text-white inline-flex items-center gap-1.5 shadow-xs"
-                style={{ backgroundColor: DK }}
-              >
-                <Radio className="h-3 w-3 text-emerald-400 animate-pulse" />
-                Live CCTV Surveillance Matrix
-              </span>
-              <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                {cameras.filter((c) => c.status === 'ONLINE').length}/{cameras.length} IP Feeds Online
-              </span>
-              <span className="text-xs text-neutral-500 font-mono hidden md:inline">
-                • 64.2 Mbps Throughput • H.265 AES-256
-              </span>
-            </div>
-            <h2 className="font-serif text-xl sm:text-2xl font-black" style={{ color: DK }}>
-              Mall Security & IP Camera Feeds
-            </h2>
-            <p className="text-xs text-neutral-600 max-w-2xl">
-              Monitor key entrance, cash vault, warehouse fulfillment, and perimeter cameras
-              directly on this dashboard screen without any external hardware or monitors.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsAddCameraModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 shadow-xs transition-colors min-h-[40px]"
-            >
-              <Plus className="h-4 w-4 text-emerald-700" />
-              <span>Connect IP Camera</span>
-            </button>
-
-            <Link
-              to="/admin?tab=security"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-md hover:brightness-110 active:scale-98 transition-all min-h-[40px]"
-              style={{ backgroundColor: BTN }}
-            >
-              <Maximize2 className="h-4 w-4" style={{ color: ACC }} />
-              <span>Full Matrix Wall & NVR</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleToggleLockdown}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all min-h-[40px] ${
-                isFacilityLockdown
-                  ? 'bg-red-700 text-white animate-pulse'
-                  : 'bg-white border-red-300 text-red-700 hover:bg-red-50'
-              }`}
-            >
-              <ShieldAlert className="h-4 w-4" />
-              <span>{isFacilityLockdown ? 'Disengage Lockdown' : 'Facility Lockdown'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Zone Filter Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-neutral-200/80">
-          <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-            <span className="text-xs font-bold text-neutral-500 mr-1 shrink-0">Zone Filter:</span>
-            {dashboardZones.map((zone) => (
-              <button
-                key={zone}
-                type="button"
-                onClick={() => {
-                  setSelectedDashboardZone(zone);
-                  setSoloDashboardCameraId(null);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 min-h-[36px] ${
-                  selectedDashboardZone === zone && !soloDashboardCameraId
-                    ? 'text-white shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-200'
-                }`}
-                style={{
-                  backgroundColor: selectedDashboardZone === zone && !soloDashboardCameraId ? DK : 'transparent',
-                }}
-              >
-                {zone === 'ALL' ? 'Priority 4-Feeds (All Zones)' : zone}
-              </button>
-            ))}
-          </div>
-
-          {soloDashboardCameraId && (
-            <button
-              type="button"
-              onClick={() => setSoloDashboardCameraId(null)}
-              className="text-xs font-bold px-3 py-1.5 rounded-xl bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-colors"
-            >
-              Exit Solo Focus
-            </button>
-          )}
-        </div>
-
-        {/* Live Camera Grid Directly Embedded on Overview Dashboard */}
-        <div
-          className={`grid gap-4 transition-all ${
-            soloDashboardCameraId
-              ? 'grid-cols-1'
-              : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
-          }`}
-        >
-          {displayedDashboardCameras.map((cam) => (
-            <CameraFeedCard
-              key={cam.id}
-              camera={cam}
-              isSolo={soloDashboardCameraId === cam.id}
-              onToggleSolo={() => {
-                if (soloDashboardCameraId === cam.id) {
-                  setSoloDashboardCameraId(null);
-                } else {
-                  setSoloDashboardCameraId(cam.id);
-                }
-              }}
-            />
-          ))}
-        </div>
-
-        {/* Quick Diagnostics Strip */}
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 font-mono border-t border-neutral-200/60">
-          <div className="flex items-center gap-3">
-            <span>Tunnel: RTSP over TLS 1.3</span>
-            <span>•</span>
-            <span>NVR Storage Pool: RAID-6 14.2 TB / 32.0 TB</span>
-            <span>•</span>
-            <span className="text-emerald-700 font-bold">Patrol: 3 Guards Active On Duty</span>
-          </div>
-          <Link
-            to="/admin?tab=security"
-            className="font-bold underline hover:text-neutral-800"
-            style={{ color: BTN }}
-          >
-            Launch 24h Playback Scrubber & Incident Logs &rarr;
-          </Link>
-        </div>
-      </div>
 
       {/* 3. Middle Section: Advanced Sales Performance Chart & Category Donut + Low Stock */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -631,6 +528,7 @@ export default function AdminDashboardPage() {
             title="Sales & Revenue Analytics"
             subtitle="Interactive transaction volume, conversion metrics, and period breakdown"
             accentColor={ACC}
+            series={chartSeries}
           />
 
           {/* Sales by Category (Donut + Legend) */}
@@ -688,33 +586,20 @@ export default function AdminDashboardPage() {
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                     <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Total Sales</span>
-                    <span className="font-serif text-xl font-extrabold text-[#14211d]">$12,458</span>
+                    <span className="font-serif text-xl font-extrabold text-[#14211d]">{displayRevenue}</span>
                   </div>
                 </div>
               </div>
 
               {/* Legend List */}
               <div className="md:col-span-7 grid grid-cols-2 gap-3 text-xs">
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50">
-                  <span className="h-3 w-3 rounded-full bg-[#012D1D]" />
-                  <span className="text-gray-600">Shoes:</span>
-                  <span className="font-bold text-[#14211d] ml-auto">42%</span>
-                </div>
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50">
-                  <span className="h-3 w-3 rounded-full bg-emerald-500" />
-                  <span className="text-gray-600">Men&apos;s:</span>
-                  <span className="font-bold text-[#14211d] ml-auto">28%</span>
-                </div>
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50">
-                  <span className="h-3 w-3 rounded-full bg-blue-500" />
-                  <span className="text-gray-600">Women&apos;s:</span>
-                  <span className="font-bold text-[#14211d] ml-auto">15%</span>
-                </div>
-                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50">
-                  <span className="h-3 w-3 rounded-full bg-amber-500" />
-                  <span className="text-gray-600">Accessories:</span>
-                  <span className="font-bold text-[#14211d] ml-auto">10%</span>
-                </div>
+                {categoryList.map((cat) => (
+                  <div key={cat.name} className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50">
+                    <span className={`h-3 w-3 rounded-full ${cat.color}`} />
+                    <span className="text-gray-600">{cat.name}:</span>
+                    <span className="font-bold text-[#14211d] ml-auto">{cat.pct}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -767,7 +652,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="divide-y divide-gray-100 space-y-3">
-              {TOP_PRODUCTS.map((prod) => (
+              {topProducts.map((prod) => (
                 <div key={prod.rank} className="pt-3 first:pt-0 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="text-xs font-bold text-gray-400 w-4">{prod.rank}</span>
@@ -1070,12 +955,6 @@ export default function AdminDashboardPage() {
         )}
       </AnimatePresence>
 
-      {/* Add IP Camera Modal from Overview Dashboard */}
-      <AddCameraModal
-        isOpen={isAddCameraModalOpen}
-        onClose={() => setIsAddCameraModalOpen(false)}
-        onAddCamera={handleAddCameraFromDashboard}
-      />
     </div>
   );
 }
