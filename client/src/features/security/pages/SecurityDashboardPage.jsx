@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Camera,
   Grid,
@@ -29,6 +30,9 @@ const CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 export default function SecurityDashboardPage({ initialTab = 'live' }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlSecTab = searchParams.get('secTab') || (searchParams.get('tab') && searchParams.get('tab') !== 'security' ? searchParams.get('tab') : null);
+
   // Persistence for custom added cameras
   const [cameras, setCameras] = useState(() => {
     try {
@@ -39,7 +43,18 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
     }
   });
 
-  const [activeTab, setActiveTab] = useState(initialTab); // 'live' | 'playback' | 'cameras' | 'alerts'
+  const [activeTab, setActiveTab] = useState(urlSecTab || initialTab); // 'live' | 'playback' | 'cameras' | 'alerts'
+
+  const handleTabChange = (newTab) => {
+    setActiveTab(newTab);
+    const updated = new URLSearchParams(searchParams);
+    if (updated.get('tab') === 'security') {
+      updated.set('secTab', newTab);
+    } else {
+      updated.set('tab', newTab);
+    }
+    setSearchParams(updated, { replace: true });
+  };
   const [gridMode, setGridMode] = useState('3x3'); // '3x3' | '2x2' | '1x1' | 'list'
   const [selectedZone, setSelectedZone] = useState('ALL');
   const [soloCameraId, setSoloCameraId] = useState(null);
@@ -215,7 +230,7 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
         {/* Tab Navigation Navigation Bar */}
         <div className="flex flex-wrap items-center gap-2 mt-6 pt-5 border-t border-neutral-200">
           <button
-            onClick={() => setActiveTab('live')}
+            onClick={() => handleTabChange('live')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
               activeTab === 'live' ? 'text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-200'
             }`}
@@ -228,7 +243,7 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
           </button>
 
           <button
-            onClick={() => setActiveTab('playback')}
+            onClick={() => handleTabChange('playback')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
               activeTab === 'playback' ? 'text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-200'
             }`}
@@ -241,7 +256,7 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
           </button>
 
           <button
-            onClick={() => setActiveTab('cameras')}
+            onClick={() => handleTabChange('cameras')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
               activeTab === 'cameras' ? 'text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-200'
             }`}
@@ -254,7 +269,7 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
           </button>
 
           <button
-            onClick={() => setActiveTab('alerts')}
+            onClick={() => handleTabChange('alerts')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
               activeTab === 'alerts' ? 'text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-200'
             }`}

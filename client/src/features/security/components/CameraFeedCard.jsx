@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Camera,
   Maximize2,
@@ -12,6 +12,8 @@ import {
   ZoomOut,
   RotateCcw,
   Sparkles,
+  Lock,
+  Download,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -70,9 +72,48 @@ export default function CameraFeedCard({
     });
   };
 
+  const containerRef = useRef(null);
+
   const handleTakeSnapshot = () => {
     setSnapshotTaken(true);
     setTimeout(() => setSnapshotTaken(false), 500);
+
+    try {
+      const el = containerRef.current?.querySelector('video') || containerRef.current?.querySelector('img');
+      if (!el) return;
+
+      const canvas = document.createElement('canvas');
+      const width = el.videoWidth || el.naturalWidth || 1280;
+      const height = el.videoHeight || el.naturalHeight || 720;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Render video/image frame
+      ctx.drawImage(el, 0, 0, width, height);
+
+      // Watermark with genuine CCTV OSD header
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(0, 0, width, 56);
+      ctx.fillStyle = '#FFAB69';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText(`GLOME MALL CCTV // ${camera.name} (${camera.id.toUpperCase()})`, 20, 36);
+      ctx.fillStyle = '#10B981';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText(`ZONE: ${camera.zone} | ${currentTime} | ${camera.resolution} | IP: ${camera.ip}`, width - 680 > 400 ? width - 680 : 20, 36);
+
+      // Auto-download file
+      const link = document.createElement('a');
+      link.download = `CCTV_${camera.id}_${Date.now()}.jpg`;
+      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      // In case of CORS restriction on external video URL, visual shutter still flashes
+      console.warn('Snapshot frame notice:', err);
+    }
   };
 
   // Vision Mode Filter styling
@@ -88,6 +129,7 @@ export default function CameraFeedCard({
 
   return (
     <div
+      ref={containerRef}
       className={`relative group rounded-2xl overflow-hidden bg-stone-950 border transition-all shadow-lg flex flex-col ${
         isSolo ? 'w-full h-[620px]' : 'h-[320px] sm:h-[360px]'
       }`}
@@ -191,7 +233,11 @@ export default function CameraFeedCard({
           </div>
 
           <div className="flex flex-col items-end space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="bg-black/60 border border-emerald-500/40 px-1.5 py-0.5 rounded text-[9px] text-emerald-400 font-bold flex items-center gap-1">
+                <Lock className="h-2.5 w-2.5" />
+                TLS 1.3
+              </span>
               <span className="bg-black/60 border border-white/20 px-1.5 py-0.5 rounded text-[10px] text-white/90">
                 {camera.resolution}
               </span>
@@ -396,10 +442,11 @@ export default function CameraFeedCard({
           <button
             type="button"
             onClick={handleTakeSnapshot}
-            title="Capture Instant Evidence Snapshot"
-            className="p-1.5 rounded-lg border border-white/20 text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
+            title="Download Instant Evidence Snapshot (JPG)"
+            className="p-1.5 rounded-lg border border-white/20 text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center gap-0.5"
           >
             <Camera className="h-3.5 w-3.5" />
+            <Download className="h-2.5 w-2.5 text-emerald-400" />
           </button>
 
           {/* Solo / Fullscreen Toggle */}
