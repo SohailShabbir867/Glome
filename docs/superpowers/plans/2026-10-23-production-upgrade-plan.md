@@ -62,22 +62,22 @@ graph TD
 - Modify: `server/src/validators/misc.validator.js`
 - Modify: `server/src/middlewares/auth.middleware.js`
 
-- [ ] **Step 1: Update `server/src/constants/roles.js` to define full role list**
+- [x] **Step 1: Update `server/src/constants/roles.js` to define full role list**
 Expand `ROLES` to include `SUPER_ADMIN: 'super_admin'`, `SECURITY: 'security'`, `SALES_MANAGER: 'sales_manager'`, `INVENTORY_MANAGER: 'inventory_manager'`. Update `STAFF_ROLES` to include all staff roles.
 
-- [ ] **Step 2: Update `server/src/models/User.model.js`**
+- [x] **Step 2: Update `server/src/models/User.model.js`**
 Ensure `role` enum uses `ROLE_LIST` and add optional `permissions: [{ type: String }]`.
 
-- [ ] **Step 3: Update `server/src/middlewares/auth.middleware.js`**
+- [x] **Step 3: Update `server/src/middlewares/auth.middleware.js`**
 In `authorize(...allowedRoles)`, ensure `req.user.role === ROLES.SUPER_ADMIN` is automatically granted access across all authorized routes.
 
-- [ ] **Step 4: Update `server/src/validators/misc.validator.js`**
+- [x] **Step 4: Update `server/src/validators/misc.validator.js`**
 Update staff creation/update schemas to accept new staff roles.
 
-- [ ] **Step 5: Run lint to verify backend syntax**
+- [x] **Step 5: Run lint to verify backend syntax**
 Run `npm run lint -w server`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 ```bash
 git add server/src/constants/roles.js server/src/models/User.model.js server/src/validators/misc.validator.js server/src/middlewares/auth.middleware.js
 git commit -m "feat(roles): synchronize staff and security roles in backend and user model"
@@ -91,16 +91,16 @@ git commit -m "feat(roles): synchronize staff and security roles in backend and 
 - Modify: `server/src/bootstrap.js`
 - Modify: `server/src/seed/seed.js`
 
-- [ ] **Step 1: Update `server/src/bootstrap.js`**
+- [x] **Step 1: Update `server/src/bootstrap.js`**
 Ensure `ensureDefaults()` creates `shabbirsohail33@gmail.com` as `ROLES.SUPER_ADMIN` with password hash `sohail123#`, title `'Super Administrator & Owner'`, and active verified status.
 
-- [ ] **Step 2: Update `server/src/seed/seed.js`**
+- [x] **Step 2: Update `server/src/seed/seed.js`**
 Update `DEMO.admin` to `email: 'shabbirsohail33@gmail.com'`, password `'sohail123#'`, role `ROLES.SUPER_ADMIN`.
 
-- [ ] **Step 3: Run bootstrap/seed verification check**
+- [x] **Step 3: Run bootstrap/seed verification check**
 Verify the script parses without error.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 ```bash
 git add server/src/bootstrap.js server/src/seed/seed.js
 git commit -m "feat(auth): seed shabbirsohail33@gmail.com super admin and bootstrap credentials"
@@ -113,13 +113,13 @@ git commit -m "feat(auth): seed shabbirsohail33@gmail.com super admin and bootst
 **Files:**
 - Modify: `client/src/lib/api.js`
 
-- [ ] **Step 1: Implement Axios 401 response interceptor in `client/src/lib/api.js`**
+- [x] **Step 1: Implement Axios 401 response interceptor in `client/src/lib/api.js`**
 Add response interceptor that catches 401, checks if a refresh is already in progress, calls `/api/v1/auth/refresh`, dispatches `setCredentials` to Redux, and replays failed requests.
 
-- [ ] **Step 2: Verify `api.js` exports and lint**
+- [x] **Step 2: Verify `api.js` exports and lint**
 Run `npm run lint -w client`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 ```bash
 git add client/src/lib/api.js
 git commit -m "feat(api): implement axios 401 refresh interceptor and cookie session handling"
@@ -134,19 +134,19 @@ git commit -m "feat(api): implement axios 401 refresh interceptor and cookie ses
 - Modify: `client/src/features/auth/pages/LoginPage.jsx`
 - Modify: `client/src/features/auth/pages/RegisterPage.jsx`
 
-- [ ] **Step 1: Update `client/src/features/auth/authSlice.js`**
+- [x] **Step 1: Update `client/src/features/auth/authSlice.js`**
 Change initial default user email to `shabbirsohail33@gmail.com`, role `ROLES.SUPER_ADMIN`.
 
-- [ ] **Step 2: Replace mock auth in `client/src/features/auth/pages/LoginPage.jsx`**
+- [x] **Step 2: Replace mock auth in `client/src/features/auth/pages/LoginPage.jsx`**
 Replace `setTimeout` in `handleSubmit` with real `await post('/auth/login', { email, password })`. Update `handleDemoLogin` to log in with real demo accounts.
 
-- [ ] **Step 3: Replace mock auth in `client/src/features/auth/pages/RegisterPage.jsx`**
+- [x] **Step 3: Replace mock auth in `client/src/features/auth/pages/RegisterPage.jsx`**
 Replace `setTimeout` with real `await post('/auth/register', { name, email, password })`.
 
-- [ ] **Step 4: Lint check**
+- [x] **Step 4: Lint check**
 Run `npm run lint -w client`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 ```bash
 git add client/src/features/auth/authSlice.js client/src/features/auth/pages/LoginPage.jsx client/src/features/auth/pages/RegisterPage.jsx
 git commit -m "feat(auth): wire real backend login and registration in client"
@@ -160,16 +160,16 @@ git commit -m "feat(auth): wire real backend login and registration in client"
 - Modify: `client/src/features/sales/pages/SalesDashboardPage.jsx`
 - Modify: `client/src/layouts/DashboardLayout.jsx`
 
-- [ ] **Step 1: Remove camera feeds and camera tab from `SalesDashboardPage.jsx`**
+- [x] **Step 1: Remove camera feeds and camera tab from `SalesDashboardPage.jsx`**
 Remove `CameraFeedCard`, `INITIAL_CAMERAS`, camera tab button, and activeTabSection `'cameras'`. Sales reps only see Orders, Exchanges, and Inventory.
 
-- [ ] **Step 2: Update `client/src/layouts/DashboardLayout.jsx`**
+- [x] **Step 2: Update `client/src/layouts/DashboardLayout.jsx`**
 Ensure `salesNav` contains zero camera links. Ensure `CCTV Surveillance` in `adminNav` is visible only to users with `security` permission and not sales role. Ensure Super Admin sidebar has direct navigation to Security Dashboard (`/security` and `/admin?tab=security`).
 
-- [ ] **Step 3: Verify lint**
+- [x] **Step 3: Verify lint**
 Run `npm run lint -w client`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 ```bash
 git add client/src/features/sales/pages/SalesDashboardPage.jsx client/src/layouts/DashboardLayout.jsx
 git commit -m "feat(security): remove cctv access from sales dashboard and enforce strict rbac"
@@ -182,13 +182,13 @@ git commit -m "feat(security): remove cctv access from sales dashboard and enfor
 **Files:**
 - Modify: `client/src/features/admin/pages/AdminDashboardPage.jsx`
 
-- [ ] **Step 1: Remove embedded live camera grid from Admin Overview**
+- [x] **Step 1: Remove embedded live camera grid from Admin Overview**
 Remove lines 608-753 (live CCTV matrix embedded in middle of overview). The Admin Overview focuses 100% on business metrics, sales charts, and order queue.
 
-- [ ] **Step 2: Maintain dedicated CCTV tab (`activeTab === 'security'`)**
+- [x] **Step 2: Maintain dedicated CCTV tab (`activeTab === 'security'`)**
 When `activeTab === 'security'`, render `<SecurityDashboardPage />`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 ```bash
 git add client/src/features/admin/pages/AdminDashboardPage.jsx
 git commit -m "feat(dashboard): remove camera block from admin sales view and add sidebar access"
@@ -203,19 +203,19 @@ git commit -m "feat(dashboard): remove camera block from admin sales view and ad
 - Modify: `client/src/features/security/components/CameraFeedCard.jsx`
 - Modify: `client/src/features/security/components/AddCameraModal.jsx`
 
-- [ ] **Step 1: Upgrade `CameraFeedCard.jsx`**
+- [x] **Step 1: Upgrade `CameraFeedCard.jsx`**
 Implement dynamic high-tech OSD (microsecond timestamp ticker, live FPS/bitrate, encrypted stream indicator), interactive PTZ controls, snapshot button, optical zoom, and status badges using the project's exact color scheme (`DK`, `BTN`, `ACC`, `CR`).
 
-- [ ] **Step 2: Upgrade `SecurityDashboardPage.jsx`**
+- [x] **Step 2: Upgrade `SecurityDashboardPage.jsx`**
 Add 1x1, 2x2, 3x3 layout switcher, zone filtering toolbar, emergency lockdown confirmation modal, NVR playback scrubber, and camera management tab.
 
-- [ ] **Step 3: Upgrade `AddCameraModal.jsx`**
+- [x] **Step 3: Upgrade `AddCameraModal.jsx`**
 Form for connecting IP cameras with RTSP address, zone, credentials, and connection test latency check.
 
-- [ ] **Step 4: Lint check**
+- [x] **Step 4: Lint check**
 Run `npm run lint -w client`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 ```bash
 git add client/src/features/security/pages/SecurityDashboardPage.jsx client/src/features/security/components/CameraFeedCard.jsx client/src/features/security/components/AddCameraModal.jsx
 git commit -m "feat(cctv): overhaul security surveillance dashboard with high-tech ui and ptz controls"
@@ -229,13 +229,13 @@ git commit -m "feat(cctv): overhaul security surveillance dashboard with high-te
 - Modify: `client/src/components/dashboard/EcommercePerformanceChart.jsx`
 - Modify: `client/src/features/admin/pages/AdminDashboardPage.jsx`
 
-- [ ] **Step 1: Upgrade `EcommercePerformanceChart.jsx`**
+- [x] **Step 1: Upgrade `EcommercePerformanceChart.jsx`**
 Support `onRangeChange(range)` callback so clicking 7D, 30D, 90D, 1Y refetches real analytics. Support switching between Revenue, Orders, and Average Order Value (AOV).
 
-- [ ] **Step 2: Connect real analytics query in `AdminDashboardPage.jsx`**
+- [x] **Step 2: Connect real analytics query in `AdminDashboardPage.jsx`**
 Fetch `/staff/analytics/admin?range=${selectedRange}` and update chart series, top products, and low stock items.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 ```bash
 git add client/src/components/dashboard/EcommercePerformanceChart.jsx client/src/features/admin/pages/AdminDashboardPage.jsx
 git commit -m "feat(analytics): connect real admin analytics, timeframe filters, and interactive charts"
@@ -248,13 +248,13 @@ git commit -m "feat(analytics): connect real admin analytics, timeframe filters,
 **Files:**
 - Modify: `client/src/features/admin/pages/AdminDashboardPage.jsx`
 
-- [ ] **Step 1: Wire Restock Modal**
+- [x] **Step 1: Wire Restock Modal**
 Ensure clicking "Restock" opens modal, and confirming restock calls API or updates local state with visual toast notification.
 
-- [ ] **Step 2: Wire Quick Actions and Export Buttons**
+- [x] **Step 2: Wire Quick Actions and Export Buttons**
 Wire "Export CSV" to trigger download (`/staff/export/orders`), wire "Add Product" and "Create Discount" navigation, and test all button click handlers.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 ```bash
 git add client/src/features/admin/pages/AdminDashboardPage.jsx
 git commit -m "feat(ui): ensure all admin buttons, modals, restock, and export actions work"
@@ -267,13 +267,13 @@ git commit -m "feat(ui): ensure all admin buttons, modals, restock, and export a
 **Files:**
 - Test all endpoints & build
 
-- [ ] **Step 1: Run comprehensive linter across client and server**
+- [x] **Step 1: Run comprehensive linter across client and server**
 `npm run lint`
 
-- [ ] **Step 2: Run production build check**
+- [x] **Step 2: Run production build check**
 `npm run build -w client`
 
-- [ ] **Step 3: Commit final verification**
+- [x] **Step 3: Commit final verification**
 ```bash
 git commit -m "test: verify apis, routing, session lifecycle, and build stability"
 ```
