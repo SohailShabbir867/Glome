@@ -103,9 +103,65 @@ export default function AdminDashboardPage() {
   const [salesStaff, setSalesStaff] = useState(SALESMEN_STAFF);
   const [dashboardStats, setDashboardStats] = useState(null);
   const [chartSeries, setChartSeries] = useState(null);
+  const [selectedRange, setSelectedRange] = useState('30D');
   const [restockItem, setRestockItem] = useState(null);
   const [restockAmount, setRestockAmount] = useState(50);
   const [quickActionModal, setQuickActionModal] = useState(null);
+
+  const applyAnalyticsData = (d) => {
+    setDashboardStats(d);
+    if (d.overview?.series) setChartSeries(d.overview.series);
+    if (d.breakdowns?.topProducts?.length) {
+      setTopProducts(
+        d.breakdowns.topProducts.map((p, idx) => ({
+          rank: idx + 1,
+          name: p.name,
+          sales: p.units,
+          growth: '+12%',
+          price: p.revenue && p.units ? Number((p.revenue / p.units).toFixed(2)) : 89.99,
+          image: p.image || '/images/hero-fashion-rack.jpg',
+        }))
+      );
+    }
+    if (d.inventory?.lowProducts?.length) {
+      setLowStock(
+        d.inventory.lowProducts.map((p) => ({
+          id: p._id,
+          name: p.name,
+          category: 'Catalog',
+          stock: p.totalStock ?? 0,
+          threshold: p.lowStockThreshold || 10,
+          image: p.image || '/images/hero-fashion-rack.jpg',
+        }))
+      );
+    }
+    if (d.team?.length) {
+      setSalesStaff(
+        d.team.map((m) => ({
+          name: m.name,
+          orders: m.orders || 0,
+          sales: m.revenue ? Math.round(m.revenue) : 0,
+          conv: '4.2%',
+          rating: '4.9',
+          avatar: m.name ? m.name.split(' ').map((n) => n[0]).join('') : 'ST',
+        }))
+      );
+    }
+  };
+
+  const handleRangeChange = async (newRange) => {
+    setSelectedRange(newRange);
+    const apiRangeMap = { '7D': '7d', '30D': '30d', '90D': '90d', '1Y': '12m' };
+    const apiRange = apiRangeMap[newRange] || '30d';
+    try {
+      const res = await get(`/staff/analytics/admin?range=${apiRange}`);
+      if (res?.data) {
+        applyAnalyticsData(res.data);
+      }
+    } catch (err) {
+      console.warn('Analytics range fetch error:', err);
+    }
+  };
 
   // Live MongoDB Data Fetch
   useEffect(() => {
@@ -116,45 +172,7 @@ export default function AdminDashboardPage() {
     ]).then(([analyticsRes, ordersRes]) => {
       if (!mounted) return;
       if (analyticsRes.status === 'fulfilled' && analyticsRes.value?.data) {
-        const d = analyticsRes.value.data;
-        setDashboardStats(d);
-        if (d.overview?.series) setChartSeries(d.overview.series);
-        if (d.breakdowns?.topProducts?.length) {
-          setTopProducts(
-            d.breakdowns.topProducts.map((p, idx) => ({
-              rank: idx + 1,
-              name: p.name,
-              sales: p.units,
-              growth: '+12%',
-              price: p.revenue && p.units ? Number((p.revenue / p.units).toFixed(2)) : 89.99,
-              image: p.image || '/images/hero-fashion-rack.jpg',
-            }))
-          );
-        }
-        if (d.inventory?.lowProducts?.length) {
-          setLowStock(
-            d.inventory.lowProducts.map((p) => ({
-              id: p._id,
-              name: p.name,
-              category: 'Catalog',
-              stock: p.totalStock ?? 0,
-              threshold: p.lowStockThreshold || 10,
-              image: p.image || '/images/hero-fashion-rack.jpg',
-            }))
-          );
-        }
-        if (d.team?.length) {
-          setSalesStaff(
-            d.team.map((m) => ({
-              name: m.name,
-              orders: m.orders || 0,
-              sales: m.revenue ? Math.round(m.revenue) : 0,
-              conv: '4.2%',
-              rating: '4.9',
-              avatar: m.name ? m.name.split(' ').map((n) => n[0]).join('') : 'ST',
-            }))
-          );
-        }
+        applyAnalyticsData(analyticsRes.value.data);
       }
       if (ordersRes.status === 'fulfilled') {
         const list = Array.isArray(ordersRes.value?.data)
@@ -529,6 +547,8 @@ export default function AdminDashboardPage() {
             subtitle="Interactive transaction volume, conversion metrics, and period breakdown"
             accentColor={ACC}
             series={chartSeries}
+            timeframe={selectedRange}
+            onRangeChange={handleRangeChange}
           />
 
           {/* Sales by Category (Donut + Legend) */}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TrendingUp, DollarSign, ShoppingBag } from 'lucide-react';
 
 /* ── RoomBridge Exact Design Tokens ─────────────────────────────────────────── */
@@ -52,12 +52,32 @@ export default function EcommercePerformanceChart({
   subtitle = 'Gross e-commerce merchandise volume and transaction growth',
   accentColor = ACC,
   gradientId = 'glomeSalesGrad',
+  series = null,
+  timeframe: initialTimeframe = '30D',
+  onRangeChange = null,
 }) {
-  const [timeframe, setTimeframe] = useState('7D');
+  const [timeframe, setTimeframe] = useState(initialTimeframe);
   const [metric, setMetric] = useState('revenue'); // 'revenue' | 'orders'
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
-  const rawData = TIMELINE_DATA[timeframe] || TIMELINE_DATA['7D'];
+  useEffect(() => {
+    if (initialTimeframe && initialTimeframe !== timeframe) {
+      setTimeframe(initialTimeframe);
+    }
+  }, [initialTimeframe, timeframe]);
+
+  // If live series from MongoDB is provided, use it
+  const liveData =
+    series && series.length > 0
+      ? series.map((s) => ({
+          label: s.date ? s.date.slice(5) : 'Day',
+          fullDate: s.date,
+          revenue: s.revenue || 0,
+          orders: s.orders || 0,
+        }))
+      : null;
+
+  const rawData = liveData || TIMELINE_DATA[timeframe] || TIMELINE_DATA['30D'];
   const values = rawData.map((d) => (metric === 'revenue' ? d.revenue : d.orders));
   const max = Math.max(...values, 1);
   const min = Math.min(...values, 0);
@@ -166,6 +186,7 @@ export default function EcommercePerformanceChart({
                 onClick={() => {
                   setTimeframe(t);
                   setHoveredPoint(null);
+                  if (onRangeChange) onRangeChange(t);
                 }}
                 className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                   timeframe === t
