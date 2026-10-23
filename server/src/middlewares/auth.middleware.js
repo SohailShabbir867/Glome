@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.model.js';
-import { USER_STATUS } from '../constants/roles.js';
+import { USER_STATUS, ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -35,6 +35,7 @@ export const authorize =
   (...allowedRoles) =>
   (req, res, next) => {
     if (!req.user) return next(ApiError.unauthorized());
+    if (req.user.role === ROLES.SUPER_ADMIN) return next();
     if (!allowedRoles.includes(req.user.role)) return next(ApiError.forbidden());
     return next();
   };

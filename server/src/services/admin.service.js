@@ -3,7 +3,7 @@ import { Order } from '../models/Order.model.js';
 import { AuditLog } from '../models/AuditLog.model.js';
 import { EmailLog } from '../models/EmailLog.model.js';
 import { Subscriber } from '../models/Subscriber.model.js';
-import { ROLES, USER_STATUS } from '../constants/roles.js';
+import { ROLES, USER_STATUS, STAFF_ROLES } from '../constants/roles.js';
 import { REVENUE_STATUSES } from '../constants/orderStatus.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
@@ -63,9 +63,9 @@ export const setCustomerStatus = async (id, status) => {
 
 // ---- Staff accounts --------------------------------------------------------------------------
 export const listStaff = async () => {
-  const staff = await User.find({ role: { $in: [ROLES.SALES, ROLES.ADMIN] } })
+  const staff = await User.find({ role: { $in: STAFF_ROLES } })
     .sort({ role: 1, createdAt: 1 })
-    .select('name email phone role title status lastLoginAt createdAt')
+    .select('name email phone role title status permissions lastLoginAt createdAt')
     .lean();
 
   // Per-person performance, so the owner can see who is doing what.
@@ -81,7 +81,7 @@ export const listStaff = async () => {
   }));
 };
 
-export const createStaff = async ({ name, email, password, role, phone, title }) => {
+export const createStaff = async ({ name, email, password, role, phone, title, permissions }) => {
   if (await User.exists({ email })) throw ApiError.conflict('An account with this email already exists');
   const user = await User.create({
     name,
@@ -90,6 +90,7 @@ export const createStaff = async ({ name, email, password, role, phone, title })
     role,
     phone,
     title,
+    permissions: permissions || [],
     isEmailVerified: true,
     marketingOptIn: false,
   });
@@ -97,7 +98,7 @@ export const createStaff = async ({ name, email, password, role, phone, title })
 };
 
 export const updateStaff = async (id, data, actor) => {
-  const user = await User.findOne({ _id: id, role: { $in: [ROLES.SALES, ROLES.ADMIN] } });
+  const user = await User.findOne({ _id: id, role: { $in: STAFF_ROLES } });
   if (!user) throw ApiError.notFound('Staff member not found');
 
   const isSelf = user._id.equals(actor._id);
@@ -107,10 +108,10 @@ export const updateStaff = async (id, data, actor) => {
   if (isSelf && data.status === USER_STATUS.BLOCKED) {
     throw ApiError.badRequest('You cannot block your own account');
   }
-  // The store must always keep an owner.
-  if (user.role === ROLES.ADMIN && (data.role === ROLES.SALES || data.status === USER_STATUS.BLOCKED)) {
+  // The store must always keep an owner or super admin.
+  if ((user.role === ROLES.ADMIN || user.role === ROLES.SUPER_ADMIN) && (data.role === ROLES.SALES || data.status === USER_STATUS.BLOCKED)) {
     const otherAdmins = await User.countDocuments({
-      role: ROLES.ADMIN,
+      role: { $in: [ROLES.ADMIN, ROLES.SUPER_ADMIN] },
       status: USER_STATUS.ACTIVE,
       _id: { $ne: user._id },
     });
@@ -124,7 +125,7 @@ export const updateStaff = async (id, data, actor) => {
 };
 
 export const resetStaffPassword = async (id, password) => {
-  const user = await User.findOne({ _id: id, role: { $in: [ROLES.SALES, ROLES.ADMIN] } }).select(
+  const user = await User.findOne({ _id: id, role: { $in: STAFF_ROLES } }).select(
     '+password +refreshTokens',
   );
   if (!user) throw ApiError.notFound('Staff member not found');

@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: Object.values(USER_STATUS), default: USER_STATUS.ACTIVE },
 
     title: { type: String, trim: true, maxlength: 80 }, // job title for staff
+    permissions: [{ type: String }], // modular dashboard permission keys
     isEmailVerified: { type: Boolean, default: false },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { email, password, phone, objectId, pageQuery } from './common.js';
-import { ROLES } from '../constants/roles.js';
+import { STAFF_ROLES } from '../constants/roles.js';
 
 export const reviewBody = z.object({
   rating: z.coerce.number().int().min(1).max(5),
@@ -61,17 +61,19 @@ export const staffCreateBody = z.object({
   name: z.string().trim().min(2).max(80),
   email,
   password,
-  role: z.enum([ROLES.SALES, ROLES.ADMIN]),
+  role: z.enum(STAFF_ROLES),
   phone: phone.optional(),
   title: z.string().trim().max(80).optional(),
+  permissions: z.array(z.string()).optional(),
 });
 
 export const staffUpdateBody = z.object({
   name: z.string().trim().min(2).max(80).optional(),
-  role: z.enum([ROLES.SALES, ROLES.ADMIN]).optional(),
+  role: z.enum(STAFF_ROLES).optional(),
   phone: phone.optional(),
   title: z.string().trim().max(80).optional(),
   status: z.enum(['active', 'blocked']).optional(),
+  permissions: z.array(z.string()).optional(),
 });
 
 export const staffPasswordBody = z.object({ password });
