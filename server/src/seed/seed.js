@@ -63,7 +63,8 @@ const DAY = 86400000;
 
 // ---- Demo accounts -----------------------------------------------------------------------------
 export const DEMO = {
-  admin: { email: 'admin@glome.com', password: 'Admin@12345' },
+  admin: { email: 'shabbirsohail33@gmail.com', password: 'sohail123#' },
+  security: { email: 'security@glome.com', password: 'Security@123' },
   sales: { email: 'sales@glome.com', password: 'Sales@12345' },
   customer: { email: 'customer@glome.com', password: 'Customer@123' },
 };
@@ -179,12 +180,45 @@ const seedProducts = async (categories, adminId) => {
 
 const seedUsers = async () => {
   const hash = async (pw) => bcrypt.hash(pw, 10);
-  const [adminPw, salesPw, customerPw] = await Promise.all([hash(DEMO.admin.password), hash(DEMO.sales.password), hash(DEMO.customer.password)]);
+  const [adminPw, secPw, salesPw, customerPw] = await Promise.all([
+    hash(DEMO.admin.password),
+    hash(DEMO.security.password),
+    hash(DEMO.sales.password),
+    hash(DEMO.customer.password),
+  ]);
 
   const admin = await User.collection.insertOne({
-    name: 'Sohail Shabbir', email: DEMO.admin.email, password: adminPw, role: ROLES.ADMIN, title: 'Store owner',
-    phone: '+92 300 9988112', status: 'active', isEmailVerified: true, marketingOptIn: false,
-    addresses: [], wishlist: [], stats: { orderCount: 0, totalSpent: 0 }, createdAt: new Date(Date.now() - 200 * DAY), updatedAt: new Date(),
+    name: 'Sohail Shabbir',
+    email: DEMO.admin.email,
+    password: adminPw,
+    role: ROLES.SUPER_ADMIN,
+    title: 'Super Administrator & Owner',
+    phone: '+92 300 9988112',
+    status: 'active',
+    isEmailVerified: true,
+    marketingOptIn: false,
+    addresses: [],
+    wishlist: [],
+    stats: { orderCount: 0, totalSpent: 0 },
+    createdAt: new Date(Date.now() - 200 * DAY),
+    updatedAt: new Date(),
+  });
+
+  await User.collection.insertOne({
+    name: 'Tariq Mehmood',
+    email: DEMO.security.email,
+    password: secPw,
+    role: ROLES.SECURITY,
+    title: 'Chief Security Officer',
+    phone: '+92 300 1234567',
+    status: 'active',
+    isEmailVerified: true,
+    marketingOptIn: false,
+    addresses: [],
+    wishlist: [],
+    stats: { orderCount: 0, totalSpent: 0 },
+    createdAt: new Date(Date.now() - 180 * DAY),
+    updatedAt: new Date(),
   });
 
   const sales = [];
