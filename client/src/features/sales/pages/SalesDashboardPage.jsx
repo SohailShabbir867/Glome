@@ -14,14 +14,11 @@ import {
   Sparkles,
   ArrowRight,
   ShieldAlert,
-  Camera,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import EcommercePerformanceChart from '@/components/dashboard/EcommercePerformanceChart';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { hasPermission, ROLE_LABELS } from '@/constants/roles';
-import CameraFeedCard from '@/features/security/components/CameraFeedCard';
-import { INITIAL_CAMERAS } from '@/features/security/data/mockCameras';
 
 // RoomBridge Exact Design Tokens
 const DK = '#012D1D';
@@ -177,11 +174,7 @@ export default function SalesDashboardPage() {
   const [orderFilter, setOrderFilter] = useState('All');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [stockSearch, setStockSearch] = useState('');
-  const [activeTabSection, setActiveTabSection] = useState('orders'); // 'orders' | 'exchanges' | 'stock' | 'cameras'
-
-  const salesCameras = INITIAL_CAMERAS.filter((cam) =>
-    ['cam-04', 'cam-05', 'cam-06'].includes(cam.id)
-  );
+  const [activeTabSection, setActiveTabSection] = useState('orders'); // 'orders' | 'exchanges' | 'stock'
 
   // RBAC Access Control Guard: check if current user has permission for the requested sub-page
   if (activeTab !== 'dashboard' && !hasPermission(user, activeTab)) {
@@ -338,19 +331,6 @@ export default function SalesDashboardPage() {
               style={activeTabSection === 'stock' ? { backgroundColor: ACC, color: DK } : {}}
             >
               Stock Check
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTabSection('cameras')}
-              className={`px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeTabSection === 'cameras'
-                  ? 'shadow-md font-black'
-                  : 'bg-white/15 text-white hover:bg-white/25'
-              }`}
-              style={activeTabSection === 'cameras' ? { backgroundColor: ACC, color: DK } : {}}
-            >
-              <Camera className="h-3.5 w-3.5" />
-              <span>Warehouse CCTV</span>
             </button>
           </div>
         </div>
@@ -785,58 +765,7 @@ export default function SalesDashboardPage() {
         </div>
       )}
 
-      {/* Tab Section 4: Live Warehouse & Courier Dispatch CCTV Feeds */}
-      {activeTabSection === 'cameras' && (
-        <div className="space-y-4">
-          <div
-            className="rounded-2xl bg-white p-5 sm:p-6 border shadow-sm space-y-4"
-            style={{ borderColor: BORDER }}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-white inline-flex items-center gap-1 shadow-xs"
-                    style={{ backgroundColor: DK }}
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    LIVE
-                  </span>
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                    Fulfillment Operations Feed
-                  </span>
-                </div>
-                <h3 className="font-serif text-lg font-bold mt-1" style={{ color: DK }}>
-                  Warehouse Fulfillment & Dispatch CCTV
-                </h3>
-                <p className="text-xs text-gray-500">
-                  Visually monitor live order packaging conveyor belts, courier rider arrivals, and customer returns.
-                </p>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-neutral-500 font-mono hidden sm:inline">
-                  Bitrate: 9.2 Mbps • H.265
-                </span>
-                <Link
-                  to="/admin?tab=security"
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-sm hover:brightness-110 transition-all min-h-[40px] flex items-center gap-1.5"
-                  style={{ backgroundColor: BTN }}
-                >
-                  <Camera className="h-3.5 w-3.5" style={{ color: ACC }} />
-                  <span>Security Matrix Wall</span>
-                </Link>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-              {salesCameras.map((cam) => (
-                <CameraFeedCard key={cam.id} camera={cam} />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 6. Order Details Inspection Modal */}
       <AnimatePresence>

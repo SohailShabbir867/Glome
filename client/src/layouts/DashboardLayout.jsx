@@ -28,6 +28,7 @@ import {
   Film,
   Server,
   Workflow,
+  ShieldCheck,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -75,6 +76,7 @@ export default function DashboardLayout({ title: _title }) {
   const adminNav = [
     { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, permissionKey: 'dashboard' },
     { label: 'CCTV Surveillance', path: '/admin?tab=security', icon: Camera, permissionKey: 'security' },
+    { label: 'Security Officer Station', path: '/security', icon: ShieldCheck, permissionKey: 'security' },
     { label: 'Orders', path: '/admin?tab=orders', icon: ShoppingBag, badge: '12', permissionKey: 'orders' },
     { label: 'Products', path: '/admin?tab=products', icon: Package, permissionKey: 'products' },
     { label: 'Inventory', path: '/admin?tab=inventory', icon: Layers, permissionKey: 'inventory' },
@@ -114,7 +116,15 @@ export default function DashboardLayout({ title: _title }) {
   ];
 
   // Dynamically filter nav items according to the active user's permissions
-  const filteredAdminNav = adminNav.filter((item) => hasPermission(user, item.permissionKey));
+  const filteredAdminNav = adminNav.filter((item) => {
+    if (item.permissionKey === 'security') {
+      return (
+        (user?.role === ROLES.SUPER_ADMIN || user?.role === ROLES.ADMIN || user?.role === ROLES.SECURITY) &&
+        hasPermission(user, 'security')
+      );
+    }
+    return hasPermission(user, item.permissionKey);
+  });
   const filteredSecurityNav = securityNav.filter((item) => hasPermission(user, item.permissionKey));
 
   // If a salesman has been granted extra administrative permissions by Super Admin, dynamically append them!
