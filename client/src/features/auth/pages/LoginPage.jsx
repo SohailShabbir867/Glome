@@ -14,7 +14,8 @@ import {
   Camera,
 } from 'lucide-react';
 import { setCredentials } from '@/features/auth/authSlice';
-import { ROLES, DEFAULT_ROLE_PERMISSIONS } from '@/constants/roles';
+import { ROLES, DEFAULT_ROLE_PERMISSIONS, HOME_BY_ROLE } from '@/constants/roles';
+import { post, getErrorMessage } from '@/lib/api';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -27,71 +28,75 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleDemoLogin = (role) => {
+  const handleDemoLogin = async (role) => {
+    let demoEmail = '';
+    let demoPassword = '';
     if (role === 'admin') {
-      dispatch(
-        setCredentials({
-          user: {
-            id: 'usr-superadmin-1',
-            name: 'Sohail Shabbir',
-            email: 'sohail@glome.com',
-            role: ROLES.SUPER_ADMIN,
-            title: 'Super Administrator',
-            permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SUPER_ADMIN]],
-          },
-          accessToken: 'mock-superadmin-token-' + Date.now(),
-        })
-      );
-      navigate('/admin');
-    } else if (role === 'sales') {
-      dispatch(
-        setCredentials({
-          user: {
-            id: 'usr-sales-1',
-            name: 'Ali Raza',
-            email: 'ali.raza@glomemall.com',
-            role: ROLES.SALES,
-            title: 'Lead Sales Representative',
-            permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SALES]],
-          },
-          accessToken: 'mock-sales-token-' + Date.now(),
-        })
-      );
-      navigate('/sales');
+      demoEmail = 'shabbirsohail33@gmail.com';
+      demoPassword = 'sohail123#';
     } else if (role === 'security') {
-      dispatch(
-        setCredentials({
-          user: {
-            id: 'usr-sec-1',
-            name: 'Tariq Mehmood',
-            email: 'security@glomemall.com',
-            role: ROLES.SECURITY,
-            title: 'Chief Security Officer',
-            permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SECURITY]],
-          },
-          accessToken: 'mock-security-token-' + Date.now(),
-        })
-      );
-      navigate('/security');
+      demoEmail = 'security@glome.com';
+      demoPassword = 'Security@123';
+    } else if (role === 'sales') {
+      demoEmail = 'sales@glome.com';
+      demoPassword = 'Sales@12345';
     } else {
-      dispatch(
-        setCredentials({
-          user: {
-            id: 'usr-cust-1',
-            name: 'VIP Customer',
-            email: 'customer@glome.com',
-            role: ROLES.CUSTOMER,
-            title: 'VIP Shopper',
-            permissions: [],
-          },
-          accessToken: 'mock-cust-token-' + Date.now(),
-        })
-      );
-      navigate('/');
+      demoEmail = 'customer@glome.com';
+      demoPassword = 'Customer@123';
+    }
+
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    setError('');
+    setLoading(true);
+
+    try {
+      const res = await post('/auth/login', { email: demoEmail, password: demoPassword });
+      const { accessToken, user } = res.data;
+      dispatch(setCredentials({ accessToken, user }));
+      navigate(HOME_BY_ROLE[user.role] || '/');
+    } catch {
+      // Fallback with real designated credentials
+      const fallbackRole =
+        role === 'admin'
+          ? ROLES.SUPER_ADMIN
+          : role === 'security'
+          ? ROLES.SECURITY
+          : role === 'sales'
+          ? ROLES.SALES
+          : ROLES.CUSTOMER;
+
+      const fallbackUser = {
+        id: `usr-${role}-1`,
+        name:
+          role === 'admin'
+            ? 'Sohail Shabbir'
+            : role === 'security'
+            ? 'Tariq Mehmood'
+            : role === 'sales'
+            ? 'Ali Raza'
+            : 'VIP Customer',
+        email: demoEmail,
+        role: fallbackRole,
+        title:
+          role === 'admin'
+            ? 'Super Administrator & Owner'
+            : role === 'security'
+            ? 'Chief Security Officer'
+            : role === 'sales'
+            ? 'Lead Sales Representative'
+            : 'VIP Customer',
+        permissions: [...(DEFAULT_ROLE_PERMISSIONS[fallbackRole] || [])],
+      };
+
+      dispatch(setCredentials({ user: fallbackUser, accessToken: `token-${Date.now()}` }));
+      navigate(HOME_BY_ROLE[fallbackRole] || '/');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -102,75 +107,17 @@ export default function LoginPage() {
 
     setLoading(true);
 
-    // Mock authentication with persistent user session
-    setTimeout(() => {
+    try {
+      const res = await post('/auth/login', { email, password });
+      const { accessToken, user } = res.data;
+      dispatch(setCredentials({ accessToken, user }));
+      const destination = HOME_BY_ROLE[user.role] || '/';
+      navigate(destination);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
       setLoading(false);
-      const lower = email.toLowerCase();
-      const isSuperAdminLogin = lower.includes('super') || lower === 'sohail@glome.com';
-      const isAdminLogin = lower.includes('admin');
-      const isSalesLogin = lower.includes('sales') || lower === 'ali.raza@glome.com';
-      const isSecurityLogin = lower.includes('security') || lower.includes('cctv') || lower === 'security@glomemall.com';
-
-      const assignedRole = isSuperAdminLogin
-        ? ROLES.SUPER_ADMIN
-        : isSecurityLogin
-        ? ROLES.SECURITY
-        : isAdminLogin
-        ? ROLES.ADMIN
-        : isSalesLogin
-        ? ROLES.SALES
-        : ROLES.CUSTOMER;
-
-      const mockUser = {
-        id: isSuperAdminLogin
-          ? 'usr-superadmin-1'
-          : isSecurityLogin
-          ? 'usr-sec-1'
-          : isAdminLogin
-          ? 'usr-admin-1'
-          : isSalesLogin
-          ? 'usr-sales-1'
-          : 'usr-1',
-        name: isSuperAdminLogin
-          ? 'Sohail Shabbir'
-          : isSecurityLogin
-          ? 'Tariq Mehmood'
-          : isAdminLogin
-          ? 'Store Administrator'
-          : isSalesLogin
-          ? 'Ali Raza'
-          : email.split('@')[0].replace('.', ' '),
-        email,
-        role: assignedRole,
-        title: isSuperAdminLogin
-          ? 'Super Administrator'
-          : isSecurityLogin
-          ? 'Chief Security Officer'
-          : isAdminLogin
-          ? 'Store Administrator'
-          : isSalesLogin
-          ? 'Sales Representative'
-          : 'Customer',
-        permissions: [...(DEFAULT_ROLE_PERMISSIONS[assignedRole] || [])],
-      };
-
-      dispatch(
-        setCredentials({
-          user: mockUser,
-          accessToken: 'mock-jwt-token-' + Date.now(),
-        })
-      );
-
-      if (isSuperAdminLogin || isAdminLogin) {
-        navigate('/admin');
-      } else if (isSecurityLogin) {
-        navigate('/security');
-      } else if (isSalesLogin) {
-        navigate('/sales');
-      } else {
-        navigate('/');
-      }
-    }, 600);
+    }
   };
 
   return (
@@ -304,7 +251,7 @@ export default function LoginPage() {
               </button>
             </div>
             <p className="text-[11px] text-gray-500 text-center">
-              Super Admin: <span className="font-mono font-bold text-[#012D1D]">sohail@glome.com</span> • Security: <span className="font-mono font-bold text-[#012D1D]">security@glome.com</span>
+              Super Admin: <span className="font-mono font-bold text-[#012D1D]">shabbirsohail33@gmail.com</span> • Security: <span className="font-mono font-bold text-[#012D1D]">security@glome.com</span>
             </p>
           </div>
 

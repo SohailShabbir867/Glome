@@ -15,6 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { setCredentials } from '@/features/auth/authSlice';
+import { post, getErrorMessage } from '@/lib/api';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -42,7 +43,7 @@ export default function RegisterPage() {
 
   const strength = getPasswordStrength();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -61,22 +62,21 @@ export default function RegisterPage() {
 
     setLoading(true);
 
-    setTimeout(() => {
-      setLoading(false);
-      const newUser = {
-        id: 'usr-' + Date.now(),
-        name,
-        email,
-        role: 'customer',
-      };
+    try {
+      const res = await post('/auth/register', { name, email, password });
+      const { accessToken, user } = res.data;
       dispatch(
         setCredentials({
-          user: newUser,
-          accessToken: 'mock-jwt-token-' + Date.now(),
+          user,
+          accessToken,
         })
       );
       navigate('/');
-    }, 900);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

@@ -161,7 +161,7 @@ const loadInitialUser = () => {
   return {
     id: 'usr-superadmin-1',
     name: 'Sohail Shabbir',
-    email: 'sohail@glome.com',
+    email: 'shabbirsohail33@gmail.com',
     role: ROLES.SUPER_ADMIN,
     title: 'Super Administrator',
     permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SUPER_ADMIN]],
@@ -172,7 +172,7 @@ const initialState = {
   user: loadInitialUser(),
   impersonatedUser: null,
   staffList: loadInitialStaffList(),
-  accessToken: 'mock-auth-jwt',
+  accessToken: localStorage.getItem('glome_access_token') || null,
   isAuthReady: true,
 };
 
@@ -191,6 +191,9 @@ const authSlice = createSlice({
       state.isAuthReady = true;
       try {
         localStorage.setItem('glome_user', JSON.stringify(userObj));
+        if (payload.accessToken) {
+          localStorage.setItem('glome_access_token', payload.accessToken);
+        }
       } catch {
         // ignore
       }
@@ -238,7 +241,7 @@ const authSlice = createSlice({
         state.user = {
           id: 'usr-superadmin-1',
           name: 'Sohail Shabbir',
-          email: 'sohail@glome.com',
+          email: 'shabbirsohail33@gmail.com',
           role: ROLES.SUPER_ADMIN,
           title: 'Super Administrator',
           permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SUPER_ADMIN]],
@@ -396,6 +399,7 @@ const authSlice = createSlice({
       state.isAuthReady = true;
       try {
         localStorage.removeItem('glome_user');
+        localStorage.removeItem('glome_access_token');
       } catch {
         // ignore
       }
