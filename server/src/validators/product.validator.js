@@ -65,8 +65,20 @@ const variant = z.object({
   priceOverride: z.coerce.number().min(0).optional(),
 });
 
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .min(1, 'Image URL cannot be empty')
+  .max(1000)
+  .refine(
+    (u) =>
+      /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(u) ||
+      /^\/uploads\/[A-Za-z0-9_.-]+$/i.test(u),
+    { message: 'Provide a valid image URL (http/https or /uploads/ filename)' },
+  );
+
 const image = z.object({
-  url: z.string().min(1),
+  url: imageUrlSchema,
   publicId: z.string().optional(),
   alt: z.string().max(160).optional(),
 });
@@ -107,7 +119,7 @@ export const categoryBody = z.object({
   name: z.string().trim().min(2).max(80),
   parent: objectId.nullable().optional(),
   description: z.string().trim().max(500).optional(),
-  image: z.object({ url: z.string(), publicId: z.string().optional() }).optional(),
+  image: z.object({ url: imageUrlSchema, publicId: z.string().optional() }).optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.coerce.number().int().optional(),
 });

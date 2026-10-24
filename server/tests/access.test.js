@@ -1,6 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { startApp, stopApp, api, makeUser, makeProduct, loginAs, User, Category } from './helpers.js';
+import { verifyImageMagicBytes } from '../src/routes/upload.routes.js';
+import { categoryBody } from '../src/validators/product.validator.js';
 
 before(startApp);
 after(stopApp);
@@ -196,6 +201,48 @@ test('extended roles (sales_manager, inventory_manager, security) and custom per
 
   // user with custom 'orders' permission can access orders
   assert.equal((await api('/staff/orders', { token: customUser })).status, 200);
+});
+
+test('upload magic-byte verification and image URL validator enforce strict checks', async () => {
+  const tmpDir = os.tmpdir();
+  const fakeFile = path.join(tmpDir, `fake-${Date.now()}.jpg`);
+  const validJpeg = path.join(tmpDir, `valid-${Date.now()}.jpg`);
+
+  await fs.promises.writeFile(fakeFile, 'This is plain text with fake mime');
+  await fs.promises.writeFile(
+    validJpeg,
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+  );
+
+  assert.equal(await verifyImageMagicBytes(fakeFile), null);
+  assert.equal(await verifyImageMagicBytes(validJpeg), 'image/jpeg');
+
+  await fs.promises.unlink(fakeFile);
+  await fs.promises.unlink(validJpeg);
+
+  const validCat = categoryBody.safeParse({
+    name: 'Running Shoes',
+    image: { url: 'https://images.unsplash.com/photo-1' },
+  });
+  assert.equal(validCat.success, true);
+
+  const validUploadCat = categoryBody.safeParse({
+    name: 'Running Shoes',
+    image: { url: '/uploads/sample-product.png' },
+  });
+  assert.equal(validUploadCat.success, true);
+
+  const scriptCat = categoryBody.safeParse({
+    name: 'Running Shoes',
+    image: { url: 'javascript:alert(1)' },
+  });
+  assert.equal(scriptCat.success, false);
+
+  const plainTextCat = categoryBody.safeParse({
+    name: 'Running Shoes',
+    image: { url: 'just-some-string' },
+  });
+  assert.equal(plainTextCat.success, false);
 });
 
 
