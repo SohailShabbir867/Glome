@@ -1,6 +1,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, stopApp, api, makeUser, makeProduct, loginAs, address, Product, User, mongoose } from './helpers.js';
+import { Coupon } from '../src/models/Coupon.model.js';
+import { releaseCoupon } from '../src/services/coupon.service.js';
 
 before(startApp);
 after(stopApp);
@@ -273,4 +275,67 @@ test('markPaid validates order and payment states', async () => {
   assert.equal(cancelPaidRes.status, 400);
   assert.match(cancelPaidRes.message, /Cannot mark payment/i);
 });
+
+test('coupons validate percent <= 100, date ranges, and releaseCoupon is atomic', async () => {
+  const admin = await makeUser('admin');
+  const adminToken = await loginAs(admin);
+
+  // 1. Cannot create coupon with startsAt >= expiresAt
+  const invalidDate = await api('/staff/coupons', {
+    token: adminToken,
+    method: 'POST',
+    body: {
+      code: 'DATE-FAIL',
+      type: 'fixed',
+      value: 10,
+      startsAt: new Date('2026-05-10'),
+      expiresAt: new Date('2026-05-01'),
+    },
+  });
+  assert.equal(invalidDate.status, 400);
+
+  // 2. Create valid coupon
+  const valid = await api('/staff/coupons', {
+    token: adminToken,
+    method: 'POST',
+    body: {
+      code: 'TEST-PERC',
+      type: 'percent',
+      value: 20,
+      startsAt: new Date('2026-01-01'),
+      expiresAt: new Date('2026-12-31'),
+    },
+  });
+  assert.equal(valid.status, 201);
+  const couponId = valid.data._id;
+
+  // 3. Updating with value > 100 is rejected
+  const updateFail = await api(`/staff/coupons/${couponId}`, {
+    token: adminToken,
+    method: 'PUT',
+    body: { value: 150 },
+  });
+  assert.equal(updateFail.status, 400);
+
+  // 4. Updating with invalid dates is rejected
+  const updateDateFail = await api(`/staff/coupons/${couponId}`, {
+    token: adminToken,
+    method: 'PUT',
+    body: { startsAt: new Date('2027-01-01'), expiresAt: new Date('2026-01-01') },
+  });
+  assert.equal(updateDateFail.status, 400);
+
+  // 5. Test atomic releaseCoupon
+  const buyer = await makeUser('customer');
+  await Coupon.updateOne(
+    { _id: couponId },
+    { $set: { usedCount: 1, usedBy: [{ user: buyer._id, at: new Date() }] } },
+  );
+
+  await releaseCoupon(couponId, buyer._id);
+  const released = await Coupon.findById(couponId);
+  assert.equal(released.usedCount, 0);
+  assert.equal(released.usedBy.length, 0);
+});
+
 

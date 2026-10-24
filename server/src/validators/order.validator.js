@@ -83,9 +83,23 @@ const couponShape = z.object({
     isActive: z.boolean().optional(),
 });
 
-export const couponBody = couponShape.refine((v) => v.type !== 'percent' || v.value <= 100, {
-  message: 'A percentage cannot be more than 100',
-  path: ['value'],
-});
+export const couponBody = couponShape
+  .refine((v) => v.type !== 'percent' || v.value <= 100, {
+    message: 'A percentage cannot be more than 100',
+    path: ['value'],
+  })
+  .refine((v) => !v.startsAt || !v.expiresAt || new Date(v.startsAt) < new Date(v.expiresAt), {
+    message: 'Expiration date must be after start date',
+    path: ['expiresAt'],
+  });
 
-export const couponUpdateBody = couponShape.partial();
+export const couponUpdateBody = couponShape
+  .partial()
+  .refine((v) => v.type !== 'percent' || v.value === undefined || v.value <= 100, {
+    message: 'A percentage cannot be more than 100',
+    path: ['value'],
+  })
+  .refine((v) => !v.startsAt || !v.expiresAt || new Date(v.startsAt) < new Date(v.expiresAt), {
+    message: 'Expiration date must be after start date',
+    path: ['expiresAt'],
+  });

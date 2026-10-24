@@ -54,17 +54,23 @@ export const redeemCoupon = async (couponId, userId) => {
 };
 
 export const releaseCoupon = async (couponId, userId) => {
-  await Coupon.updateOne(
-    { _id: couponId },
-    { $inc: { usedCount: -1 } },
-  );
-  // Remove a single use entry for this customer.
   const coupon = await Coupon.findById(couponId);
   if (!coupon) return;
-  const idx = coupon.usedBy.findIndex((u) => u.user?.toString() === userId.toString());
-  if (idx >= 0) {
-    coupon.usedBy.splice(idx, 1);
-    await coupon.save();
+
+  const entry = [...coupon.usedBy].reverse().find((u) => u.user?.toString() === userId.toString());
+  if (entry) {
+    await Coupon.updateOne(
+      { _id: couponId, usedCount: { $gt: 0 } },
+      {
+        $inc: { usedCount: -1 },
+        $pull: { usedBy: { user: userId, at: entry.at } },
+      },
+    );
+  } else {
+    await Coupon.updateOne(
+      { _id: couponId, usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } },
+    );
   }
 };
 
@@ -81,8 +87,22 @@ export const createCoupon = async (data, userId) => {
 };
 
 export const updateCoupon = async (id, data) => {
+  const existing = await Coupon.findById(id);
+  if (!existing) throw ApiError.notFound('Coupon not found');
+
+  const finalType = data.type || existing.type;
+  const finalValue = data.value !== undefined ? data.value : existing.value;
+  if (finalType === 'percent' && finalValue > 100) {
+    throw ApiError.badRequest('A percentage cannot be more than 100');
+  }
+
+  const finalStartsAt = data.startsAt !== undefined ? data.startsAt : existing.startsAt;
+  const finalExpiresAt = data.expiresAt !== undefined ? data.expiresAt : existing.expiresAt;
+  if (finalStartsAt && finalExpiresAt && new Date(finalStartsAt) >= new Date(finalExpiresAt)) {
+    throw ApiError.badRequest('Expiration date must be after start date');
+  }
+
   const coupon = await Coupon.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }).select('-usedBy');
-  if (!coupon) throw ApiError.notFound('Coupon not found');
   return coupon;
 };
 
