@@ -13,7 +13,11 @@
     "dev:client": "npm run dev -w client",
     "build": "npm run build -w client",
     "lint": "npm run lint -w server && npm run lint -w client",
-    "format": "prettier --write \"**/*.{js,jsx,json,css,md}\""
+    "format": "prettier --write \"**/*.{js,jsx,json,css,md}\"",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
   },
   "engines": {
     "node": ">=20"
