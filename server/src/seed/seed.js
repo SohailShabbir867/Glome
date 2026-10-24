@@ -131,10 +131,17 @@ const seedCategories = async () => {
   const map = new Map();
   let order = 0;
   for (const [parentName, kids] of Object.entries(CATEGORY_TREE)) {
-    const parent = await Category.create({ name: parentName, sortOrder: order++, description: `${parentName} for everyday life` });
+    let parent = await Category.findOne({ name: parentName });
+    if (!parent) {
+      parent = await Category.create({ name: parentName, sortOrder: order++, description: `${parentName} for everyday life` });
+    }
     map.set(parentName, parent);
     for (const kid of kids) {
-      map.set(kid, await Category.create({ name: kid, parent: parent._id, sortOrder: order++ }));
+      let kidCategory = await Category.findOne({ name: kid });
+      if (!kidCategory) {
+        kidCategory = await Category.create({ name: kid, parent: parent._id, sortOrder: order++ });
+      }
+      map.set(kid, kidCategory);
     }
   }
   return map;
@@ -187,47 +194,62 @@ const seedUsers = async () => {
     hash(DEMO.customer.password),
   ]);
 
-  const admin = await User.collection.insertOne({
-    name: 'Sohail Shabbir',
-    email: DEMO.admin.email,
-    password: adminPw,
-    role: ROLES.SUPER_ADMIN,
-    title: 'Super Administrator & Owner',
-    phone: '+92 300 9988112',
-    status: 'active',
-    isEmailVerified: true,
-    marketingOptIn: false,
-    addresses: [],
-    wishlist: [],
-    stats: { orderCount: 0, totalSpent: 0 },
-    createdAt: new Date(Date.now() - 200 * DAY),
-    updatedAt: new Date(),
-  });
+  let admin = await User.findOne({ email: DEMO.admin.email });
+  let adminId;
+  if (!admin) {
+    const res = await User.collection.insertOne({
+      name: 'Sohail Shabbir',
+      email: DEMO.admin.email,
+      password: adminPw,
+      role: ROLES.SUPER_ADMIN,
+      title: 'Super Administrator & Owner',
+      phone: '+92 300 9988112',
+      status: 'active',
+      isEmailVerified: true,
+      marketingOptIn: false,
+      addresses: [],
+      wishlist: [],
+      stats: { orderCount: 0, totalSpent: 0 },
+      createdAt: new Date(Date.now() - 200 * DAY),
+      updatedAt: new Date(),
+    });
+    adminId = res.insertedId;
+  } else {
+    adminId = admin._id;
+  }
 
-  await User.collection.insertOne({
-    name: 'Tariq Mehmood',
-    email: DEMO.security.email,
-    password: secPw,
-    role: ROLES.SECURITY,
-    title: 'Chief Security Officer',
-    phone: '+92 300 1234567',
-    status: 'active',
-    isEmailVerified: true,
-    marketingOptIn: false,
-    addresses: [],
-    wishlist: [],
-    stats: { orderCount: 0, totalSpent: 0 },
-    createdAt: new Date(Date.now() - 180 * DAY),
-    updatedAt: new Date(),
-  });
+  const existingSec = await User.findOne({ email: DEMO.security.email });
+  if (!existingSec) {
+    await User.collection.insertOne({
+      name: 'Tariq Mehmood',
+      email: DEMO.security.email,
+      password: secPw,
+      role: ROLES.SECURITY,
+      title: 'Chief Security Officer',
+      phone: '+92 300 1234567',
+      status: 'active',
+      isEmailVerified: true,
+      marketingOptIn: false,
+      addresses: [],
+      wishlist: [],
+      stats: { orderCount: 0, totalSpent: 0 },
+      createdAt: new Date(Date.now() - 180 * DAY),
+      updatedAt: new Date(),
+    });
+  }
 
   const sales = [];
   for (const s of SALES_TEAM) {
-    const r = await User.collection.insertOne({
-      ...s, password: salesPw, role: ROLES.SALES, status: 'active', isEmailVerified: true, marketingOptIn: false,
-      addresses: [], wishlist: [], stats: { orderCount: 0, totalSpent: 0 }, createdAt: new Date(Date.now() - 150 * DAY), updatedAt: new Date(),
-    });
-    sales.push(r.insertedId);
+    const existingSales = await User.findOne({ email: s.email });
+    if (!existingSales) {
+      const r = await User.collection.insertOne({
+        ...s, password: salesPw, role: ROLES.SALES, status: 'active', isEmailVerified: true, marketingOptIn: false,
+        addresses: [], wishlist: [], stats: { orderCount: 0, totalSpent: 0 }, createdAt: new Date(Date.now() - 150 * DAY), updatedAt: new Date(),
+      });
+      sales.push(r.insertedId);
+    } else {
+      sales.push(existingSales._id);
+    }
   }
 
   const customers = [];
@@ -259,9 +281,10 @@ const seedUsers = async () => {
       updatedAt: joined,
     });
   }
+  await User.deleteMany({ email: { $in: customers.map((c) => c.email) } });
   const result = await User.collection.insertMany(customers);
   const ids = Object.values(result.insertedIds);
-  return { adminId: admin.insertedId, salesIds: sales, customers: customers.map((c, i) => ({ ...c, _id: ids[i] })) };
+  return { adminId, salesIds: sales, customers: customers.map((c, i) => ({ ...c, _id: ids[i] })) };
 };
 
 const statusForAge = (ageDays) => {

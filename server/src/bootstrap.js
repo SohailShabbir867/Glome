@@ -27,13 +27,12 @@ export const ensureDefaults = async () => {
 
   // Ensure Super Admin user requested by owner: shabbirsohail33@gmail.com / sohail123#
   const adminEmail = 'shabbirsohail33@gmail.com';
-  const existingAdmin = await User.findOne({ email: adminEmail });
+  const existingAdmin = await User.findOne({ email: adminEmail }).select('+password');
   if (!existingAdmin) {
-    const hashedPassword = await bcrypt.hash('sohail123#', 10);
     await User.create({
       name: 'Sohail Shabbir',
       email: adminEmail,
-      password: hashedPassword,
+      password: 'sohail123#',
       role: ROLES.SUPER_ADMIN,
       title: 'Super Administrator & Owner',
       status: 'active',
@@ -41,12 +40,23 @@ export const ensureDefaults = async () => {
       marketingOptIn: true,
     });
     logger.info(`Super Admin account created: ${adminEmail}`);
-  } else if (existingAdmin.role !== ROLES.SUPER_ADMIN) {
-    existingAdmin.role = ROLES.SUPER_ADMIN;
-    existingAdmin.title = 'Super Administrator & Owner';
-    existingAdmin.status = 'active';
-    await existingAdmin.save();
-    logger.info(`Updated existing admin account to Super Admin: ${adminEmail}`);
+  } else {
+    let needsSave = false;
+    if (existingAdmin.role !== ROLES.SUPER_ADMIN) {
+      existingAdmin.role = ROLES.SUPER_ADMIN;
+      needsSave = true;
+    }
+    const matches = await existingAdmin.comparePassword('sohail123#');
+    if (!matches) {
+      existingAdmin.password = 'sohail123#';
+      needsSave = true;
+    }
+    if (needsSave) {
+      existingAdmin.title = 'Super Administrator & Owner';
+      existingAdmin.status = 'active';
+      await existingAdmin.save();
+      logger.info(`Updated existing admin account credentials: ${adminEmail}`);
+    }
   }
 
   logger.info('Store defaults ready');
