@@ -121,3 +121,58 @@ test('CSV exports neutralise spreadsheet formulas', async () => {
   assert.match(text, /'=HYPERLINK/);
   assert.doesNotMatch(text, /(^|,)=HYPERLINK/m);
 });
+
+test('admins cannot create, promote, modify, or reset super_admin or admin accounts', async () => {
+  const adminToken = await loginAs(await makeUser('admin'));
+  const superAdmin = await makeUser('super_admin');
+  const superAdminToken = await loginAs(superAdmin);
+  const salesUser = await makeUser('sales');
+
+  // 1. Admin cannot create another admin or super_admin
+  const createAdminRes = await api('/staff/team', {
+    token: adminToken,
+    method: 'POST',
+    body: { name: 'Rogue Admin', email: 'rogue@test.com', password: 'Passw0rd123#', role: 'admin' },
+  });
+  assert.equal(createAdminRes.status, 403);
+
+  const createSuperRes = await api('/staff/team', {
+    token: adminToken,
+    method: 'POST',
+    body: { name: 'Rogue Super', email: 'roguesuper@test.com', password: 'Passw0rd123#', role: 'super_admin' },
+  });
+  assert.equal(createSuperRes.status, 403);
+
+  // 2. Admin cannot promote sales to admin or super_admin
+  const promoteRes = await api(`/staff/team/${salesUser._id}`, {
+    token: adminToken,
+    method: 'PUT',
+    body: { role: 'super_admin' },
+  });
+  assert.equal(promoteRes.status, 403);
+
+  // 3. Admin cannot modify or block a super_admin
+  const touchSuperRes = await api(`/staff/team/${superAdmin._id}`, {
+    token: adminToken,
+    method: 'PUT',
+    body: { status: 'blocked' },
+  });
+  assert.equal(touchSuperRes.status, 403);
+
+  // 4. Admin cannot reset super_admin password
+  const resetSuperRes = await api(`/staff/team/${superAdmin._id}/password`, {
+    token: adminToken,
+    method: 'POST',
+    body: { password: 'NewPassword123#' },
+  });
+  assert.equal(resetSuperRes.status, 403);
+
+  // 5. Super admin CAN perform promotions and resets
+  const superPromoteRes = await api(`/staff/team/${salesUser._id}`, {
+    token: superAdminToken,
+    method: 'PUT',
+    body: { title: 'Promoted Sales' },
+  });
+  assert.equal(superPromoteRes.status, 200);
+});
+

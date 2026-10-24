@@ -106,7 +106,7 @@ export const listStaff = asyncHandler(async (req, res) =>
 );
 
 export const createStaff = asyncHandler(async (req, res) => {
-  const user = await admin.createStaff(req.validated.body);
+  const user = await admin.createStaff(req.validated.body, req.user);
   await audit(req, { action: 'staff.create', entity: 'User', entityId: user._id, summary: `${user.email} (${user.role})` });
   return sendSuccess(res, { statusCode: 201, message: 'Staff account created', data: user });
 });
@@ -118,7 +118,7 @@ export const updateStaff = asyncHandler(async (req, res) => {
 });
 
 export const resetStaffPassword = asyncHandler(async (req, res) => {
-  await admin.resetStaffPassword(req.params.id, req.validated.body.password);
+  await admin.resetStaffPassword(req.params.id, req.validated.body.password, req.user);
   await audit(req, { action: 'staff.password', entity: 'User', entityId: req.params.id });
   return sendSuccess(res, { message: 'Password reset. They have been signed out' });
 });

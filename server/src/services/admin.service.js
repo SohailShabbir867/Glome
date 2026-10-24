@@ -81,7 +81,10 @@ export const listStaff = async () => {
   }));
 };
 
-export const createStaff = async ({ name, email, password, role, phone, title, permissions }) => {
+export const createStaff = async ({ name, email, password, role, phone, title, permissions }, actor) => {
+  if ((role === ROLES.ADMIN || role === ROLES.SUPER_ADMIN) && actor?.role !== ROLES.SUPER_ADMIN) {
+    throw ApiError.forbidden('Only super administrators can assign admin or super admin roles');
+  }
   if (await User.exists({ email })) throw ApiError.conflict('An account with this email already exists');
   const user = await User.create({
     name,
@@ -101,7 +104,23 @@ export const updateStaff = async (id, data, actor) => {
   const user = await User.findOne({ _id: id, role: { $in: STAFF_ROLES } });
   if (!user) throw ApiError.notFound('Staff member not found');
 
-  const isSelf = user._id.equals(actor._id);
+  const isSelf = actor ? user._id.equals(actor._id) : false;
+
+  // Protect super_admin from non-super_admin actors
+  if (user.role === ROLES.SUPER_ADMIN && actor?.role !== ROLES.SUPER_ADMIN) {
+    throw ApiError.forbidden('Only super administrators can modify super administrator accounts');
+  }
+
+  // Protect other admins from non-super_admin actors
+  if (user.role === ROLES.ADMIN && actor?.role !== ROLES.SUPER_ADMIN && !isSelf) {
+    throw ApiError.forbidden('Only super administrators can modify admin accounts');
+  }
+
+  // Only super_admin can assign admin or super_admin roles
+  if (data.role && (data.role === ROLES.ADMIN || data.role === ROLES.SUPER_ADMIN) && actor?.role !== ROLES.SUPER_ADMIN) {
+    throw ApiError.forbidden('Only super administrators can assign admin or super admin roles');
+  }
+
   if (isSelf && data.role && data.role !== user.role) {
     throw ApiError.badRequest('You cannot change your own role');
   }
@@ -124,11 +143,20 @@ export const updateStaff = async (id, data, actor) => {
   return user;
 };
 
-export const resetStaffPassword = async (id, password) => {
+export const resetStaffPassword = async (id, password, actor) => {
   const user = await User.findOne({ _id: id, role: { $in: STAFF_ROLES } }).select(
     '+password +refreshTokens',
   );
   if (!user) throw ApiError.notFound('Staff member not found');
+
+  if (user.role === ROLES.SUPER_ADMIN && actor?.role !== ROLES.SUPER_ADMIN) {
+    throw ApiError.forbidden('Only super administrators can reset super administrator passwords');
+  }
+
+  if (user.role === ROLES.ADMIN && actor?.role !== ROLES.SUPER_ADMIN && !user._id.equals(actor?._id)) {
+    throw ApiError.forbidden('Only super administrators can reset admin passwords');
+  }
+
   user.password = password;
   user.refreshTokens = [];
   await user.save();
