@@ -48,14 +48,30 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName || trimmedName.length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long for account security.');
+      return;
+    }
+
     if (password !== confirmPassword) {
-      setError('Passwords do not match. Please verify your password.');
+      setError('Passwords do not match. Please verify your password confirmation.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
-      return;
-    }
+
     if (!agreeTerms) {
       setError('Please agree to the Terms of Service to create an account.');
       return;
@@ -64,7 +80,7 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const res = await post('/auth/register', { name, email, password });
+      const res = await post('/auth/register', { name: trimmedName, email: trimmedEmail, password });
       const { accessToken, user } = res.data;
       dispatch(
         setCredentials({

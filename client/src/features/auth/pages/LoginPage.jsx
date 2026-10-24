@@ -31,17 +31,22 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
-
-    if (!email || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
       setError('Please provide both email and password.');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
     setLoading(true);
 
     try {
-      const res = await post('/auth/login', { email, password });
+      const res = await post('/auth/login', { email: trimmedEmail, password });
       const { accessToken, user } = res.data;
       dispatch(setCredentials({ accessToken, user }));
       // ✅ FIX: Switch cart scope to this user's ID immediately after login
