@@ -235,8 +235,8 @@ const authSlice = createSlice({
       } else {
         state.user = {
           id: 'usr-superadmin-1',
-          name: 'Sohail Shabbir',
-          email: 'shabbirsohail33@gmail.com',
+          name: 'Super Administrator',
+          email: 'admin@glome.com',
           role: ROLES.SUPER_ADMIN,
           title: 'Super Administrator',
           permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SUPER_ADMIN]],

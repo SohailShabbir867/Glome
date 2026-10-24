@@ -25,37 +25,28 @@ export const ensureDefaults = async () => {
     { upsert: true },
   );
 
-  // Ensure Super Admin user requested by owner: shabbirsohail33@gmail.com / sohail123#
-  const adminEmail = 'shabbirsohail33@gmail.com';
-  const existingAdmin = await User.findOne({ email: adminEmail }).select('+password');
-  if (!existingAdmin) {
-    await User.create({
-      name: 'Sohail Shabbir',
-      email: adminEmail,
-      password: 'sohail123#',
-      role: ROLES.SUPER_ADMIN,
-      title: 'Super Administrator & Owner',
-      status: 'active',
-      isEmailVerified: true,
-      marketingOptIn: true,
-    });
-    logger.info(`Super Admin account created: ${adminEmail}`);
-  } else {
-    let needsSave = false;
-    if (existingAdmin.role !== ROLES.SUPER_ADMIN) {
-      existingAdmin.role = ROLES.SUPER_ADMIN;
-      needsSave = true;
-    }
-    const matches = await existingAdmin.comparePassword('sohail123#');
-    if (!matches) {
-      existingAdmin.password = 'sohail123#';
-      needsSave = true;
-    }
-    if (needsSave) {
-      existingAdmin.title = 'Super Administrator & Owner';
-      existingAdmin.status = 'active';
-      await existingAdmin.save();
-      logger.info(`Updated existing admin account credentials: ${adminEmail}`);
+  // Provision initial Super Admin ONCE if environment variables are provided and no super_admin exists.
+  // We NEVER overwrite existing passwords on server reboot.
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (adminEmail && adminPassword) {
+    const existingSuperAdmin = await User.findOne({ role: ROLES.SUPER_ADMIN });
+    if (!existingSuperAdmin) {
+      const emailLower = adminEmail.toLowerCase().trim();
+      const existingUser = await User.findOne({ email: emailLower });
+      if (!existingUser) {
+        await User.create({
+          name: process.env.ADMIN_NAME || 'Super Administrator',
+          email: emailLower,
+          password: adminPassword,
+          role: ROLES.SUPER_ADMIN,
+          title: 'Super Administrator & Owner',
+          status: 'active',
+          isEmailVerified: true,
+          marketingOptIn: false,
+        });
+        logger.info(`Initial Super Admin account provisioned from environment: ${emailLower}`);
+      }
     }
   }
 

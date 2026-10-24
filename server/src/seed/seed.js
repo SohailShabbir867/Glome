@@ -61,12 +61,15 @@ const weighted = (items, weightOf) => {
 const round2 = (n) => Math.round(n * 100) / 100;
 const DAY = 86400000;
 
-// ---- Demo accounts -----------------------------------------------------------------------------
+// ---- Demo accounts (Development & Testing only) --------------------------------------------------
 export const DEMO = {
-  admin: { email: 'shabbirsohail33@gmail.com', password: 'sohail123#' },
-  security: { email: 'security@glome.com', password: 'Security@123' },
-  sales: { email: 'sales@glome.com', password: 'Sales@12345' },
-  customer: { email: 'customer@glome.com', password: 'Customer@123' },
+  admin: {
+    email: process.env.ADMIN_EMAIL || 'admin@glome.com',
+    password: process.env.ADMIN_PASSWORD || 'Admin@123456',
+  },
+  security: { email: process.env.DEMO_SECURITY_EMAIL || 'security@glome.com', password: process.env.DEMO_SECURITY_PASSWORD || 'Security@123' },
+  sales: { email: process.env.DEMO_SALES_EMAIL || 'sales@glome.com', password: process.env.DEMO_SALES_PASSWORD || 'Sales@12345' },
+  customer: { email: process.env.DEMO_CUSTOMER_EMAIL || 'customer@glome.com', password: process.env.DEMO_CUSTOMER_PASSWORD || 'Customer@123' },
 };
 
 const SALES_TEAM = [
