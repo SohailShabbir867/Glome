@@ -53,8 +53,19 @@ const userSchema = new mongoose.Schema(
       winBackSentAt: Date, // automation guard: one win-back email per quarter
     },
 
-    // Hashed refresh tokens, one per signed-in device. Rotated on every refresh.
-    refreshTokens: { type: [{ hash: String, expiresAt: Date, _id: false }], select: false },
+    // Hashed refresh tokens, one per signed-in device. Rotated on every refresh with grace window tracking.
+    refreshTokens: {
+      type: [
+        {
+          hash: String,
+          expiresAt: Date,
+          replacesHash: String,
+          rotatedAt: Date,
+          _id: false,
+        },
+      ],
+      select: false,
+    },
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
 

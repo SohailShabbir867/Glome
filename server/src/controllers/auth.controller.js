@@ -6,7 +6,9 @@ import { REFRESH_COOKIE, refreshCookieOptions } from '../services/token.service.
 // Sends the access token in the body and the refresh token in an httpOnly cookie
 // (JavaScript on the page can never read it, which protects against XSS theft).
 const respondWithSession = (res, { accessToken, refreshToken, user }, message, statusCode = 200) => {
-  res.cookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions);
+  if (refreshToken) {
+    res.cookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions);
+  }
   return sendSuccess(res, { statusCode, message, data: { accessToken, user } });
 };
 

@@ -16,11 +16,16 @@ import { Subscriber } from '../models/Subscriber.model.js';
 const MAX_SESSIONS = 5; // signed-in devices per account
 
 // Creates a session: access token for the response body, refresh token for the cookie.
-const startSession = async (user) => {
+const startSession = async (user, meta = {}) => {
   const refreshToken = signRefreshToken(user);
   const now = new Date();
   const sessions = (user.refreshTokens || []).filter((t) => t.expiresAt > now);
-  sessions.push({ hash: hashToken(refreshToken), expiresAt: refreshExpiryDate() });
+  sessions.push({
+    hash: hashToken(refreshToken),
+    expiresAt: refreshExpiryDate(),
+    replacesHash: meta.replacesHash,
+    rotatedAt: meta.rotatedAt,
+  });
 
   user.refreshTokens = sessions.slice(-MAX_SESSIONS);
   user.lastLoginAt = now;
@@ -70,9 +75,12 @@ export const login = async ({ email, password }) => {
   return startSession(user);
 };
 
+// Grace window for concurrent refresh requests (e.g. multiple tabs or bootstrapSession race)
+const REFRESH_GRACE_WINDOW_MS = process.env.NODE_ENV === 'test' ? 500 : 2500;
+
 // Refresh-token rotation: every refresh replaces the old token.
 // A token that is valid but unknown means it was already used, which suggests theft,
-// so every session of that account is revoked.
+// so every session of that account is revoked — unless it falls within the short grace window.
 export const refreshSession = async (token) => {
   if (!token) throw ApiError.unauthorized('No session');
 
@@ -88,15 +96,55 @@ export const refreshSession = async (token) => {
   if (user.status === USER_STATUS.BLOCKED) throw ApiError.forbidden('Your account is blocked');
 
   const hash = hashToken(token);
-  const known = user.refreshTokens?.some((t) => t.hash === hash);
-  if (!known) {
-    user.refreshTokens = [];
-    await user.save();
-    throw ApiError.unauthorized('Session expired, please log in again');
+  const now = new Date();
+  const refreshToken = signRefreshToken(user);
+  const newHash = hashToken(refreshToken);
+
+  // Atomically pull the matching token hash so parallel requests don't hit race conditions or VersionError
+  const rotated = await User.findOneAndUpdate(
+    { _id: user._id, 'refreshTokens.hash': hash },
+    {
+      $pull: { refreshTokens: { hash } },
+      $set: { lastLoginAt: now },
+    },
+    { returnDocument: 'after', select: '+refreshTokens' },
+  );
+
+  if (rotated) {
+    const validTokens = (rotated.refreshTokens || []).filter((t) => t.expiresAt > now);
+    validTokens.push({
+      hash: newHash,
+      expiresAt: refreshExpiryDate(),
+      replacesHash: hash,
+      rotatedAt: now,
+    });
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { refreshTokens: validTokens.slice(-MAX_SESSIONS) } },
+    );
+    return { accessToken: signAccessToken(user), refreshToken, user };
   }
 
-  user.refreshTokens = user.refreshTokens.filter((t) => t.hash !== hash);
-  return startSession(user);
+  // Token was not found in active refreshTokens. Check if it was rotated recently within the grace window
+  const fresh = await User.findById(user._id).select('+refreshTokens');
+  const recentRotation = fresh?.refreshTokens?.find(
+    (t) =>
+      t.replacesHash === hash &&
+      t.rotatedAt &&
+      Date.now() - new Date(t.rotatedAt).getTime() < REFRESH_GRACE_WINDOW_MS,
+  );
+
+  if (recentRotation) {
+    // Concurrent refresh race: return fresh access token safely
+    return {
+      accessToken: signAccessToken(user),
+      user,
+    };
+  }
+
+  // Reuse detection: token reused outside grace window revokes all sessions
+  await User.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } });
+  throw ApiError.unauthorized('Session expired, please log in again');
 };
 
 export const logout = async (token) => {

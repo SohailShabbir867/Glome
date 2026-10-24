@@ -60,13 +60,31 @@ test('refresh rotates the token and reuse of an old token revokes every session'
   const second = cookieOf(rotated);
   assert.notEqual(first, second);
 
-  // Replaying the first (already used) token looks like theft.
+  // Replaying the first (already used) token outside the grace window looks like theft.
+  await new Promise((r) => setTimeout(r, 600));
   const replay = await api('/auth/refresh', { method: 'POST', cookie: first });
   assert.equal(replay.status, 401);
 
   // ...and the newest token no longer works either.
   const afterRevoke = await api('/auth/refresh', { method: 'POST', cookie: second });
   assert.equal(afterRevoke.status, 401);
+});
+
+test('parallel refresh calls within grace window succeed without triggering reuse revocation', async () => {
+  const user = await makeUser();
+  const login = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  const cookie = cookieOf(login);
+
+  // Both calls happen in parallel with the exact same initial refresh cookie
+  const [res1, res2] = await Promise.all([
+    api('/auth/refresh', { method: 'POST', cookie }),
+    api('/auth/refresh', { method: 'POST', cookie }),
+  ]);
+
+  assert.equal(res1.status, 200);
+  assert.equal(res2.status, 200);
+  assert.ok(res1.data.accessToken);
+  assert.ok(res2.data.accessToken);
 });
 
 test('logout revokes the refresh token', async () => {

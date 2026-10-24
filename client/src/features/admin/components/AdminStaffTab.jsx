@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   Search,
@@ -23,14 +23,10 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
 } from '@/constants/roles';
 import {
-  selectStaffList,
   selectCurrentUser,
-  updateStaffMember,
-  promoteStaffMember,
-  addStaffMember,
-  resetStaffDefaults,
   impersonateStaff,
 } from '@/features/auth/authSlice';
+import { get, post, put } from '@/lib/api';
 
 // RoomBridge Exact Design Tokens
 const DK = '#012D1D'; // Obsidian Dark Green
@@ -41,19 +37,37 @@ const BORDER = '#E8E2D9'; // Stone Warm Border
 
 export default function AdminStaffTab() {
   const dispatch = useDispatch();
-  const staffList = useSelector(selectStaffList);
   const currentUser = useSelector(selectCurrentUser);
 
+  const [staffList, setStaffList] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [editingMember, setEditingMember] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [successToast, setSuccessToast] = useState('');
 
+  const fetchStaff = async () => {
+    setLoading(true);
+    try {
+      const res = await get('/staff/team');
+      setStaffList(res?.data || []);
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Failed to load staff roster');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStaff();
+  }, []);
+
   // New staff form state
   const [newStaff, setNewStaff] = useState({
     name: '',
     email: '',
+    password: '',
     phone: '',
     role: ROLES.SALES,
     territory: 'Lahore & Punjab Central',
@@ -84,21 +98,22 @@ export default function AdminStaffTab() {
   };
 
   // Save updated permissions & role
-  const handleSaveMemberPermissions = () => {
+  const handleSaveMemberPermissions = async () => {
     if (!editingMember) return;
-    dispatch(
-      updateStaffMember({
-        id: editingMember.id,
+    try {
+      const payload = {
         role: selectedRole,
         title: ROLE_LABELS[selectedRole],
         permissions: selectedPermissions,
-        territory: selectedTerritory,
-        commissionRate: Number(selectedCommission),
-        status: selectedStatus,
-      })
-    );
-    showToast(`Permissions & role for ${editingMember.name} updated successfully.`);
-    setEditingMember(null);
+        status: (selectedStatus || 'active').toLowerCase(),
+      };
+      await put(`/staff/team/${editingMember._id || editingMember.id}`, payload);
+      showToast(`Permissions & role for ${editingMember.name} updated successfully.`);
+      setEditingMember(null);
+      await fetchStaff();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Failed to update staff member');
+    }
   };
 
   // Toggle single permission checkbox
@@ -118,12 +133,20 @@ export default function AdminStaffTab() {
   };
 
   // Quick promote to Admin
-  const handleQuickPromote = (member) => {
+  const handleQuickPromote = async (member) => {
     const targetRole = member.role === ROLES.ADMIN ? ROLES.SALES : ROLES.ADMIN;
-    dispatch(promoteStaffMember({ id: member.id, targetRole }));
-    showToast(
-      `${member.name} has been ${targetRole === ROLES.ADMIN ? 'promoted to Store Administrator' : 'set to Sales Representative'}.`
-    );
+    try {
+      await put(`/staff/team/${member._id || member.id}`, {
+        role: targetRole,
+        title: ROLE_LABELS[targetRole],
+      });
+      showToast(
+        `${member.name} has been ${targetRole === ROLES.ADMIN ? 'promoted to Store Administrator' : 'set to Sales Representative'}.`
+      );
+      await fetchStaff();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Failed to update staff role');
+    }
   };
 
   // Impersonate / test view
@@ -133,34 +156,38 @@ export default function AdminStaffTab() {
   };
 
   // Create new staff
-  const handleCreateStaff = (e) => {
+  const handleCreateStaff = async (e) => {
     e.preventDefault();
-    if (!newStaff.name || !newStaff.email) return;
+    if (!newStaff.name || !newStaff.email || !newStaff.password) return;
 
-    dispatch(
-      addStaffMember({
+    try {
+      await post('/staff/team', {
         name: newStaff.name,
         email: newStaff.email,
-        phone: newStaff.phone,
+        password: newStaff.password,
+        phone: newStaff.phone || undefined,
         role: newStaff.role,
         title: ROLE_LABELS[newStaff.role],
-        territory: newStaff.territory,
-        commissionRate: Number(newStaff.commissionRate),
         permissions: newStaff.permissions,
-      })
-    );
+      });
 
-    setIsAddModalOpen(false);
-    setNewStaff({
-      name: '',
-      email: '',
-      phone: '',
-      role: ROLES.SALES,
-      territory: 'Lahore & Punjab Central',
-      commissionRate: 5,
-      permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SALES]],
-    });
-    showToast(`New staff member ${newStaff.name} onboarded successfully.`);
+      setIsAddModalOpen(false);
+      const memberName = newStaff.name;
+      setNewStaff({
+        name: '',
+        email: '',
+        password: '',
+        phone: '',
+        role: ROLES.SALES,
+        territory: 'Lahore & Punjab Central',
+        commissionRate: 5,
+        permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SALES]],
+      });
+      showToast(`New staff member ${memberName} onboarded successfully.`);
+      await fetchStaff();
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Failed to onboard staff member');
+    }
   };
 
   // Filter staff
@@ -287,14 +314,14 @@ export default function AdminStaffTab() {
             <button
               type="button"
               onClick={() => {
-                dispatch(resetStaffDefaults());
-                showToast('Staff directory reset to default profiles.');
+                fetchStaff();
+                showToast('Staff roster refreshed from server.');
               }}
-              title="Reset staff list to default demo members"
+              title="Refresh staff roster from server"
               className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 min-h-[44px] text-xs font-semibold text-white/80 hover:text-white border border-white/20 hover:bg-white/10 transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset Defaults</span>
+              <span>Refresh Roster</span>
             </button>
           </div>
         </div>
@@ -910,16 +937,31 @@ export default function AdminStaffTab() {
 
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Phone Number
+                      Initial Password * (Min 8 chars)
                     </label>
                     <input
-                      type="text"
-                      value={newStaff.phone}
-                      onChange={(e) => setNewStaff({ ...newStaff, phone: e.target.value })}
-                      placeholder="+92 300 1234567"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newStaff.password}
+                      onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
+                      placeholder="••••••••"
                       className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 min-h-[44px] text-xs text-gray-900 focus:border-[#012D1D] focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={newStaff.phone}
+                    onChange={(e) => setNewStaff({ ...newStaff, phone: e.target.value })}
+                    placeholder="+92 300 1234567"
+                    className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 min-h-[44px] text-xs text-gray-900 focus:border-[#012D1D] focus:outline-none"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

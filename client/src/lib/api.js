@@ -15,18 +15,29 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-let isRefreshing = false;
-let failedQueue = [];
+// Single shared refresh promise to prevent refresh races across components/tabs
+let sharedRefreshPromise = null;
 
-const processQueue = (error, token = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
+export const requestRefresh = async () => {
+  if (sharedRefreshPromise) return sharedRefreshPromise;
+
+  sharedRefreshPromise = api
+    .post('/auth/refresh')
+    .then((res) => {
+      const data = res?.data?.data || res?.data;
+      const accessToken = data?.accessToken;
+      const user = data?.user;
+      if (accessToken && user) {
+        store.dispatch(setCredentials({ accessToken, user }));
+        return { accessToken, user };
+      }
+      throw new Error('Refresh response missing token or user');
+    })
+    .finally(() => {
+      sharedRefreshPromise = null;
+    });
+
+  return sharedRefreshPromise;
 };
 
 api.interceptors.response.use(
@@ -43,38 +54,14 @@ api.interceptors.response.use(
       originalRequest.url?.includes('/auth/reset-password');
 
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return api(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
       try {
-        const { data: res } = await api.post('/auth/refresh');
-        const newAccessToken = res?.data?.accessToken;
-        const user = res?.data?.user;
-
-        if (newAccessToken && user) {
-          store.dispatch(setCredentials({ accessToken: newAccessToken, user }));
-          processQueue(null, newAccessToken);
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          return api(originalRequest);
-        }
-        throw new Error('Refresh response missing token or user');
+        const { accessToken } = await requestRefresh();
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return api(originalRequest);
       } catch (refreshError) {
-        processQueue(refreshError, null);
         store.dispatch(clearCredentials());
         return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 
