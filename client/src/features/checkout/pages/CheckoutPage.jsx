@@ -42,6 +42,13 @@ export default function CheckoutPage() {
     shipping: { flatFee: 5, freeShippingThreshold: 50 },
     taxRate: 5,
     paymentMethods: ['cod', 'bank_transfer'],
+    bankDetails: {
+      bankName: 'Meezan Bank Ltd',
+      accountTitle: 'Glome Luxury Footwear Official',
+      accountNumber: '02010108849201',
+      iban: 'PK64MEZN0002010108849201',
+      instructions: 'Please use your order number as payment reference. Our sales team verifies and clears orders swiftly.',
+    },
   });
 
   // Location promo transfer if available
@@ -620,13 +627,13 @@ export default function CheckoutPage() {
                 <div className="p-4 rounded-2xl bg-stone-50 border border-gray-200 text-xs text-stone-800 space-y-2">
                   <p className="font-bold text-gray-900">Official Store Bank Details:</p>
                   <div className="font-mono text-[11px] space-y-1 text-gray-700">
-                    <p><strong>Bank:</strong> Meezan Bank Ltd</p>
-                    <p><strong>Title:</strong> Glome Luxury Footwear Official</p>
-                    <p><strong>Account #:</strong> 02010108849201</p>
-                    <p><strong>IBAN:</strong> PK64MEZN0002010108849201</p>
+                    <p><strong>Bank:</strong> {settings.bankDetails?.bankName || 'Meezan Bank Ltd'}</p>
+                    <p><strong>Title:</strong> {settings.bankDetails?.accountTitle || 'Glome Luxury Footwear Official'}</p>
+                    <p><strong>Account #:</strong> {settings.bankDetails?.accountNumber || '02010108849201'}</p>
+                    <p><strong>IBAN:</strong> {settings.bankDetails?.iban || 'PK64MEZN0002010108849201'}</p>
                   </div>
                   <p className="text-[11px] text-gray-500">
-                    Please use your order number as payment reference. Our sales team verifies and clears orders swiftly.
+                    {settings.bankDetails?.instructions || 'Please use your order number as payment reference. Our sales team verifies and clears orders swiftly.'}
                   </p>
                 </div>
               )}

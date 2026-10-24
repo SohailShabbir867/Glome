@@ -491,6 +491,17 @@ export const updateNote = async (id, internalNote) => {
 export const markPaid = async (id, reference) => {
   const order = await Order.findById(id);
   if (!order) throw ApiError.notFound('Order not found');
+
+  if (order.status === ORDER_STATUS.CANCELLED || order.status === ORDER_STATUS.RETURNED) {
+    throw ApiError.badRequest(`Cannot mark payment for an order with status "${order.status}"`);
+  }
+  if (order.payment.status === PAYMENT_STATUS.PAID) {
+    throw ApiError.badRequest('Order is already marked as paid');
+  }
+  if (order.payment.status === PAYMENT_STATUS.REFUNDED) {
+    throw ApiError.badRequest('Cannot mark payment for a refunded order');
+  }
+
   order.payment.status = PAYMENT_STATUS.PAID;
   order.payment.paidAt = new Date();
   if (reference) order.payment.reference = reference;

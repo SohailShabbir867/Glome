@@ -80,7 +80,13 @@ export const orderConfirmationEmail = ({ order, name, currency }) => ({
         `<strong>Delivering to</strong><br>${escapeHtml(order.shippingAddress.fullName)}<br>${escapeHtml(order.shippingAddress.line1)}, ${escapeHtml(order.shippingAddress.city)}`,
       ),
       paragraph(
-        `<strong>Payment</strong><br>${order.payment.method === 'cod' ? 'Cash on delivery' : escapeHtml(order.payment.method)}`,
+        `<strong>Payment</strong><br>${
+          order.payment.method === 'cod'
+            ? 'Cash on delivery'
+            : order.payment.method === 'bank_transfer'
+            ? 'Bank Transfer<br><br><strong>Bank Details for Transfer:</strong><br>Bank: Meezan Bank Ltd<br>Title: Glome Luxury Footwear<br>Account #: 02010108849201<br>IBAN: PK64MEZN0002010108849201<br>Please mention your Order Number as payment reference.'
+            : escapeHtml(order.payment.method)
+        }`,
       ),
       button('View your order', appLink(`/account/orders/${order._id}`)),
     ].join(''),

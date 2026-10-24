@@ -1,11 +1,11 @@
 import { Setting } from '../models/Setting.model.js';
 import { env } from '../config/env.js';
 
-// Card payments are only offered when a payment provider is actually configured.
+// Card payments require full Stripe Elements and webhook infrastructure.
+// Until real Stripe is wired, card payments remain disabled to prevent accepting raw/fake card data.
 export const availablePaymentMethods = () => [
   'cod',
   'bank_transfer',
-  ...(env.STRIPE_SECRET_KEY ? ['card'] : []),
 ];
 
 // The store settings live in one document. Create it on first read.
@@ -21,7 +21,7 @@ export const getSettings = async () => {
 export const updateSettings = async (patch) => {
   const doc = await getSettings();
   // Only known top-level groups are merged; validation happens in the validator.
-  for (const group of ['store', 'shipping', 'automation']) {
+  for (const group of ['store', 'shipping', 'automation', 'bankDetails']) {
     if (patch[group]) {
       for (const [k, v] of Object.entries(patch[group])) doc.set(`${group}.${k}`, v);
     }
@@ -39,6 +39,7 @@ export const getPublicSettings = async () => {
     currency: s.store.currency,
     shipping: s.shipping,
     taxRate: s.taxRate,
+    bankDetails: s.bankDetails,
     paymentMethods: availablePaymentMethods(),
   };
 };

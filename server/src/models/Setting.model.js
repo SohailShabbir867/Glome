@@ -16,6 +16,13 @@ const settingSchema = new mongoose.Schema(
       freeShippingThreshold: { type: Number, default: 75, min: 0 },
     },
     taxRate: { type: Number, default: 0, min: 0, max: 40 }, // percent
+    bankDetails: {
+      bankName: { type: String, default: 'Meezan Bank Ltd' },
+      accountTitle: { type: String, default: 'Glome Luxury Footwear' },
+      accountNumber: { type: String, default: '02010108849201' },
+      iban: { type: String, default: 'PK64MEZN0002010108849201' },
+      instructions: { type: String, default: 'Please transfer the order total and mention your Order # in the reference field.' },
+    },
     // The owner can switch each automation on or off.
     automation: {
       welcomeEmail: { type: Boolean, default: true },
