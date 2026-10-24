@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
 import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
-import { idParams } from '../validators/common.js';
+import { idParams, slugParams } from '../validators/common.js';
 import * as v from '../validators/product.validator.js';
 import * as ctrl from '../controllers/catalog.controller.js';
 
@@ -13,8 +13,8 @@ const owner = [protect, authorize(ADMIN_ROLES, 'products')];
 // ---- Public ---------------------------------------------------------
 router.get('/products', validate({ query: v.listQuery }), ctrl.listProducts);
 router.get('/products/facets', validate({ query: v.facetQuery }), ctrl.facets);
-router.get('/products/:slug', ctrl.getProduct);
-router.get('/products/:slug/related', ctrl.relatedProducts);
+router.get('/products/:slug', validate({ params: slugParams }), ctrl.getProduct);
+router.get('/products/:slug/related', validate({ params: slugParams }), ctrl.relatedProducts);
 router.get('/categories', ctrl.listCategories);
 
 // ---- Staff (read) -----------------------------------------------------

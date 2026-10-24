@@ -7,6 +7,15 @@ export const objectId = z
 
 export const idParams = z.object({ id: objectId });
 
+export const slugParams = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Invalid slug format'),
+});
+
 export const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address'));
 
 export const password = z

@@ -25,7 +25,7 @@ const normalizeError = (err) => {
   }
 
   if (err instanceof mongoose.Error.CastError) {
-    return ApiError.badRequest(`Invalid ${err.path}: ${err.value}`);
+    return ApiError.badRequest(`Invalid identifier for ${err.path}`);
   }
 
   // Mongo duplicate key (for example: email already registered)
@@ -49,10 +49,11 @@ export const errorHandler = (err, req, res, next) => {
   const known = normalizeError(err);
 
   if (!known) {
-    logger.error(err);
+    logger.error({ requestId: req.id, err });
     return res.status(500).json({
       success: false,
       message: 'Internal server error',
+      ...(req.id ? { requestId: req.id } : {}),
       ...(isProduction ? {} : { stack: err.stack }),
     });
   }
@@ -61,5 +62,6 @@ export const errorHandler = (err, req, res, next) => {
     success: false,
     message: known.message,
     ...(known.details ? { errors: known.details } : {}),
+    ...(req.id ? { requestId: req.id } : {}),
   });
 };

@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import cors from 'cors';
 import helmet from 'helmet';
 import hpp from 'hpp';
@@ -13,6 +14,14 @@ import { UPLOAD_DIR } from './routes/upload.routes.js';
 import { notFound, errorHandler } from './middlewares/error.middleware.js';
 
 const app = express();
+
+// Assign or forward a unique request ID for distributed tracing and log correlation
+app.use((req, res, next) => {
+  const reqId = req.headers['x-request-id'] || crypto.randomUUID();
+  req.id = reqId;
+  res.setHeader('X-Request-Id', reqId);
+  next();
+});
 
 // Needed when running behind Nginx / a cloud proxy so rate limiting sees the real IP.
 if (isProduction) app.set('trust proxy', 1);
@@ -40,7 +49,18 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 app.use(hpp());
 
-if (!isProduction && env.NODE_ENV !== 'test') app.use(morgan('dev'));
+if (env.NODE_ENV !== 'test') {
+  if (isProduction) {
+    morgan.token('req-id', (req) => req.id || '-');
+    app.use(
+      morgan(
+        '[:date[iso]] :req-id :remote-addr ":method :url HTTP/:http-version" :status :res[content-length] - :response-time ms',
+      ),
+    );
+  } else {
+    app.use(morgan('dev'));
+  }
+}
 
 app.use(
   '/api',

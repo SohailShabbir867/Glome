@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
 import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
-import { idParams } from '../validators/common.js';
+import { idParams, slugParams } from '../validators/common.js';
 import * as v from '../validators/misc.validator.js';
 import * as ctrl from '../controllers/community.controller.js';
 
@@ -22,13 +22,13 @@ const formLimiter = rateLimit({
 
 // ---- Public -------------------------------------------------------------------------------------
 router.get('/settings/public', ctrl.publicSettings);
-router.get('/products/:slug/reviews', validate({ query: v.reviewListQuery }), ctrl.productReviews);
+router.get('/products/:slug/reviews', validate({ params: slugParams, query: v.reviewListQuery }), ctrl.productReviews);
 router.post('/contact', formLimiter, optionalAuth, validate({ body: v.contactBody }), ctrl.contact);
 router.post('/newsletter/subscribe', formLimiter, validate({ body: v.subscribeBody }), ctrl.subscribe);
 router.post('/newsletter/unsubscribe/:token', validate({ params: v.unsubscribeParams }), ctrl.unsubscribe);
 
 // ---- Customer -------------------------------------------------------------------------------------
-router.post('/products/:slug/reviews', protect, validate({ body: v.reviewBody }), ctrl.createReview);
+router.post('/products/:slug/reviews', protect, validate({ params: slugParams, body: v.reviewBody }), ctrl.createReview);
 router.get('/exchanges/mine', protect, ctrl.myExchanges);
 router.post('/exchanges', protect, validate({ body: v.exchangeBody }), ctrl.requestExchange);
 
