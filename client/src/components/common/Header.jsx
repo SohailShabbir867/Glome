@@ -12,10 +12,15 @@ import {
   Sparkles,
   ArrowRight,
   LogOut,
+  LayoutDashboard,
+  Shield,
+  Package,
+  Settings,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { selectCurrentUser, clearCredentials } from '@/features/auth/authSlice';
 import { selectCartCount, selectWishlist } from '@/features/cart/cartSlice';
+import { ROLES } from '@/constants/roles';
 
 const NAV_ITEMS = [
   { label: 'Home', href: '/' },
@@ -185,28 +190,115 @@ export default function Header() {
               <AnimatePresence>
                 {userDropdownOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
-                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-white shadow-xl border border-gray-100 py-2 z-50 text-xs"
+                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 mt-2 w-64 rounded-2xl bg-white shadow-2xl border border-gray-100 py-2.5 z-50 text-xs"
                   >
-                    <div className="px-4 py-2 border-b border-gray-100">
-                      <div className="font-semibold text-gray-900">{user.name}</div>
-                      <div className="text-gray-400 truncate">{user.email}</div>
+                    <div className="px-4 py-2 border-b border-gray-100/80 mb-1">
+                      <div className="font-semibold text-gray-900 truncate text-sm">{user.name}</div>
+                      <div className="text-gray-400 truncate text-[11px]">{user.email}</div>
+                      <div className="mt-1.5 flex items-center gap-1.5">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          user.role === ROLES.SUPER_ADMIN
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : user.role === ROLES.ADMIN
+                            ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                            : user.role === ROLES.SECURITY
+                            ? 'bg-blue-100 text-blue-900 border border-blue-300'
+                            : user.role === ROLES.SALES
+                            ? 'bg-purple-100 text-purple-900 border border-purple-300'
+                            : 'bg-gray-100 text-gray-700'
+                        }`}>
+                          {user.role === ROLES.SUPER_ADMIN ? 'Super Admin' : user.role || 'Member'}
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Elevated Staff / Admin Portals */}
+                    {(user.role === ROLES.SUPER_ADMIN || user.role === ROLES.ADMIN) && (
+                      <div className="py-1">
+                        <Link
+                          to="/admin"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
+                        >
+                          <LayoutDashboard className="h-4 w-4 text-[#0b3b2c]" />
+                          <span>Admin Overview</span>
+                        </Link>
+                        <Link
+                          to="/security"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
+                        >
+                          <Shield className="h-4 w-4 text-blue-600" />
+                          <span>CCTV Security Matrix</span>
+                        </Link>
+                      </div>
+                    )}
+
+                    {user.role === ROLES.SECURITY && (
+                      <div className="py-1">
+                        <Link
+                          to="/security"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
+                        >
+                          <Shield className="h-4 w-4 text-blue-600" />
+                          <span>Security Surveillance</span>
+                        </Link>
+                      </div>
+                    )}
+
+                    {user.role === ROLES.SALES && (
+                      <div className="py-1">
+                        <Link
+                          to="/sales"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
+                        >
+                          <LayoutDashboard className="h-4 w-4 text-purple-600" />
+                          <span>Sales Portal</span>
+                        </Link>
+                      </div>
+                    )}
+
+                    {/* Customer Account & Order Tracking */}
+                    <div className="my-1 border-t border-gray-100"></div>
                     <Link
-                      to={user.role === 'admin' ? '/admin' : '/orders'}
-                      className="block px-4 py-2.5 text-gray-700 hover:bg-gray-50 transition-colors"
+                      to="/account/orders"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
                     >
-                      Dashboard
+                      <Package className="h-4 w-4 text-gray-500" />
+                      <span>My Orders & History</span>
                     </Link>
+                    <Link
+                      to="/account/profile"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
+                    >
+                      <Settings className="h-4 w-4 text-gray-500" />
+                      <span>Account & Security</span>
+                    </Link>
+                    <Link
+                      to="/wishlist"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
+                    >
+                      <Heart className="h-4 w-4 text-gray-500" />
+                      <span>Saved Wishlist ({wishlist.length})</span>
+                    </Link>
+
+                    <div className="my-1 border-t border-gray-100"></div>
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full text-left px-4 py-2.5 text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors"
+                      className="w-full text-left px-4 py-2.5 text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors font-semibold"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Sign Out
+                      <LogOut className="h-4 w-4" />
+                      <span>Sign Out</span>
                     </button>
                   </motion.div>
                 )}
@@ -319,32 +411,133 @@ export default function Header() {
               ))}
             </nav>
 
-            {/* Auth and Bag in Mobile Drawer */}
-            <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-              <Link
-                to="/cart"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-[#0b3b2c] hover:bg-gray-50 px-2.5 py-1.5 rounded-lg"
-              >
-                <ShoppingBag className="h-4 w-4" />
-                <span>Bag ({cartCount})</span>
-              </Link>
-              <Link
-                to="/wishlist"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-[#0b3b2c] px-2.5 py-1.5 rounded-lg"
-              >
-                <Heart className="h-4 w-4" />
-                <span>Saved</span>
-              </Link>
-              <Link
-                to={user ? (user.role === 'admin' ? '/admin' : '/orders') : '/login'}
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0b3b2c] px-3.5 py-2 text-xs font-semibold text-white shadow-xs"
-              >
-                <User className="h-3.5 w-3.5" />
-                <span>{user ? user.name?.split(' ')[0] : 'Sign In'}</span>
-              </Link>
+            {/* User Profile / Auth and Bag in Mobile Drawer */}
+            <div className="pt-3 border-t border-gray-100 space-y-3">
+              {user ? (
+                <div className="rounded-xl bg-gray-50/80 p-3 border border-gray-100">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className="h-7 w-7 rounded-full bg-[#0b3b2c] text-white flex items-center justify-center text-xs font-bold uppercase">
+                        {user.name ? user.name[0] : 'U'}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-gray-900 text-xs truncate">{user.name}</div>
+                        <div className="text-[10px] text-gray-400 truncate">{user.email}</div>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-900">
+                      {user.role === ROLES.SUPER_ADMIN ? 'Super Admin' : user.role || 'Member'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-gray-200/50 text-[11px] font-medium">
+                    {(user.role === ROLES.SUPER_ADMIN || user.role === ROLES.ADMIN) && (
+                      <>
+                        <Link
+                          to="/admin"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-[#0b3b2c] font-semibold"
+                        >
+                          <LayoutDashboard className="h-3.5 w-3.5" />
+                          <span>Admin</span>
+                        </Link>
+                        <Link
+                          to="/security"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-blue-600 font-semibold"
+                        >
+                          <Shield className="h-3.5 w-3.5" />
+                          <span>CCTV Matrix</span>
+                        </Link>
+                      </>
+                    )}
+                    {user.role === ROLES.SECURITY && (
+                      <Link
+                        to="/security"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="col-span-2 flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-blue-600 font-semibold"
+                      >
+                        <Shield className="h-3.5 w-3.5" />
+                        <span>Security Command Center</span>
+                      </Link>
+                    )}
+                    {user.role === ROLES.SALES && (
+                      <Link
+                        to="/sales"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="col-span-2 flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-purple-600 font-semibold"
+                      >
+                        <LayoutDashboard className="h-3.5 w-3.5" />
+                        <span>Sales Portal</span>
+                      </Link>
+                    )}
+                    <Link
+                      to="/account/orders"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-gray-700 hover:text-[#0b3b2c]"
+                    >
+                      <Package className="h-3.5 w-3.5 text-gray-400" />
+                      <span>My Orders</span>
+                    </Link>
+                    <Link
+                      to="/account/profile"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-gray-700 hover:text-[#0b3b2c]"
+                    >
+                      <Settings className="h-3.5 w-3.5 text-gray-400" />
+                      <span>Account</span>
+                    </Link>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleLogout();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full mt-2.5 pt-2 border-t border-gray-200/50 text-left text-[11px] font-semibold text-rose-600 flex items-center gap-1.5"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex-1 text-center rounded-xl bg-gray-100 py-2.5 text-xs font-semibold text-gray-800 hover:bg-gray-200 transition-colors"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex-1 text-center rounded-xl bg-[#0b3b2c] py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#124e3b] transition-colors"
+                  >
+                    Create Account
+                  </Link>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <Link
+                  to="/cart"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-[#0b3b2c] hover:bg-gray-50 px-2.5 py-1.5 rounded-lg"
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  <span>Bag ({cartCount})</span>
+                </Link>
+                <Link
+                  to="/wishlist"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-[#0b3b2c] px-2.5 py-1.5 rounded-lg"
+                >
+                  <Heart className="h-4 w-4" />
+                  <span>Saved ({wishlist.length})</span>
+                </Link>
+              </div>
             </div>
           </motion.div>
         )}
