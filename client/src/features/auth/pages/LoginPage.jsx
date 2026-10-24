@@ -8,6 +8,9 @@ import {
   EyeOff,
   Lock,
   Mail,
+  Truck,
+  RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import { setCredentials } from '@/features/auth/authSlice';
 import { setCartUser } from '@/features/cart/cartSlice';
