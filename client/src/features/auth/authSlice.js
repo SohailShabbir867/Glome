@@ -450,18 +450,19 @@ export const selectIsAuthReady = (state) => state.auth.isAuthReady;
  */
 export const bootstrapSession = () => async (dispatch) => {
   try {
-    const [{ api }, { setCartUser }] = await Promise.all([
-      import('@/lib/api'),
-      import('@/features/cart/cartSlice'),
-    ]);
-    const { data: res } = await api.post('/auth/refresh');
-    const { accessToken, user } = res?.data ?? {};
+    const res = await fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+    if (!res.ok) return;
+    const json = await res.json();
+    const { accessToken, user } = json?.data ?? {};
     if (accessToken && user) {
       dispatch(setCredentials({ accessToken, user }));
-      // ✅ Scope the cart to this user immediately after session restore.
-      dispatch(setCartUser(user._id || user.id));
+      dispatch({ type: 'cart/setCartUser', payload: user._id || user.id });
     }
   } catch {
-    // No valid session — visitor remains a guest. No action needed.
+    // No valid session — visitor remains a guest.
   }
 };
