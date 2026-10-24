@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -95,6 +95,13 @@ export default function CheckoutPage() {
   const [formErrors, setFormErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
+
+  // Idempotency key for preventing duplicate orders on double click
+  const checkoutKeyRef = useRef(
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+  );
 
   // Staff restriction check: Sales, Sales Manager, Security, Admin, Super Admin
   const isStaff = currentUser?.role && currentUser.role !== 'customer';
@@ -281,14 +288,22 @@ export default function CheckoutPage() {
           country: formData.country || 'Pakistan',
         },
         customerNote: formData.customerNote.trim() || undefined,
+        idempotencyKey: checkoutKeyRef.current,
       };
 
-      const res = await api.post('/orders', orderPayload);
+      const res = await api.post('/orders', orderPayload, {
+        headers: { 'Idempotency-Key': checkoutKeyRef.current },
+      });
       if (res.data?.data) {
         setConfirmedOrderData(res.data.data);
         setOrderConfirmed(true);
         dispatch(clearCart());
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        // Generate new key for next order
+        checkoutKeyRef.current =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       }
     } catch (err) {
       const msg =

@@ -48,6 +48,7 @@ const historySchema = new mongoose.Schema(
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, unique: true },
+    idempotencyKey: { type: String, sparse: true, index: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     items: {
       type: [itemSchema],

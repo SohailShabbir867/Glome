@@ -157,7 +157,12 @@ export const placeOrder = async (user, body) => {
     throw ApiError.forbidden('Staff members (Sales, Security, Admin) cannot place store orders. Please switch to a customer account.');
   }
 
-  const { items, couponCode, paymentMethod, address, addressId, customerNote } = body;
+  const { items, couponCode, paymentMethod, address, addressId, customerNote, idempotencyKey } = body;
+
+  if (idempotencyKey) {
+    const existing = await Order.findOne({ idempotencyKey, user: user._id });
+    if (existing) return existing;
+  }
 
   if (!availablePaymentMethods().includes(paymentMethod)) {
     throw ApiError.badRequest('This payment method is not available right now');
@@ -254,6 +259,7 @@ export const placeOrder = async (user, body) => {
           couponCode: quote.coupon?.code,
           customerNote,
           assignedTo: assignedSalesmanId,
+          idempotencyKey: idempotencyKey || undefined,
           statusHistory: [{ status: ORDER_STATUS.PENDING, note: 'Order placed', by: user._id }],
         });
         break;
@@ -301,6 +307,8 @@ export const placeOrder = async (user, body) => {
 
     return order;
   } catch (err) {
+    // If order record was created but subsequent operations failed (e.g. User.updateOne/Cart.deleteOne), delete it so no ghost order exists
+    await Order.findByIdAndDelete(orderRef).catch((e) => logger.error('Order deletion rollback failed', e));
     // Anything failed after stock was taken: put everything back.
     await restoreLines(quote.lines, orderRef, 'cancellation').catch((e) => logger.error('Stock rollback failed', e));
     if (couponRedeemed) await releaseCoupon(quote.coupon._id, user._id).catch(() => {});

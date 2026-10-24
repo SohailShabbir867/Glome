@@ -24,7 +24,8 @@ export const quote = asyncHandler(async (req, res) => {
 
 export const placeOrder = asyncHandler(async (req, res) => {
   const body = req.validated.body;
-  const order = await orders.placeOrder(req.user, body);
+  const idempotencyKey = req.headers['idempotency-key'] || body.idempotencyKey;
+  const order = await orders.placeOrder(req.user, { ...body, idempotencyKey });
 
   if (body.saveAddress && body.address) {
     await User.updateOne(

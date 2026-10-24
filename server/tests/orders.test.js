@@ -338,4 +338,34 @@ test('coupons validate percent <= 100, date ranges, and releaseCoupon is atomic'
   assert.equal(released.usedBy.length, 0);
 });
 
+test('idempotency key prevents double orders on double-click and ensures atomicity', async () => {
+  const buyer = await makeUser('customer');
+  const token = await loginAs(buyer);
+  const product = await makeProduct({
+    variants: [{ sku: 'IDEM-1', size: '42', color: { name: 'Black', hex: '#000000' }, stock: 10 }],
+  });
+
+  const idempotencyKey = 'idem-unique-key-12345';
+  const orderBody = {
+    items: [line(product, 0, 1)],
+    address,
+    idempotencyKey,
+  };
+
+  // First submission
+  const first = await api('/orders', { token, method: 'POST', body: orderBody });
+  assert.equal(first.status, 201);
+  const orderId = first.data._id;
+
+  // Second submission with same idempotency key (simulating double click)
+  const second = await api('/orders', { token, method: 'POST', body: orderBody });
+  assert.equal(second.status, 201);
+  assert.equal(second.data._id, orderId);
+
+  // Stock should only have decreased by 1, NOT 2
+  const currentStock = await stockOf(product, 0);
+  assert.equal(currentStock, 9);
+});
+
+
 

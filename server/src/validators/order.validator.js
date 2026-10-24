@@ -23,6 +23,7 @@ export const placeOrderBody = z
     address: addressBody.optional(),
     saveAddress: z.boolean().optional(),
     customerNote: z.string().trim().max(500).optional(),
+    idempotencyKey: z.string().trim().max(100).optional(),
   })
   .refine((v) => v.addressId || v.address, { message: 'Add a delivery address', path: ['address'] });
 
