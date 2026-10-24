@@ -37,7 +37,7 @@ const userSchema = new mongoose.Schema(
 
     title: { type: String, trim: true, maxlength: 80 }, // job title for staff
     permissions: [{ type: String }], // modular dashboard permission keys
-    isEmailVerified: { type: Boolean, default: false },
+    isEmailVerified: { type: Boolean, default: true },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
 

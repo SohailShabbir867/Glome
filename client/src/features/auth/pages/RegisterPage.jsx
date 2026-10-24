@@ -15,6 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { setCredentials } from '@/features/auth/authSlice';
+import { setCartUser } from '@/features/cart/cartSlice';
 import { post, getErrorMessage } from '@/lib/api';
 
 export default function RegisterPage() {
@@ -71,6 +72,7 @@ export default function RegisterPage() {
           accessToken,
         })
       );
+      dispatch(setCartUser(user._id || user.id));
       navigate('/');
     } catch (err) {
       setError(getErrorMessage(err));

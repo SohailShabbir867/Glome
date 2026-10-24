@@ -41,6 +41,7 @@ export const registerCustomer = async ({ name, email, password, phone, marketing
     phone,
     marketingOptIn,
     role: ROLES.CUSTOMER,
+    isEmailVerified: true,
   });
 
   if (marketingOptIn) {
