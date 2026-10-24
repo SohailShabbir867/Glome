@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   SlidersHorizontal,
   Search,
@@ -272,6 +272,26 @@ export default function ShopPage() {
 
           {/* Right Product Grid Area */}
           <div className="flex-1 w-full space-y-6">
+            {/* Sale Callout Banner */}
+            <div className="rounded-2xl bg-gradient-to-r from-[#0b3b2c] to-[#144d3b] p-4 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#cf7a3a] text-white">
+                  <Sparkles className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold">Looking for Seasonal Discounts?</h3>
+                  <p className="text-[11px] text-[#dce7e2]">Browse admin-approved markdown deals, save up to 50% on luxury essentials.</p>
+                </div>
+              </div>
+              <Link
+                to="/sale"
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-bold text-[#0b3b2c] hover:bg-gray-100 transition-all shadow-xs"
+              >
+                <span>View Sale Deals</span>
+                &rarr;
+              </Link>
+            </div>
+
             {/* Toolbar: Search, Count, Mobile Filter Trigger, Sort & Layout Switcher */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-white p-4 shadow-xs border border-gray-100">
               {/* Left: Mobile Filter Button & Search Box */}

@@ -25,9 +25,9 @@ import { ROLES } from '@/constants/roles';
 const NAV_ITEMS = [
   { label: 'Home', href: '/' },
   { label: 'Shop', href: '/shop' },
+  { label: 'Sale', href: '/sale', isBadge: true, badgeText: 'Sale' },
   { label: 'About', href: '/about' },
   { label: 'Contact', href: '/contact' },
-  { label: 'Sale', href: '/shop?filter=sale', isBadge: true },
 ];
 
 export default function Header() {
@@ -101,8 +101,8 @@ export default function Header() {
               >
                 <span>{item.label}</span>
                 {item.isBadge && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-[9px] font-bold text-white uppercase tracking-wider">
-                    Hot
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#cf7a3a] text-[9px] font-extrabold text-white uppercase tracking-wider shadow-2xs">
+                    {item.badgeText || 'Sale'}
                   </span>
                 )}
               </Link>
@@ -409,8 +409,8 @@ export default function Header() {
                 >
                   <span>{item.label}</span>
                   {item.isBadge && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500 text-[10px] font-bold text-white">
-                      HOT
+                    <span className="px-2 py-0.5 rounded-full bg-[#cf7a3a] text-[10px] font-extrabold text-white uppercase tracking-wider">
+                      {item.badgeText || 'SALE'}
                     </span>
                   )}
                 </Link>

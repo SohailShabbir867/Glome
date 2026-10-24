@@ -7,6 +7,7 @@ import { ADMIN_ROLES, SALES_ROLES, SECURITY_ROLES } from '@/constants/roles';
 
 import LandingPage from '@/features/landing/pages/LandingPage';
 import ShopPage from '@/features/shop/pages/ShopPage';
+import SalePage from '@/features/shop/pages/SalePage';
 import ProductDetailPage from '@/features/products/pages/ProductDetailPage';
 import CartPage from '@/features/cart/pages/CartPage';
 import WishlistPage from '@/features/cart/pages/WishlistPage';
@@ -36,6 +37,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/shop', element: <ShopPage /> },
+      { path: '/sale', element: <SalePage /> },
+      { path: '/sales-deals', element: <SalePage /> },
       { path: '/explore', element: <ShopPage /> },
       { path: '/men', element: <ShopPage /> },
       { path: '/women', element: <ShopPage /> },

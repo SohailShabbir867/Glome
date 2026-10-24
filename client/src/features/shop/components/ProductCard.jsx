@@ -73,22 +73,22 @@ export default function ProductCard({ product, onQuickView }) {
 
           {/* Badges on Top Left */}
           <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
-            {product.badge && (
+            {product.discount && (
+              <span className="rounded-full bg-[#cf7a3a] px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white shadow-xs">
+                {product.discount}
+              </span>
+            )}
+            {product.badge && product.badge !== 'SALE' && (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white shadow-xs ${
                   product.badgeType === 'caramel'
                     ? 'bg-[#cf7a3a]'
-                    : product.badge === 'HOT' || product.badge === 'SALE'
+                    : product.badge === 'HOT'
                       ? 'bg-rose-500'
                       : 'bg-[#0b3b2c]'
                 }`}
               >
                 {product.badge}
-              </span>
-            )}
-            {product.discount && !product.badge && (
-              <span className="rounded-full bg-[#cf7a3a] px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white shadow-xs">
-                {product.discount}
               </span>
             )}
           </div>
