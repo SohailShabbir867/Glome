@@ -6,11 +6,12 @@
 # ==============================================================================
 
 server {
-    listen 80;
-    listen [::]:80;
+    # Custom non-colliding port (avoids conflict with port 80/443 on VPS)
+    listen 5717;
+    listen [::]:5717;
     
     # Replace with your actual domain or subdomain
-    server_name store.yourdomain.com;
+    server_name glome.deveolpersohail.online;
 
     # Root directory where client production build is deployed
     root /var/www/glome/html;
