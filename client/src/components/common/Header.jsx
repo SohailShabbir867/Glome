@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { selectCurrentUser, clearCredentials } from '@/features/auth/authSlice';
-import { selectCartCount, selectWishlist, openDrawer } from '@/features/cart/cartSlice';
+import { selectCartCount, selectWishlist, openDrawer, setCartUser, clearCart } from '@/features/cart/cartSlice';
 import { ROLES } from '@/constants/roles';
 
 const NAV_ITEMS = [
@@ -59,6 +59,11 @@ export default function Header() {
   }, [location.pathname]);
 
   const handleLogout = () => {
+    // ✅ FIX: Clear user-scoped cart before wiping credentials so the
+    // next user who logs in starts with an empty cart, not the previous
+    // user's items.
+    dispatch(clearCart());
+    dispatch(setCartUser('guest'));
     dispatch(clearCredentials());
     setUserDropdownOpen(false);
   };

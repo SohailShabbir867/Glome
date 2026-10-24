@@ -149,7 +149,7 @@ const loadInitialUser = () => {
     const saved = localStorage.getItem('glome_user');
     if (saved) {
       const parsed = JSON.parse(saved);
-      // Ensure super_admin role and permissions are preserved
+      // Restore permissions if missing
       if (!parsed.permissions || parsed.permissions.length === 0) {
         parsed.permissions = DEFAULT_ROLE_PERMISSIONS[parsed.role] || [];
       }
@@ -158,14 +158,9 @@ const loadInitialUser = () => {
   } catch {
     // ignore
   }
-  return {
-    id: 'usr-superadmin-1',
-    name: 'Sohail Shabbir',
-    email: 'shabbirsohail33@gmail.com',
-    role: ROLES.SUPER_ADMIN,
-    title: 'Super Administrator',
-    permissions: [...DEFAULT_ROLE_PERMISSIONS[ROLES.SUPER_ADMIN]],
-  };
+  // ✅ FIX: No auto-login fallback — return null so unauthenticated users
+  // are treated as guests, not as a hardcoded Super Admin.
+  return null;
 };
 
 const initialState = {
@@ -400,6 +395,10 @@ const authSlice = createSlice({
       try {
         localStorage.removeItem('glome_user');
         localStorage.removeItem('glome_access_token');
+        // ✅ FIX: Clear cart and wishlist on logout so they don't leak to
+        // the next user who logs in on the same browser.
+        localStorage.removeItem('glome_cart');
+        localStorage.removeItem('glome_wishlist');
       } catch {
         // ignore
       }
@@ -433,3 +432,36 @@ export const selectStaffList = (state) => state.auth.staffList;
 export const selectAccessToken = (state) => state.auth.accessToken;
 export const selectIsAuthReady = (state) => state.auth.isAuthReady;
 
+/**
+ * bootstrapSession — called once on app mount from RootLayout.
+ *
+ * Attempts to silently restore the user's session using the httpOnly
+ * refresh-token cookie. On success:
+ *   1. Stores the new access token and user profile in Redux/localStorage.
+ *   2. Dispatches setCartUser so the cart module loads the correct
+ *      user-scoped localStorage key.
+ * On failure: silently treats the visitor as a guest (no redirect).
+ *
+ * NOTE: api and setCartUser are imported lazily inside the thunk body
+ * to break the circular dependency chain:
+ *   authSlice -> api -> authSlice (for token selector)
+ * At runtime Vite resolves these correctly since both modules are
+ * already in the same bundle chunk.
+ */
+export const bootstrapSession = () => async (dispatch) => {
+  try {
+    const [{ api }, { setCartUser }] = await Promise.all([
+      import('@/lib/api'),
+      import('@/features/cart/cartSlice'),
+    ]);
+    const { data: res } = await api.post('/auth/refresh');
+    const { accessToken, user } = res?.data ?? {};
+    if (accessToken && user) {
+      dispatch(setCredentials({ accessToken, user }));
+      // ✅ Scope the cart to this user immediately after session restore.
+      dispatch(setCartUser(user._id || user.id));
+    }
+  } catch {
+    // No valid session — visitor remains a guest. No action needed.
+  }
+};

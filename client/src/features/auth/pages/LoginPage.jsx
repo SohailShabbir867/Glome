@@ -10,6 +10,7 @@ import {
   Mail,
 } from 'lucide-react';
 import { setCredentials } from '@/features/auth/authSlice';
+import { setCartUser } from '@/features/cart/cartSlice';
 import { HOME_BY_ROLE } from '@/constants/roles';
 import { post, getErrorMessage } from '@/lib/api';
 
@@ -40,6 +41,9 @@ export default function LoginPage() {
       const res = await post('/auth/login', { email, password });
       const { accessToken, user } = res.data;
       dispatch(setCredentials({ accessToken, user }));
+      // ✅ FIX: Switch cart scope to this user's ID immediately after login
+      // so their cart is isolated from any other user on this browser.
+      dispatch(setCartUser(user._id || user.id));
       const destination = HOME_BY_ROLE[user.role] || '/';
       navigate(destination);
     } catch (err) {

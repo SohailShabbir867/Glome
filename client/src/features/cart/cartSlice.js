@@ -2,11 +2,19 @@ import { createSlice } from '@reduxjs/toolkit';
 
 export const MAX_QTY = 10;
 
-// Load initial cart and wishlist from localStorage if available
+// Module-level user ID used to scope localStorage keys per-user.
+// Updated via setCartUser when auth changes.
+let _userId = 'guest';
+
+const cartKey = () => `glome_cart_${_userId}`;
+const wishKey = () => `glome_wishlist_${_userId}`;
+
+// Load initial cart and wishlist from localStorage.
+// Keys are scoped to guest by default; setCartUser updates them after login.
 const loadInitialState = () => {
   try {
-    const savedCart = localStorage.getItem('glome_cart');
-    const savedWishlist = localStorage.getItem('glome_wishlist');
+    const savedCart = localStorage.getItem(cartKey());
+    const savedWishlist = localStorage.getItem(wishKey());
     return {
       items: savedCart ? JSON.parse(savedCart) : [],
       wishlist: savedWishlist ? JSON.parse(savedWishlist) : [],
@@ -65,7 +73,7 @@ export const cartSlice = createSlice({
       state.isDrawerOpen = true;
 
       try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore storage write issues
       }
@@ -76,7 +84,7 @@ export const cartSlice = createSlice({
         (item) => !(item.id === id && item.size === size && item.color === color)
       );
       try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore
       }
@@ -96,7 +104,7 @@ export const cartSlice = createSlice({
         }
       }
       try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore
       }
@@ -110,7 +118,7 @@ export const cartSlice = createSlice({
         state.wishlist.push(product.id);
       }
       try {
-        localStorage.setItem('glome_wishlist', JSON.stringify(state.wishlist));
+        localStorage.setItem(wishKey(), JSON.stringify(state.wishlist));
       } catch {
         // Ignore
       }
@@ -153,7 +161,7 @@ export const cartSlice = createSlice({
       state.isDrawerOpen = true;
 
       try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore
       }
@@ -177,7 +185,7 @@ export const cartSlice = createSlice({
         return true;
       });
       try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore
       }
@@ -205,7 +213,7 @@ export const cartSlice = createSlice({
         }
       }
       try {
-        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore
       }
@@ -226,7 +234,34 @@ export const cartSlice = createSlice({
       state.items = [];
       state.lastAddedItem = null;
       try {
-        localStorage.removeItem('glome_cart');
+        localStorage.removeItem(cartKey());
+      } catch {
+        // Ignore
+      }
+    },
+    // ✅ FIX: Called immediately after login/logout to scope cart data per user.
+    // Pass the real userId (string) on login, or 'guest' on logout.
+    setCartUser: (state, action) => {
+      const newUserId = action.payload || 'guest';
+      _userId = newUserId;
+      // Reload cart from the new user-scoped key
+      try {
+        const savedCart = localStorage.getItem(cartKey());
+        const savedWishlist = localStorage.getItem(wishKey());
+        state.items = savedCart ? JSON.parse(savedCart) : [];
+        state.wishlist = savedWishlist ? JSON.parse(savedWishlist) : [];
+      } catch {
+        state.items = [];
+        state.wishlist = [];
+      }
+      state.lastAddedItem = null;
+      state.isDrawerOpen = false;
+    },
+    // Replaces cart items wholesale — used after server-side cart merge on login.
+    replaceItems: (state, action) => {
+      state.items = action.payload || [];
+      try {
+        localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {
         // Ignore
       }
@@ -247,6 +282,8 @@ export const {
   toggleWishlist,
   clearLastAdded,
   clearCart,
+  setCartUser,
+  replaceItems,
 } = cartSlice.actions;
 
 export const selectCartItems = (state) => state.cart?.items || [];
