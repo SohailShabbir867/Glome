@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { startApp, stopApp, api, makeUser, makeProduct, loginAs, address, Product, User, mongoose } from './helpers.js';
 import { Coupon } from '../src/models/Coupon.model.js';
 import { releaseCoupon } from '../src/services/coupon.service.js';
+import { Exchange } from '../src/models/Exchange.model.js';
+import { updateExchange } from '../src/services/community.service.js';
 
 before(startApp);
 after(stopApp);
@@ -366,6 +368,79 @@ test('idempotency key prevents double orders on double-click and ensures atomici
   const currentStock = await stockOf(product, 0);
   assert.equal(currentStock, 9);
 });
+
+test('stock double-restore prevention: exchange received + order returned only restores ordered quantity once', async () => {
+  const buyer = await makeUser('customer');
+  const token = await loginAs(buyer);
+  const staff = await makeUser('sales');
+  const staffToken = await loginAs(staff);
+  const initialStock = 20;
+  const product = await makeProduct({
+    variants: [{ sku: 'DBL-1', size: '42', color: { name: 'Black', hex: '#000000' }, stock: initialStock }],
+  });
+
+  // 1. Buyer orders 2 pairs
+  const orderRes = await api('/orders', {
+    token,
+    method: 'POST',
+    body: { items: [line(product, 0, 2)], paymentMethod: 'cod', address },
+  });
+  assert.equal(orderRes.status, 201);
+  const orderId = orderRes.data._id;
+  const orderItemId = orderRes.data.items[0]._id;
+
+  assert.equal(await stockOf(product, 0), initialStock - 2); // 18
+
+  // 2. Advance order to DELIVERED so it can be returned
+  await api(`/staff/orders/${orderId}/status`, {
+    token: staffToken,
+    method: 'PATCH',
+    body: { status: 'confirmed' },
+  });
+  await api(`/staff/orders/${orderId}/status`, {
+    token: staffToken,
+    method: 'PATCH',
+    body: { status: 'processing' },
+  });
+  await api(`/staff/orders/${orderId}/status`, {
+    token: staffToken,
+    method: 'PATCH',
+    body: { status: 'shipped', tracking: { courier: 'TCS', trackingNumber: 'TCS-RETURN-TEST' } },
+  });
+  await api(`/staff/orders/${orderId}/status`, {
+    token: staffToken,
+    method: 'PATCH',
+    body: { status: 'delivered' },
+  });
+
+  // 3. Create exchange ticket for 1 pair and mark it RECEIVED
+  const ticket = await Exchange.create({
+    ticketNumber: `EX-${Date.now()}`,
+    order: orderId,
+    user: buyer._id,
+    type: 'return',
+    items: [{ orderItemId, name: orderRes.data.items[0].name, quantity: 1 }],
+    reason: 'Too large',
+    status: 'requested',
+  });
+
+  // Approve first, then mark received: restores 1 pair to shelf
+  await updateExchange(ticket._id, { status: 'approved' }, staff);
+  await updateExchange(ticket._id, { status: 'received' }, staff);
+  assert.equal(await stockOf(product, 0), initialStock - 1); // 19
+
+  // 4. Staff marks entire order as RETURNED
+  const returnRes = await api(`/staff/orders/${orderId}/status`, {
+    token: staffToken,
+    method: 'PATCH',
+    body: { status: 'returned' },
+  });
+  assert.equal(returnRes.status, 200);
+
+  // Stock should now be exactly initialStock (20), NOT initialStock + 1 (21)
+  assert.equal(await stockOf(product, 0), initialStock);
+});
+
 
 
 

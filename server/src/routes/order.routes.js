@@ -33,6 +33,12 @@ router.post(
   validate({ params: idParams, body: v.statusBody }),
   ctrl.changeStatus,
 );
+router.patch(
+  '/staff/orders/:id/status',
+  ...staff,
+  validate({ params: idParams, body: v.statusBody }),
+  ctrl.changeStatus,
+);
 router.post('/staff/orders/:id/claim', ...staff, validate({ params: idParams }), ctrl.claim);
 router.put(
   '/staff/orders/:id/note',

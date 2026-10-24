@@ -185,27 +185,38 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
   // Items that come back go back on the shelf.
   if (status === EXCHANGE_STATUS.RECEIVED) {
     const order = await Order.findById(ticket.order);
-    for (const it of ticket.items) {
-      const line = order?.items.id(it.orderItemId);
-      if (!line) continue;
-      const updated = await Product.findOneAndUpdate(
-        { _id: line.product, 'variants._id': line.variantId },
-        { $inc: { 'variants.$.stock': it.quantity } },
-        { returnDocument: 'after' },
-      );
-      if (updated) {
-        await StockMovement.create({
-          product: line.product,
-          variantId: line.variantId,
-          sku: line.sku,
-          delta: it.quantity,
-          stockAfter: updated.variants.id(line.variantId).stock,
-          reason: 'return',
-          order: order._id,
-          by: staff._id,
-          note: ticket.ticketNumber,
-        });
+    if (order) {
+      let orderModified = false;
+      for (const it of ticket.items) {
+        const line = order.items.id(it.orderItemId);
+        if (!line) continue;
+        const availableToReturn = Math.max(0, line.quantity - (line.returnedQuantity || 0));
+        const qtyToReturn = Math.min(it.quantity, availableToReturn);
+        if (qtyToReturn <= 0) continue;
+
+        line.returnedQuantity = (line.returnedQuantity || 0) + qtyToReturn;
+        orderModified = true;
+
+        const updated = await Product.findOneAndUpdate(
+          { _id: line.product, 'variants._id': line.variantId },
+          { $inc: { 'variants.$.stock': qtyToReturn } },
+          { returnDocument: 'after' },
+        );
+        if (updated) {
+          await StockMovement.create({
+            product: line.product,
+            variantId: line.variantId,
+            sku: line.sku,
+            delta: qtyToReturn,
+            stockAfter: updated.variants.id(line.variantId).stock,
+            reason: 'return',
+            order: order._id,
+            by: staff._id,
+            note: ticket.ticketNumber,
+          });
+        }
       }
+      if (orderModified) await order.save();
     }
   }
 

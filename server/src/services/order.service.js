@@ -441,11 +441,29 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
   await order.save();
 
   if (STOCK_RESTORING_STATUSES.includes(status)) {
-    await restoreLines(
-      order.items.map((i) => ({ product: i.product, variantId: i.variantId, sku: i.sku, quantity: i.quantity })),
-      order._id,
-      status === ORDER_STATUS.CANCELLED ? 'cancellation' : 'return',
-    );
+    const linesToRestore = [];
+    for (const i of order.items) {
+      const remaining = Math.max(0, i.quantity - (i.returnedQuantity || 0));
+      if (remaining > 0) {
+        linesToRestore.push({
+          product: i.product,
+          variantId: i.variantId,
+          sku: i.sku,
+          quantity: remaining,
+        });
+        i.returnedQuantity = (i.returnedQuantity || 0) + remaining;
+      }
+    }
+
+    if (linesToRestore.length > 0) {
+      await restoreLines(
+        linesToRestore,
+        order._id,
+        status === ORDER_STATUS.CANCELLED ? 'cancellation' : 'return',
+      );
+      await order.save();
+    }
+
     await User.updateOne(
       { _id: order.user },
       { $inc: { 'stats.orderCount': -1, 'stats.totalSpent': -order.total } },

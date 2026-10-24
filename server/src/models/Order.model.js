@@ -17,6 +17,7 @@ const itemSchema = new mongoose.Schema(
     price: { type: Number, required: true, min: 0 }, // unit price paid
     cost: { type: Number, default: 0, min: 0 }, // unit cost at the time of sale, for profit reports
     quantity: { type: Number, required: true, min: 1 },
+    returnedQuantity: { type: Number, default: 0, min: 0 },
   },
   { _id: true },
 );
