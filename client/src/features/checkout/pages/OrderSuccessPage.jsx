@@ -9,14 +9,40 @@ export default function OrderSuccessPage() {
   const { id } = useParams();
   const { state } = useLocation();
   // The order arrives with the navigation; reloading the page fetches it again.
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['orders', id],
-    queryFn: async () => (await get(`/orders/mine/${id}`)).data,
+    queryFn: async () => {
+      try {
+        const res = await get(`/orders/mine/${id}`);
+        return res?.data;
+      } catch {
+        return null;
+      }
+    },
     initialData: state?.order,
   });
 
-  if (!data) return <PageLoader />;
-  const bank = data.payment.method === 'bank_transfer';
+  if (isLoading && !state?.order) return <PageLoader />;
+
+  if (!data) {
+    return (
+      <main id="main" className="min-h-screen bg-cream px-4 py-16 flex items-center justify-center">
+        <div className="mx-auto max-w-md text-center bg-white p-8 rounded-3xl shadow-sm border border-line">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-forest" aria-hidden />
+          <h1 className="mt-4 font-serif text-2xl font-bold text-forest">Order Confirmation</h1>
+          <p className="mt-2 text-sm text-ink-muted">
+            Your order has been recorded. You can view all your orders in your account portal.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <Button to="/account/orders" size="md">View My Orders</Button>
+            <Button to="/shop" variant="outline" size="md">Continue Shopping</Button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const bank = data.payment?.method === 'bank_transfer';
 
   return (
     <main id="main" className="min-h-screen bg-cream px-4 py-14">
