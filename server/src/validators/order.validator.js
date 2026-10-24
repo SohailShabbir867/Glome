@@ -5,7 +5,7 @@ import { PAYMENT_METHOD } from '../constants/index.js';
 
 const cartLine = z.object({
   productId: objectId,
-  variantId: objectId,
+  variantId: objectId.optional(),
   quantity: z.coerce.number().int().min(1).max(20),
 });
 

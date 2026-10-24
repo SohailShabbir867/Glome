@@ -38,27 +38,37 @@ export const cartSlice = createSlice({
   initialState,
   reducers: {
     addToCart: (state, action) => {
-      const { product, selectedSize, selectedColor, quantity = 1 } = action.payload;
+      const { product, selectedSize, selectedColor, quantity = 1, selectedVariantId } = action.payload;
       const size = selectedSize || product.sizes?.[0] || 'Standard';
-      const color = selectedColor || product.colors?.[0]?.name || 'Standard';
+      const color = selectedColor || product.colors?.[0]?.name || product.colors?.[0] || 'Standard';
+
+      const prodId = product._id || product.id;
+      const matchedVariant = product.variants?.find(
+        (v) => (v.size === size && (v.color?.name === color || v.color === color)) || v._id === selectedVariantId
+      ) || product.variants?.[0];
+      const variantId = selectedVariantId || matchedVariant?._id || product.variantId;
 
       const existingIndex = state.items.findIndex(
-        (item) => item.id === product.id && item.size === size && item.color === color
+        (item) => (item.id === prodId || item.productId === prodId) && item.size === size && item.color === color
       );
 
       if (existingIndex >= 0) {
         state.items[existingIndex].quantity += quantity;
+        if (!state.items[existingIndex].variantId && variantId) {
+          state.items[existingIndex].variantId = variantId;
+        }
       } else {
         state.items.push({
-          id: product.id,
-          productId: product.id,
+          id: prodId,
+          productId: prodId,
+          variantId: variantId || undefined,
           name: product.name,
           price: product.price,
           image: product.image,
           size,
           color,
           brand: product.brand,
-          slug: product.slug || product.id,
+          slug: product.slug || prodId,
           quantity,
         });
       }

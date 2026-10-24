@@ -50,7 +50,10 @@ const buildLines = async (rawItems) => {
 
   return lines.map((line) => {
     const product = byId.get(line.productId.toString());
-    const variant = product?.variants.id(line.variantId);
+    let variant = line.variantId ? product?.variants.id(line.variantId) : null;
+    if (!variant && product?.variants?.length > 0) {
+      variant = product.variants[0];
+    }
     if (!product || !variant) {
       throw ApiError.badRequest('An item in your bag is no longer available. Please review your bag');
     }
@@ -150,6 +153,10 @@ const restoreLines = async (lines, orderRef, reason) => {
 };
 
 export const placeOrder = async (user, body) => {
+  if (user.role && user.role !== ROLES.CUSTOMER) {
+    throw ApiError.forbidden('Staff members (Sales, Security, Admin) cannot place store orders. Please switch to a customer account.');
+  }
+
   const { items, couponCode, paymentMethod, address, addressId, customerNote } = body;
 
   if (!availablePaymentMethods().includes(paymentMethod)) {
@@ -174,6 +181,35 @@ export const placeOrder = async (user, body) => {
     if (quote.coupon) {
       await redeemCoupon(quote.coupon._id, user._id);
       couponRedeemed = true;
+    }
+
+    // Sequential round-robin salesman assignment
+    let assignedSalesmanId = null;
+    try {
+      const activeSalesmen = await User.find({
+        role: { $in: [ROLES.SALES, ROLES.SALES_MANAGER] },
+        status: 'active',
+      })
+        .sort({ _id: 1 })
+        .select('_id');
+
+      if (activeSalesmen.length > 0) {
+        const lastAssigned = await Order.findOne({
+          assignedTo: { $in: activeSalesmen.map((s) => s._id) },
+        })
+          .sort({ createdAt: -1 })
+          .select('assignedTo');
+
+        if (lastAssigned?.assignedTo) {
+          const prevIdx = activeSalesmen.findIndex((s) => s._id.equals(lastAssigned.assignedTo));
+          const nextIdx = prevIdx !== -1 ? (prevIdx + 1) % activeSalesmen.length : 0;
+          assignedSalesmanId = activeSalesmen[nextIdx]._id;
+        } else {
+          assignedSalesmanId = activeSalesmen[0]._id;
+        }
+      }
+    } catch (assignErr) {
+      logger.warn('Failed to round-robin assign salesman to order:', assignErr.message);
     }
 
     let order;
@@ -217,6 +253,7 @@ export const placeOrder = async (user, body) => {
           total: quote.total,
           couponCode: quote.coupon?.code,
           customerNote,
+          assignedTo: assignedSalesmanId,
           statusHistory: [{ status: ORDER_STATUS.PENDING, note: 'Order placed', by: user._id }],
         });
         break;
@@ -235,6 +272,16 @@ export const placeOrder = async (user, body) => {
       },
     );
     await Cart.deleteOne({ user: user._id });
+
+    if (assignedSalesmanId) {
+      notify({
+        userId: assignedSalesmanId,
+        type: 'order',
+        title: `New order assigned: ${order.orderNumber}`,
+        body: `${order.items.length} item${order.items.length > 1 ? 's' : ''} · ${order.total}`,
+        link: `/sales/orders?open=${order._id}`,
+      });
+    }
 
     notify({
       role: ROLES.SALES,

@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApp, stopApp, api, makeUser, makeProduct, loginAs, address, Product, mongoose } from './helpers.js';
+import { startApp, stopApp, api, makeUser, makeProduct, loginAs, address, Product, User, mongoose } from './helpers.js';
 
 before(startApp);
 after(stopApp);
@@ -166,3 +166,58 @@ test('invalid ids and malformed input are rejected cleanly', async () => {
   const injection = await api('/auth/login', { method: 'POST', body: { email: { $gt: '' }, password: { $gt: '' } } });
   assert.equal(injection.status, 400, 'NoSQL operators are not accepted as credentials');
 });
+
+test('staff accounts cannot place orders and customer orders are assigned to salesmen in round-robin', async () => {
+  const product = await makeProduct();
+
+  // 1. Staff members get 403
+  for (const staffRole of ['sales', 'security', 'admin', 'super_admin']) {
+    const staffUser = await makeUser(staffRole);
+    const staffToken = await loginAs(staffUser);
+    const res = await api('/orders', {
+      token: staffToken,
+      method: 'POST',
+      body: { items: [line(product)], address },
+    });
+    assert.equal(res.status, 403, `${staffRole} should not be allowed to place orders`);
+    assert.match(res.message, /staff members.*cannot place/i);
+  }
+
+  // 2. Round-robin assignment across salesmen
+  const sales1 = await makeUser('sales');
+  const sales2 = await makeUser('sales');
+  const buyer1 = await makeUser('customer');
+  const buyer2 = await makeUser('customer');
+  const buyer3 = await makeUser('customer');
+
+  const bToken1 = await loginAs(buyer1);
+  const bToken2 = await loginAs(buyer2);
+  const bToken3 = await loginAs(buyer3);
+
+  const prodForAssign = await makeProduct({
+    variants: [
+      { sku: 'RR-1', size: '42', color: { name: 'Black', hex: '#000000' }, stock: 50 },
+    ],
+  });
+
+  const activeSales = await User.find({ role: { $in: ['sales', 'sales_manager'] }, status: 'active' }).sort({ _id: 1 });
+  const count = activeSales.length;
+
+  const orders = [];
+  for (let i = 0; i <= count; i += 1) {
+    const buyer = await makeUser('customer');
+    const bToken = await loginAs(buyer);
+    const res = await api('/orders', { token: bToken, method: 'POST', body: { items: [line(prodForAssign, 0, 1)], address } });
+    assert.equal(res.status, 201);
+    orders.push(res.data);
+  }
+
+  // Check that every consecutive order has a different assigned salesman
+  for (let i = 0; i < count; i += 1) {
+    assert.ok(orders[i].assignedTo, `order ${i} must have assignedTo`);
+    assert.notEqual(orders[i].assignedTo, orders[i + 1].assignedTo, `consecutive orders ${i} and ${i + 1} must rotate`);
+  }
+  // Check that cycle repeats after `count` orders
+  assert.equal(orders[0].assignedTo, orders[count].assignedTo, `order ${count} must cycle back to salesman for order 0`);
+});
+
