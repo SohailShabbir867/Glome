@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, ADMIN_ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
@@ -30,7 +30,7 @@ const router = Router();
 router.post(
   '/staff/uploads',
   protect,
-  authorize(ROLES.ADMIN),
+  authorize(ADMIN_ROLES, 'products', 'inventory'),
   upload.array('images', 8),
   asyncHandler(async (req, res) => {
     if (!req.files?.length) throw ApiError.badRequest('Choose at least one image');

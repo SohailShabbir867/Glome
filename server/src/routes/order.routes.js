@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as v from '../validators/order.validator.js';
 import * as ctrl from '../controllers/order.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(ROLES.SALES, ROLES.ADMIN)];
-const owner = [protect, authorize(ROLES.ADMIN)];
+const staff = [protect, authorize(SALES_ROLES, 'orders')];
+const owner = [protect, authorize(ADMIN_ROLES, 'settings')];
 
 // ---- Customer ---------------------------------------------------------
 router.post('/orders/quote', protect, validate({ body: v.quoteBody }), ctrl.quote);

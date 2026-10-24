@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as v from '../validators/product.validator.js';
 import * as ctrl from '../controllers/catalog.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(ROLES.SALES, ROLES.ADMIN)];
-const owner = [protect, authorize(ROLES.ADMIN)];
+const staff = [protect, authorize(SALES_ROLES, 'products', 'inventory')];
+const owner = [protect, authorize(ADMIN_ROLES, 'products')];
 
 // ---- Public ---------------------------------------------------------
 router.get('/products', validate({ query: v.listQuery }), ctrl.listProducts);

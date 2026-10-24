@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.model.js';
-import { USER_STATUS, ROLES } from '../constants/roles.js';
+import { USER_STATUS, ROLES, hasPermission } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -29,14 +29,31 @@ export const protect = asyncHandler(async (req, res, next) => {
   next();
 });
 
-// 2) Does the logged-in person have the right role?
-// Usage: router.get('/orders', protect, authorize(ROLES.SALES, ROLES.ADMIN), handler)
+// 2) Does the logged-in person have the right role or permission?
+// Accepts roles, role arrays (e.g. SALES_ROLES), and module permission names.
 export const authorize =
-  (...allowedRoles) =>
+  (...allowed) =>
   (req, res, next) => {
     if (!req.user) return next(ApiError.unauthorized());
     if (req.user.role === ROLES.SUPER_ADMIN) return next();
-    if (!allowedRoles.includes(req.user.role)) return next(ApiError.forbidden());
+
+    const flat = allowed.flat();
+    if (flat.includes(req.user.role)) return next();
+
+    const hasPerm = flat.some((key) => typeof key === 'string' && hasPermission(req.user, key));
+    if (hasPerm) return next();
+
+    return next(ApiError.forbidden());
+  };
+
+// Enforce specific module permissions
+export const permit =
+  (...requiredPermissions) =>
+  (req, res, next) => {
+    if (!req.user) return next(ApiError.unauthorized());
+    if (req.user.role === ROLES.SUPER_ADMIN) return next();
+    const hasPerm = requiredPermissions.flat().some((p) => hasPermission(req.user, p));
+    if (!hasPerm) return next(ApiError.forbidden());
     return next();
   };
 

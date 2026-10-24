@@ -176,3 +176,26 @@ test('admins cannot create, promote, modify, or reset super_admin or admin accou
   assert.equal(superPromoteRes.status, 200);
 });
 
+test('extended roles (sales_manager, inventory_manager, security) and custom permissions are enforced on the server', async () => {
+  const salesManager = await loginAs(await makeUser('sales_manager'));
+  const inventoryManager = await loginAs(await makeUser('inventory_manager'));
+  const securityUser = await loginAs(await makeUser('security'));
+  const customUser = await loginAs(await makeUser('sales', { permissions: ['orders'] }));
+
+  // sales_manager has access to orders and inventory
+  assert.equal((await api('/staff/orders', { token: salesManager })).status, 200);
+  assert.equal((await api('/staff/inventory', { token: salesManager })).status, 200);
+
+  // inventory_manager has access to products and inventory
+  assert.equal((await api('/staff/products', { token: inventoryManager })).status, 200);
+  assert.equal((await api('/staff/inventory', { token: inventoryManager })).status, 200);
+
+  // security can access overview analytics but NOT orders
+  assert.equal((await api('/staff/analytics/overview', { token: securityUser })).status, 200);
+  assert.equal((await api('/staff/orders', { token: securityUser })).status, 403);
+
+  // user with custom 'orders' permission can access orders
+  assert.equal((await api('/staff/orders', { token: customUser })).status, 200);
+});
+
+

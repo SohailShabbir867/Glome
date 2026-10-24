@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, ADMIN_ROLES, SALES_ROLES } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -42,7 +42,7 @@ router.get(
 router.get(
   '/staff/orders/:id/invoice',
   protect,
-  authorize(ROLES.SALES, ROLES.ADMIN),
+  authorize(SALES_ROLES, 'orders'),
   validate({ params: idParams }),
   asyncHandler(async (req, res) => {
     const order = await Order.findById(req.params.id).lean();
@@ -57,7 +57,7 @@ const exportQuery = z.object({ from: z.coerce.date().optional(), to: z.coerce.da
 router.get(
   '/staff/export/orders',
   protect,
-  authorize(ROLES.ADMIN),
+  authorize(ADMIN_ROLES, 'reports'),
   validate({ query: exportQuery }),
   asyncHandler(async (req, res) => {
     await audit(req, { action: 'export.orders', entity: 'Order' });
@@ -68,7 +68,7 @@ router.get(
 router.get(
   '/staff/export/customers',
   protect,
-  authorize(ROLES.ADMIN),
+  authorize(ADMIN_ROLES, 'reports'),
   asyncHandler(async (req, res) => {
     await audit(req, { action: 'export.customers', entity: 'User' });
     sendCsv(res, 'customers', await exporter.customersCsv());
@@ -78,7 +78,7 @@ router.get(
 router.get(
   '/staff/export/products',
   protect,
-  authorize(ROLES.ADMIN),
+  authorize(ADMIN_ROLES, 'reports'),
   asyncHandler(async (req, res) => {
     await audit(req, { action: 'export.products', entity: 'Product' });
     sendCsv(res, 'products', await exporter.productsCsv());

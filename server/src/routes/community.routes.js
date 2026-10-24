@@ -2,14 +2,14 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as v from '../validators/misc.validator.js';
 import * as ctrl from '../controllers/community.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(ROLES.SALES, ROLES.ADMIN)];
-const owner = [protect, authorize(ROLES.ADMIN)];
+const staff = [protect, authorize(SALES_ROLES, 'customers', 'messages')];
+const owner = [protect, authorize(ADMIN_ROLES, 'settings', 'staff')];
 
 // Forms anyone can submit are rate limited so they cannot be used to flood the inbox.
 const formLimiter = rateLimit({
