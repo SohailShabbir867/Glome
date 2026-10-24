@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { selectCurrentUser, clearCredentials } from '@/features/auth/authSlice';
-import { selectCartCount, selectWishlist } from '@/features/cart/cartSlice';
+import { selectCartCount, selectWishlist, openDrawer } from '@/features/cart/cartSlice';
 import { ROLES } from '@/constants/roles';
 
 const NAV_ITEMS = [
@@ -147,11 +147,12 @@ export default function Header() {
             )}
           </Link>
 
-          {/* Cart Icon with badge */}
-          <Link
-            to="/cart"
-            aria-label="Cart"
-            className="relative p-2 text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors"
+          {/* Cart Icon with badge - opens Cart Drawer */}
+          <button
+            type="button"
+            onClick={() => dispatch(openDrawer())}
+            aria-label="Shopping bag"
+            className="relative p-2 text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
           >
             <ShoppingBag className="h-5 w-5" />
             {cartCount > 0 && (
@@ -164,7 +165,7 @@ export default function Header() {
                 {cartCount}
               </motion.span>
             )}
-          </Link>
+          </button>
 
           {/* User Auth CTA Logic:
               - If user is logged in -> Profile Avatar & dropdown
