@@ -1,17 +1,43 @@
 # ==============================================================================
-# GLOME VPS Nginx Configuration Template
+# GLOME VPS Nginx Configuration Template (Production HTTPS + Reverse Proxy)
 # Place in: /etc/nginx/sites-available/glome.conf
 # Enable: ln -s /etc/nginx/sites-available/glome.conf /etc/nginx/sites-enabled/
 # Test & Reload: nginx -t && systemctl reload nginx
 # ==============================================================================
 
+# HTTP Redirect to HTTPS (Port 80 -> 443)
 server {
-    # Custom non-colliding port (avoids conflict with port 80/443 on VPS)
-    listen 5717;
-    listen [::]:5717;
-    
-    # Replace with your actual domain or subdomain
+    listen 80;
+    listen [::]:80;
     server_name glome.deveolpersohail.online;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Production HTTPS Server
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    # Custom fallback port with SSL if 443 is shared
+    listen 5717 ssl http2;
+    listen [::]:5717 ssl http2;
+    
+    server_name glome.deveolpersohail.online;
+
+    # Let's Encrypt SSL Certificates
+    ssl_certificate /etc/letsencrypt/live/glome.deveolpersohail.online/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/glome.deveolpersohail.online/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
 
     # Root directory where client production build is deployed
     root /var/www/glome/html;
@@ -37,11 +63,12 @@ server {
         application/xml+rss
         image/svg+xml;
 
-    # Security Headers
+    # Security Headers (HSTS, CSP, no deprecated X-XSS-Protection)
     add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-XSS-Protection "1; mode=block" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "no-referrer-when-downgrade" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; frame-ancestors 'self';" always;
 
     # Client-side routing fallback (SPA)
     location / {

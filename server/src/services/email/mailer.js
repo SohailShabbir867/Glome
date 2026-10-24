@@ -32,6 +32,10 @@ export const sendMail = async ({ to, subject, html, text, type, campaign, user, 
   const base = { to, subject, type, campaign, user };
 
   if (!smtpConfigured) {
+    if (env.NODE_ENV === 'production') {
+      logger.error(`[email:error] Failed to send email: SMTP is not configured in production mode`);
+      throw new Error('SMTP is not configured in production mode');
+    }
     await EmailLog.create({ ...base, status: 'simulated' }).catch(() => {});
     logger.info(`[email:simulated] ${type} -> ${to}: ${subject}`);
     return { ok: true, simulated: true };

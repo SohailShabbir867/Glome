@@ -49,18 +49,34 @@ export const env = { ...parsed.data, APP_URL: parsed.data.APP_URL || parsed.data
 export const isProduction = env.NODE_ENV === 'production';
 
 export const allowedClientOrigins = Array.from(
-  new Set([
-    ...env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean),
-    'http://localhost:5717',
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://127.0.0.1:5717',
-    'http://127.0.0.1:5173',
-    'http://127.0.0.1:3000',
-  ]),
+  new Set(
+    isProduction
+      ? env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean)
+      : [
+          ...env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean),
+          'http://localhost:5717',
+          'http://localhost:5173',
+          'http://localhost:3000',
+          'http://127.0.0.1:5717',
+          'http://127.0.0.1:5173',
+          'http://127.0.0.1:3000',
+        ],
+  ),
 );
 
-if (isProduction && /change-me/i.test(`${env.JWT_ACCESS_SECRET}${env.JWT_REFRESH_SECRET}`)) {
-  console.error('Refusing to start in production with the example JWT secrets.');
-  process.exit(1);
+if (isProduction) {
+  if (/change-me|glome_prod_access_secret|glome_prod_refresh_secret|super_secure/i.test(`${env.JWT_ACCESS_SECRET}${env.JWT_REFRESH_SECRET}`)) {
+    console.error('Refusing to start in production with example or default JWT secrets.');
+    process.exit(1);
+  }
+
+  if (!parsed.data.APP_URL) {
+    console.error('APP_URL is required in production mode.');
+    process.exit(1);
+  }
+
+  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS) {
+    console.error('SMTP configuration (SMTP_HOST, SMTP_USER, SMTP_PASS) is required in production mode.');
+    process.exit(1);
+  }
 }

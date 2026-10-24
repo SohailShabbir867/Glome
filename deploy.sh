@@ -19,13 +19,19 @@ if [ ! -f "server/.env" ]; then
   cat > server/.env <<EOF
 NODE_ENV=production
 PORT=5007
-CLIENT_URL=http://localhost:5717,http://127.0.0.1:5717,http://localhost:5173
+CLIENT_URL=https://glome.deveolpersohail.online
+APP_URL=https://glome.deveolpersohail.online
 MONGO_URI=mongodb://127.0.0.1:27019/glome
 JWT_ACCESS_SECRET=${ACCESS_SECRET}
 JWT_REFRESH_SECRET=${REFRESH_SECRET}
 JWT_ACCESS_EXPIRES=15m
 JWT_REFRESH_EXPIRES=7d
 CRON_ENABLED=true
+SMTP_HOST=
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=
+EMAIL_FROM="Glome <orders@glome.deveolpersohail.online>"
 EOF
 fi
 
