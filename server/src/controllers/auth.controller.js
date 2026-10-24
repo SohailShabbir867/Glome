@@ -50,4 +50,10 @@ export const changePassword = asyncHandler(async (req, res) => {
   return respondWithSession(res, session, 'Password updated');
 });
 
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const token = req.params.token || req.body?.token;
+  const result = await authService.verifyEmail(token);
+  return sendSuccess(res, { message: 'Email verified successfully', data: result });
+});
+
 export const me = asyncHandler(async (req, res) => sendSuccess(res, { data: { user: req.user } }));

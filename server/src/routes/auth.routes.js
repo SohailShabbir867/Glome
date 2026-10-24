@@ -16,10 +16,21 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many attempts, please try again in a few minutes' },
 });
 
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many refresh requests, please try again later' },
+});
+
 router.post('/register', authLimiter, validate({ body: v.registerBody }), ctrl.register);
 router.post('/login', authLimiter, validate({ body: v.loginBody }), ctrl.login);
-router.post('/refresh', ctrl.refresh);
+router.post('/refresh', refreshLimiter, ctrl.refresh);
 router.post('/logout', ctrl.logout);
+router.get('/verify-email/:token', ctrl.verifyEmail);
+router.post('/verify-email/:token', ctrl.verifyEmail);
+router.post('/verify-email', ctrl.verifyEmail);
 router.post('/forgot-password', authLimiter, validate({ body: v.forgotBody }), ctrl.forgotPassword);
 router.post('/reset-password', authLimiter, validate({ body: v.resetBody }), ctrl.resetPassword);
 router.post(

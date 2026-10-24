@@ -142,3 +142,56 @@ test('an old access token stops working after the password changes', async () =>
   assert.equal((await api('/auth/me', { token: oldToken })).status, 401);
   assert.equal((await api('/auth/me', { token: change.data.accessToken })).status, 200);
 });
+
+test('registration creates unverified account and email verification link verifies it', async () => {
+  const email = 'verify-me@test.com';
+  const reg = await api('/auth/register', {
+    method: 'POST',
+    body: { name: 'Verifiable User', email, password: 'Passw0rd1' },
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.data.user.isEmailVerified, false);
+
+  const raw = crypto.randomBytes(32).toString('hex');
+  await User.updateOne(
+    { email },
+    {
+      emailVerificationToken: crypto.createHash('sha256').update(raw).digest('hex'),
+      emailVerificationExpires: new Date(Date.now() + 60000),
+    },
+  );
+
+  const verifyRes = await api(`/auth/verify-email/${raw}`, { method: 'POST' });
+  assert.equal(verifyRes.status, 200);
+  assert.equal(verifyRes.data.isEmailVerified, true);
+
+  const verifiedUser = await User.findOne({ email });
+  assert.equal(verifiedUser.isEmailVerified, true);
+});
+
+test('account locks after 5 consecutive failed login attempts', async () => {
+  const user = await makeUser('customer', { email: 'lockout@test.com' });
+
+  for (let i = 0; i < 4; i++) {
+    const fail = await api('/auth/login', {
+      method: 'POST',
+      body: { email: user.email, password: 'WrongPassword1' },
+    });
+    assert.equal(fail.status, 401);
+  }
+
+  // 5th failed attempt locks the account
+  const fifthFail = await api('/auth/login', {
+    method: 'POST',
+    body: { email: user.email, password: 'WrongPassword1' },
+  });
+  assert.equal(fifthFail.status, 401);
+
+  // Subsequent login attempt (even with correct password) returns 403 forbidden
+  const lockedRes = await api('/auth/login', {
+    method: 'POST',
+    body: { email: user.email, password: 'Passw0rd1' },
+  });
+  assert.equal(lockedRes.status, 403);
+  assert.match(lockedRes.message, /Account is temporarily locked/i);
+});

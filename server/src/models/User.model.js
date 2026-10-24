@@ -37,7 +37,9 @@ const userSchema = new mongoose.Schema(
 
     title: { type: String, trim: true, maxlength: 80 }, // job title for staff
     permissions: [{ type: String }], // modular dashboard permission keys
-    isEmailVerified: { type: Boolean, default: true },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerificationToken: { type: String, select: false },
+    emailVerificationExpires: { type: Date, select: false },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
 
@@ -52,6 +54,10 @@ const userSchema = new mongoose.Schema(
       lastOrderAt: Date,
       winBackSentAt: Date, // automation guard: one win-back email per quarter
     },
+
+    // Account brute-force lockout tracking
+    loginAttempts: { type: Number, default: 0, select: false },
+    lockUntil: { type: Date, select: false },
 
     // Hashed refresh tokens, one per signed-in device. Rotated on every refresh with grace window tracking.
     refreshTokens: {
@@ -102,6 +108,10 @@ userSchema.set('toJSON', {
     delete ret.refreshTokens;
     delete ret.passwordResetToken;
     delete ret.passwordResetExpires;
+    delete ret.emailVerificationToken;
+    delete ret.emailVerificationExpires;
+    delete ret.loginAttempts;
+    delete ret.lockUntil;
     delete ret.__v;
     return ret;
   },

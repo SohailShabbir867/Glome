@@ -49,6 +49,22 @@ export const welcomeEmail = ({ name, couponCode }) => ({
   }),
 });
 
+export const verificationEmail = ({ name, verifyUrl }) => ({
+  subject: 'Verify your email address',
+  html: layout({
+    preheader: 'Please confirm your email address to complete your Glome account.',
+    content: [
+      heading(`Verify your email, ${name.split(' ')[0]}`),
+      paragraph(
+        'Please confirm your email address so we can keep your account secure and send you order updates.',
+      ),
+      button('Verify Email Address', verifyUrl),
+      paragraph('Or open this link:'),
+      paragraph(`<a href="${escapeHtml(verifyUrl)}" style="color:${C.forest};word-break:break-all;">${escapeHtml(verifyUrl)}</a>`),
+    ].join(''),
+  }),
+});
+
 export const orderConfirmationEmail = ({ order, name, currency }) => ({
   subject: `Order ${order.orderNumber} confirmed`,
   html: layout({

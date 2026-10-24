@@ -10,10 +10,12 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from './token.service.js';
-import { sendPasswordResetEmail, sendWelcomeEmail } from './email/email.service.js';
+import { sendPasswordResetEmail, sendWelcomeEmail, sendVerificationEmail } from './email/email.service.js';
 import { Subscriber } from '../models/Subscriber.model.js';
 
 const MAX_SESSIONS = 5; // signed-in devices per account
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout
 
 // Creates a session: access token for the response body, refresh token for the cookie.
 const startSession = async (user, meta = {}) => {
@@ -36,9 +38,9 @@ const startSession = async (user, meta = {}) => {
 
 export const registerCustomer = async ({ name, email, password, phone, marketingOptIn }) => {
   const exists = await User.exists({ email });
-  if (exists) throw ApiError.conflict('An account with this email already exists');
+  if (exists) throw ApiError.conflict('Unable to complete registration. If you already have an account, please sign in.');
 
-  // The role is ALWAYS customer here. Staff accounts are created by the owner.
+  const rawToken = randomToken();
   const user = await User.create({
     name,
     email,
@@ -46,7 +48,9 @@ export const registerCustomer = async ({ name, email, password, phone, marketing
     phone,
     marketingOptIn,
     role: ROLES.CUSTOMER,
-    isEmailVerified: true,
+    isEmailVerified: false,
+    emailVerificationToken: hashToken(rawToken),
+    emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
   });
 
   if (marketingOptIn) {
@@ -57,6 +61,8 @@ export const registerCustomer = async ({ name, email, password, phone, marketing
     ).catch(() => {});
   }
 
+  const verifyUrl = `${env.APP_URL.replace(/\/$/, '')}/verify-email/${rawToken}`;
+  sendVerificationEmail(user, verifyUrl).catch(() => {});
   sendWelcomeEmail(user, 'WELCOME10').catch(() => {});
 
   const fresh = await User.findById(user._id).select('+refreshTokens');
@@ -64,14 +70,34 @@ export const registerCustomer = async ({ name, email, password, phone, marketing
 };
 
 export const login = async ({ email, password }) => {
-  const user = await User.findOne({ email }).select('+password +refreshTokens');
+  const user = await User.findOne({ email }).select('+password +refreshTokens +loginAttempts +lockUntil');
+
+  if (user?.lockUntil && user.lockUntil > new Date()) {
+    const minutesLeft = Math.ceil((user.lockUntil.getTime() - Date.now()) / (60 * 1000));
+    throw ApiError.forbidden(`Account is temporarily locked due to too many failed attempts. Try again in ${minutesLeft} minute(s).`);
+  }
+
   // Same message for "no such user" and "wrong password" so emails cannot be probed.
   if (!user || !(await user.comparePassword(password))) {
+    if (user) {
+      const attempts = (user.loginAttempts || 0) + 1;
+      const updates = { loginAttempts: attempts };
+      if (attempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+        updates.lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
+      }
+      await User.updateOne({ _id: user._id }, { $set: updates });
+    }
     throw ApiError.unauthorized('Incorrect email or password');
   }
+
   if (user.status === USER_STATUS.BLOCKED) {
     throw ApiError.forbidden('Your account is blocked. Contact support.');
   }
+
+  if (user.loginAttempts > 0 || user.lockUntil) {
+    await User.updateOne({ _id: user._id }, { $set: { loginAttempts: 0, lockUntil: null } });
+  }
+
   return startSession(user);
 };
 
@@ -161,9 +187,14 @@ export const logout = async (token) => {
 };
 
 export const forgotPassword = async (email) => {
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email }).select('+passwordResetToken +passwordResetExpires');
   // Always answer the same way, so the form cannot be used to find out who has an account.
   if (!user || user.status === USER_STATUS.BLOCKED) return;
+
+  // Throttle: If a reset was requested in the last 5 minutes (expiry is 30 mins, so > 25 mins remaining)
+  if (user.passwordResetExpires && user.passwordResetExpires.getTime() - Date.now() > 25 * 60 * 1000) {
+    return;
+  }
 
   const raw = randomToken();
   user.passwordResetToken = hashToken(raw);
@@ -172,6 +203,26 @@ export const forgotPassword = async (email) => {
 
   const resetUrl = `${env.APP_URL.replace(/\/$/, '')}/reset-password/${raw}`;
   await sendPasswordResetEmail(user, resetUrl);
+};
+
+export const verifyEmail = async (token) => {
+  if (!token) throw ApiError.badRequest('Verification token is required');
+  const hashed = hashToken(token);
+  const user = await User.findOne({
+    emailVerificationToken: hashed,
+    emailVerificationExpires: { $gt: new Date() },
+  });
+
+  if (!user) {
+    throw ApiError.badRequest('This verification link is invalid or has expired');
+  }
+
+  user.isEmailVerified = true;
+  user.emailVerificationToken = undefined;
+  user.emailVerificationExpires = undefined;
+  await user.save({ validateBeforeSave: false });
+
+  return { email: user.email, isEmailVerified: true };
 };
 
 export const resetPassword = async ({ token, password }) => {

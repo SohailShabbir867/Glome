@@ -38,6 +38,11 @@ export const sendWelcomeEmail = async (user, couponCode) => {
   await sendMail({ to: user.email, ...mail, type: 'welcome', user: user._id });
 };
 
+export const sendVerificationEmail = async (user, verifyUrl) => {
+  const mail = tpl.verificationEmail({ name: user.name, verifyUrl });
+  await sendMail({ to: user.email, ...mail, type: 'email_verification', user: user._id });
+};
+
 export const sendOrderConfirmation = async (order, user) => {
   const settings = await getSettings();
   if (!settings.automation.orderEmails) return;
