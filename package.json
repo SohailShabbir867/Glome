@@ -18,7 +18,9 @@
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
-    "docker:seed": "docker compose exec server node src/seed/seed.js --force"
+    "docker:seed": "docker compose exec server node src/seed/seed.js --force",
+    "deploy": "bash deploy.sh",
+    "deploy:docker": "bash deploy-docker.sh"
   },
   "engines": {
     "node": ">=20"

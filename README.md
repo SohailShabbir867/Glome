@@ -4,17 +4,55 @@ GLOME is a production-grade, full-stack commerce ecosystem (Shoes, Luxury Footwe
 
 ---
 
-## 🚀 VPS Production Deployment (Dockerized)
+---
 
-GLOME is pre-configured with non-colliding host ports designed specifically for deployment on VPS servers hosting existing web applications.
+## ⚡ Quick Deployment on VPS (One Command)
 
-### Port Allocation Matrix
+### Option 1: Automated Deployment Script (`PM2` + Host `Nginx` + `Docker` MongoDB)
 
-| Service | Host Port | Internal Container Port | Description |
-| :--- | :--- | :--- | :--- |
-| **Frontend Client (Nginx)** | **`5717`** | `80` | Production React SPA, security headers, reverse proxy to API |
-| **Backend Server (Node.js)** | **`5007`** | `5000` | Express REST API, Socket.IO, scheduled automations |
-| **Database (MongoDB 7.0)** | **`27019`** | `27017` | Persistent named volume (`glome-mongo-data`) |
+This is the recommended setup when you want the **frontend hosted directly on the VPS Nginx**, the **backend managed via PM2**, and the **database containerized via Docker on port 27019**:
+
+```bash
+# 1. Make the script executable
+chmod +x deploy.sh
+
+# 2. Run the deployment script
+./deploy.sh
+```
+
+**What `./deploy.sh` automatically does:**
+1. Pulls the latest code from `origin main`.
+2. Generates production `.env` files with secure secrets (if missing).
+3. Ensures MongoDB 7.0 Docker container is running on non-colliding port **`27019`** with persistent named volume `glome-mongo-data`.
+4. Installs dependencies via `npm install`.
+5. Builds the optimized frontend bundle (`client/dist/`) and deploys to `/var/www/glome/html`.
+6. Starts or reloads the backend API via **PM2** on port **`5007`** (`pm2 reload ecosystem.config.cjs --update-env`).
+7. Tests and reloads the host **Nginx** server block.
+8. Verifies `/health` endpoints and displays the deployment summary.
+
+---
+
+### Option 2: 100% Docker Compose Stack (`deploy-docker.sh`)
+
+If you prefer running all three services (Frontend Nginx, Backend Node, MongoDB) inside Docker containers:
+
+```bash
+chmod +x deploy-docker.sh
+./deploy-docker.sh
+
+# Or using npm:
+npm run docker:up
+```
+
+---
+
+## 🚀 Port Allocation Matrix (VPS Non-Colliding)
+
+| Service | Host Port | Internal Container Port | Management | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **Frontend Client** | **`5717`** (or direct 80/443) | `80` | Host Nginx (or Docker) | React SPA, security headers, `/api/` reverse proxy |
+| **Backend Server** | **`5007`** | `5000` | **PM2** (`glome-server`) | Express REST API, Socket.IO, cron automations |
+| **Database** | **`27019`** | `27017` | **Docker** (`glome-mongo`) | MongoDB 7.0 with persistent volume `glome-mongo-data` |
 
 ---
 
