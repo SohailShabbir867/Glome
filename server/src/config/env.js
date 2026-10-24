@@ -6,7 +6,7 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  CLIENT_URL: z.string().url(),
+  CLIENT_URL: z.string().min(1, 'CLIENT_URL is required'),
 
   MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
 
@@ -45,8 +45,20 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = { ...parsed.data, APP_URL: parsed.data.APP_URL || parsed.data.CLIENT_URL };
+export const env = { ...parsed.data, APP_URL: parsed.data.APP_URL || parsed.data.CLIENT_URL.split(',')[0].trim() };
 export const isProduction = env.NODE_ENV === 'production';
+
+export const allowedClientOrigins = Array.from(
+  new Set([
+    ...env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean),
+    'http://localhost:5717',
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:5717',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:3000',
+  ]),
+);
 
 if (isProduction && /change-me/i.test(`${env.JWT_ACCESS_SECRET}${env.JWT_REFRESH_SECRET}`)) {
   console.error('Refusing to start in production with the example JWT secrets.');

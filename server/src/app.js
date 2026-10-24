@@ -7,7 +7,7 @@ import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 
-import { env, isProduction } from './config/env.js';
+import { env, isProduction, allowedClientOrigins } from './config/env.js';
 import routes from './routes/index.js';
 import { UPLOAD_DIR } from './routes/upload.routes.js';
 import { notFound, errorHandler } from './middlewares/error.middleware.js';
@@ -17,11 +17,20 @@ const app = express();
 // Needed when running behind Nginx / a cloud proxy so rate limiting sees the real IP.
 if (isProduction) app.set('trust proxy', 1);
 
+// Top-level container / load-balancer health probe (before rate limits)
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    uptime: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
 // Images are loaded by the shop from another origin in development, so allow cross-origin reads.
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: allowedClientOrigins,
     credentials: true, // allows the refresh-token cookie
   }),
 );
