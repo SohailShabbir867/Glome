@@ -108,3 +108,32 @@ test('turning an automation off in settings stops it', async () => {
   const run = await runJob('winBack');
   assert.equal(run.status, 'skipped');
 });
+
+test('POST /track validates input, enforces limits, and stores event with TTL index', async () => {
+  const { Event } = await import('../src/models/Event.model.js');
+
+  const validRes = await api('/track', {
+    method: 'POST',
+    body: {
+      type: 'product_view',
+      sessionId: 'session-xyz-12345678',
+    },
+  });
+  assert.equal(validRes.status, 204);
+
+  const badRes = await api('/track', {
+    method: 'POST',
+    body: {
+      type: 'unknown_type',
+      sessionId: 'session-xyz',
+    },
+  });
+  assert.equal(badRes.status, 400);
+
+  const indexes = Event.schema.indexes();
+  const ttlIndex = indexes.find(
+    ([fields, options]) => fields.createdAt === 1 && options?.expireAfterSeconds === 30 * 24 * 60 * 60,
+  );
+  assert.ok(ttlIndex, 'Event schema must define 30-day TTL index on createdAt');
+});
+

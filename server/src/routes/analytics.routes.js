@@ -9,7 +9,7 @@ const router = Router();
 
 const trackLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 120,
+  limit: 45,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { success: false, message: 'Too many events' },

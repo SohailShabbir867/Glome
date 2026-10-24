@@ -8,7 +8,7 @@ export const rangeQuery = z.object({ range: z.enum(['7d', '30d', '90d', '12m']).
 
 export const trackBody = z.object({
   type: z.enum(['product_view', 'add_to_cart', 'begin_checkout']),
-  productId: z.string().length(24).optional(),
+  productId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid productId format').optional(),
   sessionId: z.string().min(8).max(64),
 });
 

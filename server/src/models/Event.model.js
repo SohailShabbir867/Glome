@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 // Lightweight storefront events (product views, add to cart, checkout started).
 // They power the conversion funnel and "most viewed" in the owner's analytics.
-// Old events are deleted automatically after 90 days.
+// Old events are deleted automatically after 30 days to keep the database lean.
 const eventSchema = new mongoose.Schema(
   {
     type: { type: String, enum: ['product_view', 'add_to_cart', 'begin_checkout'], required: true },
@@ -15,6 +15,6 @@ const eventSchema = new mongoose.Schema(
 
 eventSchema.index({ type: 1, createdAt: -1 });
 eventSchema.index({ product: 1, type: 1 });
-eventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
+eventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
 
 export const Event = mongoose.model('Event', eventSchema);
