@@ -140,11 +140,29 @@ log_success "Frontend built successfully: client/dist/"
 
 # Deploy frontend to host Nginx root if directory exists
 WEB_ROOT="${WEB_ROOT:-/var/www/glome/html}"
-if [ -d "$(dirname "$WEB_ROOT")" ]; then
+if [ -d "$(dirname "$WEB_ROOT")" ] || [ -d "$WEB_ROOT" ]; then
   log_info "Deploying frontend assets to ${WEB_ROOT}..."
-  mkdir -p "$WEB_ROOT"
-  cp -r client/dist/* "$WEB_ROOT/"
-  log_success "Frontend assets copied to ${WEB_ROOT}."
+
+  # Ensure WEB_ROOT exists and is writable
+  if [ ! -d "$WEB_ROOT" ]; then
+    mkdir -p "$WEB_ROOT" 2>/dev/null || sudo mkdir -p "$WEB_ROOT"
+  fi
+
+  # If not writable, attempt to fix ownership with sudo
+  if [ ! -w "$WEB_ROOT" ]; then
+    log_warn "${WEB_ROOT} is not writable by current user. Attempting sudo chown..."
+    sudo chown -R "$(id -un):$(id -gn)" "$WEB_ROOT" 2>/dev/null || true
+  fi
+
+  # Copy assets into place (with sudo fallback)
+  if cp -r client/dist/* "$WEB_ROOT/" 2>/dev/null; then
+    log_success "Frontend assets copied to ${WEB_ROOT}."
+  else
+    log_warn "Standard copy failed due to permissions, retrying with sudo..."
+    sudo cp -r client/dist/* "$WEB_ROOT/"
+    sudo chmod -R 755 "$WEB_ROOT" 2>/dev/null || true
+    log_success "Frontend assets copied to ${WEB_ROOT} (via sudo)."
+  fi
 else
   log_warn "Directory $(dirname "$WEB_ROOT") not found. Frontend is available at ${APP_DIR}/client/dist"
 fi
@@ -171,13 +189,13 @@ log_success "PM2 process glome-server running."
 # ------------------------------------------------------------------------------
 if command -v nginx >/dev/null 2>&1; then
   log_info "Testing Nginx configuration..."
-  if nginx -t >/dev/null 2>&1; then
+  if sudo nginx -t >/dev/null 2>&1 || nginx -t >/dev/null 2>&1; then
     if command -v systemctl >/dev/null 2>&1; then
-      systemctl reload nginx || true
+      sudo systemctl reload nginx 2>/dev/null || systemctl reload nginx 2>/dev/null || true
       log_success "Host Nginx reloaded successfully."
     fi
   else
-    log_warn "Nginx config test failed. Please verify /etc/nginx/sites-available/glome.conf."
+    log_warn "Nginx config test failed or permissions insufficient. Verify Nginx configuration manually."
   fi
 fi
 
