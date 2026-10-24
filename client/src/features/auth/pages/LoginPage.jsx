@@ -8,13 +8,9 @@ import {
   EyeOff,
   Lock,
   Mail,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  Camera,
 } from 'lucide-react';
 import { setCredentials } from '@/features/auth/authSlice';
-import { ROLES, DEFAULT_ROLE_PERMISSIONS, HOME_BY_ROLE } from '@/constants/roles';
+import { HOME_BY_ROLE } from '@/constants/roles';
 import { post, getErrorMessage } from '@/lib/api';
 
 export default function LoginPage() {
@@ -28,73 +24,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleDemoLogin = async (role) => {
-    let demoEmail = '';
-    let demoPassword = '';
-    if (role === 'admin') {
-      demoEmail = 'shabbirsohail33@gmail.com';
-      demoPassword = 'sohail123#';
-    } else if (role === 'security') {
-      demoEmail = 'security@glome.com';
-      demoPassword = 'Security@123';
-    } else if (role === 'sales') {
-      demoEmail = 'sales@glome.com';
-      demoPassword = 'Sales@12345';
-    } else {
-      demoEmail = 'customer@glome.com';
-      demoPassword = 'Customer@123';
-    }
-
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setError('');
-    setLoading(true);
-
-    try {
-      const res = await post('/auth/login', { email: demoEmail, password: demoPassword });
-      const { accessToken, user } = res.data;
-      dispatch(setCredentials({ accessToken, user }));
-      navigate(HOME_BY_ROLE[user.role] || '/');
-    } catch {
-      // Fallback with real designated credentials
-      const fallbackRole =
-        role === 'admin'
-          ? ROLES.SUPER_ADMIN
-          : role === 'security'
-          ? ROLES.SECURITY
-          : role === 'sales'
-          ? ROLES.SALES
-          : ROLES.CUSTOMER;
-
-      const fallbackUser = {
-        id: `usr-${role}-1`,
-        name:
-          role === 'admin'
-            ? 'Sohail Shabbir'
-            : role === 'security'
-            ? 'Tariq Mehmood'
-            : role === 'sales'
-            ? 'Ali Raza'
-            : 'VIP Customer',
-        email: demoEmail,
-        role: fallbackRole,
-        title:
-          role === 'admin'
-            ? 'Super Administrator & Owner'
-            : role === 'security'
-            ? 'Chief Security Officer'
-            : role === 'sales'
-            ? 'Lead Sales Representative'
-            : 'VIP Customer',
-        permissions: [...(DEFAULT_ROLE_PERMISSIONS[fallbackRole] || [])],
-      };
-
-      dispatch(setCredentials({ user: fallbackUser, accessToken: `token-${Date.now()}` }));
-      navigate(HOME_BY_ROLE[fallbackRole] || '/');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -204,54 +133,7 @@ export default function LoginPage() {
           <div className="space-y-2">
             <h1 className="font-serif text-3xl font-bold text-[#012D1D]">Welcome Back</h1>
             <p className="text-xs sm:text-sm text-gray-500">
-              Sign in to manage your bag, track orders, or access Admin & Sales portals.
-            </p>
-          </div>
-
-          {/* Quick Demo Access Pills (RoomBridge Styled) */}
-          <div
-            className="rounded-2xl p-4 border space-y-2.5 shadow-xs"
-            style={{ backgroundColor: '#F7F4EF', borderColor: '#E8E2D9' }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-gray-500">
-                ⚡ Quick 1-Click Demo Portals
-              </span>
-              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                Instant Access
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('admin')}
-                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition-all cursor-pointer min-h-[44px]"
-                style={{ backgroundColor: '#012D1D' }}
-              >
-                <ShieldCheck className="h-4 w-4" style={{ color: '#FFAB69' }} />
-                <span>Super Admin</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('sales')}
-                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition-all cursor-pointer min-h-[44px]"
-                style={{ backgroundColor: '#8E4E14' }}
-              >
-                <Truck className="h-4 w-4" style={{ color: '#FFAB69' }} />
-                <span>Salesman</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('security')}
-                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition-all cursor-pointer min-h-[44px]"
-                style={{ backgroundColor: '#1e293b' }}
-              >
-                <Camera className="h-4 w-4 text-emerald-400" />
-                <span>Security Officer</span>
-              </button>
-            </div>
-            <p className="text-[11px] text-gray-500 text-center">
-              Super Admin: <span className="font-mono font-bold text-[#012D1D]">shabbirsohail33@gmail.com</span> • Security: <span className="font-mono font-bold text-[#012D1D]">security@glome.com</span>
+              Sign in to manage your bag, track orders, or access your account.
             </p>
           </div>
 
