@@ -421,6 +421,8 @@ export const {
   clearCredentials,
 } = authSlice.actions;
 
+export const setSession = setCredentials;
+
 export default authSlice.reducer;
 
 // Selectors

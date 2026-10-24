@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { Navigate, createBrowserRouter } from 'react-router-dom';
 
 import StoreLayout from '@/layouts/StoreLayout';
 import DashboardLayout from '@/layouts/DashboardLayout';
@@ -20,6 +20,15 @@ import SalesDashboardPage from '@/features/sales/pages/SalesDashboardPage';
 import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
 import NotFoundPage from '@/components/common/NotFoundPage';
 
+import AccountLayout from '@/features/account/components/AccountLayout';
+import OrdersPage from '@/features/account/pages/OrdersPage';
+import OrderDetailPage from '@/features/account/pages/OrderDetailPage';
+import AddressesPage from '@/features/account/pages/AddressesPage';
+import ProfilePage from '@/features/account/pages/ProfilePage';
+import AccountWishlistPage from '@/features/account/pages/WishlistPage';
+import OrderSuccessPage from '@/features/checkout/pages/OrderSuccessPage';
+import UnsubscribePage from '@/features/auth/pages/UnsubscribePage';
+
 export const router = createBrowserRouter([
   // Public storefront customer pages
   {
@@ -37,6 +46,28 @@ export const router = createBrowserRouter([
       { path: '/wishlist', element: <WishlistPage /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/contact', element: <ContactPage /> },
+      { path: '/unsubscribe', element: <UnsubscribePage /> },
+      { path: '/orders', element: <Navigate to="/account/orders" replace /> },
+      { path: '/profile', element: <Navigate to="/account/profile" replace /> },
+      {
+        element: <RoleRoute />,
+        children: [
+          {
+            path: '/account',
+            element: <AccountLayout />,
+            children: [
+              { index: true, element: <Navigate to="/account/orders" replace /> },
+              { path: 'orders', element: <OrdersPage /> },
+              { path: 'orders/:id', element: <OrderDetailPage /> },
+              { path: 'addresses', element: <AddressesPage /> },
+              { path: 'profile', element: <ProfilePage /> },
+              { path: 'wishlist', element: <AccountWishlistPage /> },
+            ],
+          },
+          { path: '/order/success/:id', element: <OrderSuccessPage /> },
+          { path: '/checkout/success/:id', element: <OrderSuccessPage /> },
+        ],
+      },
     ],
   },
   { path: '/checkout', element: <CheckoutPage /> },

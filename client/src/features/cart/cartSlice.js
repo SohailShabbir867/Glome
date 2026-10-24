@@ -108,6 +108,48 @@ export const cartSlice = createSlice({
         // Ignore
       }
     },
+    addItem: (state, action) => {
+      const line = action.payload;
+      const id = line.productId || line.id;
+      const size = line.size || 'Standard';
+      const color = line.color || 'Standard';
+      const quantity = line.quantity || 1;
+
+      const existingIndex = state.items.findIndex(
+        (item) => (item.productId === id || item.id === id) && item.size === size && item.color === color
+      );
+
+      if (existingIndex >= 0) {
+        state.items[existingIndex].quantity += quantity;
+      } else {
+        state.items.push({
+          id,
+          productId: id,
+          variantId: line.variantId,
+          name: line.name,
+          price: line.price,
+          image: line.image,
+          size,
+          color,
+          brand: line.brand,
+          quantity,
+        });
+      }
+
+      state.lastAddedItem = {
+        name: line.name,
+        price: line.price,
+        size,
+        color,
+        timestamp: Date.now(),
+      };
+
+      try {
+        localStorage.setItem('glome_cart', JSON.stringify(state.items));
+      } catch {
+        // Ignore
+      }
+    },
     clearLastAdded: (state) => {
       state.lastAddedItem = null;
     },
@@ -125,6 +167,7 @@ export const cartSlice = createSlice({
 
 export const {
   addToCart,
+  addItem,
   removeFromCart,
   updateQuantity,
   toggleWishlist,

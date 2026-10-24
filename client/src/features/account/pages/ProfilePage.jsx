@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button, Card, Input, Toggle } from '@/components/ui';
 import PasswordInput from '@/features/auth/components/PasswordInput';
 import { api, getErrorMessage, getFieldErrors } from '@/lib/api';
-import { selectCurrentUser, setSession, setUser } from '@/features/auth/authSlice';
+import { selectCurrentUser, setCredentials, setUser } from '@/features/auth/authSlice';
 
 export default function ProfilePage() {
   const dispatch = useDispatch();
@@ -41,7 +41,7 @@ export default function ProfilePage() {
     setChanging(true);
     try {
       const { data } = await api.post('/auth/change-password', pw);
-      dispatch(setSession({ accessToken: data.data.accessToken, user: data.data.user }));
+      dispatch(setCredentials({ accessToken: data.data.accessToken, user: data.data.user }));
       setPw({ currentPassword: '', newPassword: '' });
       toast.success('Password updated. Other devices were signed out');
     } catch (err) {
