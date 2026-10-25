@@ -541,8 +541,8 @@ const seedMarketing = async ({ users, orders }) => {
 };
 
 const run = async () => {
-  if (isProduction && !process.argv.includes('--force')) {
-    logger.error('Refusing to seed a production database without --force');
+  if (isProduction) {
+    logger.error('FATAL: Refusing to seed a production database. Seed is development-only.');
     process.exit(1);
   }
 
