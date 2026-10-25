@@ -151,6 +151,7 @@ test('registration creates unverified account and email verification link verifi
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.isEmailVerified, false);
+  assert.equal(reg.data.user.marketingOptIn, false, 'marketingOptIn must default to false');
 
   const raw = crypto.randomBytes(32).toString('hex');
   await User.updateOne(
@@ -161,6 +162,15 @@ test('registration creates unverified account and email verification link verifi
     },
   );
 
+  // Link prefetch (GET) does not consume token
+  const checkRes = await api(`/auth/verify-email/${raw}`, { method: 'GET' });
+  assert.equal(checkRes.status, 200);
+  assert.equal(checkRes.data.valid, true);
+
+  const stillUnverified = await User.findOne({ email });
+  assert.equal(stillUnverified.isEmailVerified, false, 'GET must not consume verification token');
+
+  // Actual confirmation (POST) consumes token
   const verifyRes = await api(`/auth/verify-email/${raw}`, { method: 'POST' });
   assert.equal(verifyRes.status, 200);
   assert.equal(verifyRes.data.isEmailVerified, true);

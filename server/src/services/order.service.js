@@ -40,6 +40,9 @@ const buildLines = async (rawItems) => {
   // Merge duplicate lines of the same variant.
   const merged = new Map();
   for (const item of rawItems) {
+    if (!item.variantId) {
+      throw ApiError.badRequest('Please select a size and colour');
+    }
     const key = `${item.productId}:${item.variantId}`;
     merged.set(key, { ...item, quantity: (merged.get(key)?.quantity || 0) + item.quantity });
   }
@@ -50,10 +53,7 @@ const buildLines = async (rawItems) => {
 
   return lines.map((line) => {
     const product = byId.get(line.productId.toString());
-    let variant = line.variantId ? product?.variants.id(line.variantId) : null;
-    if (!variant && product?.variants?.length > 0) {
-      variant = product.variants[0];
-    }
+    const variant = line.variantId ? product?.variants.id(line.variantId) : null;
     if (!product || !variant) {
       throw ApiError.badRequest('An item in your bag is no longer available. Please review your bag');
     }
@@ -266,6 +266,12 @@ export const placeOrder = async (user, body) => {
       } catch (err) {
         // Order numbers are random; on the rare clash just draw another one.
         if (err.code === 11000 && err.keyPattern?.orderNumber && attempt < 3) continue;
+        if (err.code === 11000 && (err.keyPattern?.idempotencyKey || err.message?.includes('idempotencyKey'))) {
+          await restoreLines(quote.lines, orderRef, 'idempotent_duplicate').catch(() => {});
+          if (couponRedeemed) await releaseCoupon(quote.coupon._id, user._id).catch(() => {});
+          const existing = await Order.findOne({ idempotencyKey, user: user._id });
+          if (existing) return existing;
+        }
         throw err;
       }
     }
@@ -281,7 +287,7 @@ export const placeOrder = async (user, body) => {
 
     if (assignedSalesmanId) {
       notify({
-        userId: assignedSalesmanId,
+        user: assignedSalesmanId,
         type: 'order',
         title: `New order assigned: ${order.orderNumber}`,
         body: `${order.items.length} item${order.items.length > 1 ? 's' : ''} · ${order.total}`,
@@ -500,7 +506,10 @@ export const assignOrder = async (id, assigneeId) => {
   const order = await Order.findById(id);
   if (!order) throw ApiError.notFound('Order not found');
   if (assigneeId) {
-    const staff = await User.findOne({ _id: assigneeId, role: { $in: [ROLES.SALES, ROLES.ADMIN] } });
+    const staff = await User.findOne({
+      _id: assigneeId,
+      role: { $in: [ROLES.SALES, ROLES.SALES_MANAGER, ROLES.ADMIN, ROLES.SUPER_ADMIN] },
+    });
     if (!staff) throw ApiError.badRequest('That person cannot be assigned orders');
   }
   order.assignedTo = assigneeId || undefined;

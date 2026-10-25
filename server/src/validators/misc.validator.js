@@ -109,6 +109,16 @@ export const settingsBody = z.object({
     .partial()
     .optional(),
   taxRate: z.coerce.number().min(0).max(40).optional(),
+  bankDetails: z
+    .object({
+      bankName: z.string().trim().max(100),
+      accountTitle: z.string().trim().max(100),
+      accountNumber: z.string().trim().max(50),
+      iban: z.string().trim().max(50),
+      instructions: z.string().trim().max(500).optional(),
+    })
+    .partial()
+    .optional(),
   automation: z
     .object({
       welcomeEmail: z.boolean(),

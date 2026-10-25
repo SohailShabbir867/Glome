@@ -205,6 +205,19 @@ export const forgotPassword = async (email) => {
   await sendPasswordResetEmail(user, resetUrl);
 };
 
+export const checkVerificationToken = async (token) => {
+  if (!token) throw ApiError.badRequest('Verification token is required');
+  const hashed = hashToken(token);
+  const user = await User.findOne({
+    emailVerificationToken: hashed,
+    emailVerificationExpires: { $gt: new Date() },
+  });
+  if (!user) {
+    throw ApiError.badRequest('This verification link is invalid or has expired');
+  }
+  return { email: user.email, valid: true };
+};
+
 export const verifyEmail = async (token) => {
   if (!token) throw ApiError.badRequest('Verification token is required');
   const hashed = hashToken(token);

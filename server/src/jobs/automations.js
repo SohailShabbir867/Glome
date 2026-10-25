@@ -24,7 +24,7 @@ const HOUR = 3600000;
 const DAY = 24 * HOUR;
 
 const adminEmails = async () =>
-  (await User.find({ role: ROLES.ADMIN, status: USER_STATUS.ACTIVE }).select('email').lean()).map((u) => u.email);
+  (await User.find({ role: { $in: [ROLES.ADMIN, ROLES.SUPER_ADMIN] }, status: USER_STATUS.ACTIVE }).select('email').lean()).map((u) => u.email);
 
 // ---- The jobs. Each returns how many things it processed. -------------------------------------
 

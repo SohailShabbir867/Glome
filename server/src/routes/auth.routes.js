@@ -28,7 +28,7 @@ router.post('/register', authLimiter, validate({ body: v.registerBody }), ctrl.r
 router.post('/login', authLimiter, validate({ body: v.loginBody }), ctrl.login);
 router.post('/refresh', refreshLimiter, ctrl.refresh);
 router.post('/logout', ctrl.logout);
-router.get('/verify-email/:token', ctrl.verifyEmail);
+router.get('/verify-email/:token', ctrl.checkVerifyEmailToken);
 router.post('/verify-email/:token', ctrl.verifyEmail);
 router.post('/verify-email', ctrl.verifyEmail);
 router.post('/forgot-password', authLimiter, validate({ body: v.forgotBody }), ctrl.forgotPassword);

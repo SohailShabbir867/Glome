@@ -6,7 +6,7 @@ export const registerBody = z.object({
   email,
   password,
   phone: phone.optional(),
-  marketingOptIn: z.boolean().default(true),
+  marketingOptIn: z.boolean().default(false),
 });
 
 export const loginBody = z.object({

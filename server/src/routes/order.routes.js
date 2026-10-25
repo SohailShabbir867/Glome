@@ -8,7 +8,8 @@ import * as ctrl from '../controllers/order.controller.js';
 
 const router = Router();
 const staff = [protect, authorize(SALES_ROLES, 'orders')];
-const ownerAssign = [protect, authorize(OWNER_ROLES, PERMISSIONS.ORDERS_ASSIGN)];
+const assignRoles = [...OWNER_ROLES, ROLES.SALES_MANAGER];
+const canAssign = [protect, authorize(assignRoles, PERMISSIONS.ORDERS_ASSIGN)];
 const ownerCoupons = [protect, authorize(OWNER_ROLES, PERMISSIONS.COUPONS_MANAGE)];
 
 // ---- Customer ---------------------------------------------------------
@@ -54,10 +55,10 @@ router.post(
   ctrl.markPaid,
 );
 
-// ---- Owner only --------------------------------------------------------------------
+// ---- Reassignment & Coupons --------------------------------------------------------------------
 router.post(
   '/staff/orders/:id/assign',
-  ...ownerAssign,
+  ...canAssign,
   validate({ params: idParams, body: v.assignBody }),
   ctrl.assign,
 );

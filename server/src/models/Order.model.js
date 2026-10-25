@@ -49,7 +49,7 @@ const historySchema = new mongoose.Schema(
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, unique: true },
-    idempotencyKey: { type: String, sparse: true, index: true },
+    idempotencyKey: { type: String },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     items: {
       type: [itemSchema],
@@ -94,5 +94,12 @@ orderSchema.index({ createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ assignedTo: 1, status: 1 });
+orderSchema.index(
+  { user: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $exists: true, $type: 'string' } },
+  },
+);
 
 export const Order = mongoose.model('Order', orderSchema);

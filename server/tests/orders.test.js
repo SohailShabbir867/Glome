@@ -441,6 +441,82 @@ test('stock double-restore prevention: exchange received + order returned only r
   assert.equal(await stockOf(product, 0), initialStock);
 });
 
+test('order lines require a valid variantId; missing or invalid variant is rejected with 400', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct();
+
+  // 1. Missing variantId is rejected by validator
+  const missingRes = await api('/orders', {
+    token,
+    method: 'POST',
+    body: {
+      items: [{ productId: product._id.toString(), quantity: 1 }],
+      address,
+    },
+  });
+  assert.equal(missingRes.status, 400);
+
+  // 2. Nonexistent variantId is rejected by buildLines
+  const fakeRes = await api('/orders', {
+    token,
+    method: 'POST',
+    body: {
+      items: [{ productId: product._id.toString(), variantId: new mongoose.Types.ObjectId().toString(), quantity: 1 }],
+      address,
+    },
+  });
+  assert.equal(fakeRes.status, 400);
+});
+
+test('sales_manager and super_admin can claim orders and be assigned orders', async () => {
+  const buyer = await makeUser();
+  const custToken = await loginAs(buyer);
+  const product = await makeProduct();
+
+  const placed = await api('/orders', {
+    token: custToken,
+    method: 'POST',
+    body: {
+      items: [line(product)],
+      address,
+    },
+  });
+  assert.equal(placed.status, 201);
+  const orderId = placed.data._id;
+
+  // Create sales_manager and super_admin
+  const sm = await makeUser('sales_manager');
+  const smToken = await loginAs(sm);
+  const superAdmin = await makeUser('super_admin');
+  const superToken = await loginAs(superAdmin);
+
+  // Sales manager claims order
+  const smClaim = await api(`/staff/orders/${orderId}/claim`, {
+    token: smToken,
+    method: 'POST',
+  });
+  assert.equal(smClaim.status, 200);
+  assert.equal(smClaim.data.assignedTo, sm._id.toString());
+
+  // Super admin reassigns order back to super admin
+  const superClaim = await api(`/staff/orders/${orderId}/claim`, {
+    token: superToken,
+    method: 'POST',
+  });
+  assert.equal(superClaim.status, 200);
+  assert.equal(superClaim.data.assignedTo, superAdmin._id.toString());
+
+  // Reassign via POST /staff/orders/:id/assign by sales_manager
+  const reassignRes = await api(`/staff/orders/${orderId}/assign`, {
+    token: smToken,
+    method: 'POST',
+    body: { assigneeId: sm._id.toString() },
+  });
+  assert.equal(reassignRes.status, 200);
+  assert.equal(reassignRes.data.assignedTo, sm._id.toString());
+});
+
 
 
 

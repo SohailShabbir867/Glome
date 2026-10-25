@@ -44,7 +44,7 @@ const userSchema = new mongoose.Schema(
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
 
     // Marketing consent. Order emails are transactional and always sent.
-    marketingOptIn: { type: Boolean, default: true },
+    marketingOptIn: { type: Boolean, default: false },
 
     // Customer value, kept up to date whenever an order is placed or delivered.
     // Lets segments ("VIP", "inactive") and the customers table stay fast.

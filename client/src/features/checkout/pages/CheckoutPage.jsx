@@ -38,17 +38,11 @@ export default function CheckoutPage() {
 
   // Settings from server
   const [settings, setSettings] = useState({
-    currency: 'PKR',
-    shipping: { flatFee: 5, freeShippingThreshold: 50 },
-    taxRate: 5,
+    currency: 'USD',
+    shipping: { flatFee: 5, freeShippingThreshold: 75 },
+    taxRate: 0,
     paymentMethods: ['cod', 'bank_transfer'],
-    bankDetails: {
-      bankName: 'Meezan Bank Ltd',
-      accountTitle: 'Glome Luxury Footwear Official',
-      accountNumber: '02010108849201',
-      iban: 'PK64MEZN0002010108849201',
-      instructions: 'Please use your order number as payment reference. Our sales team verifies and clears orders swiftly.',
-    },
+    bankDetails: null,
   });
 
   // Location promo transfer if available
@@ -58,16 +52,9 @@ export default function CheckoutPage() {
   const [couponFeedback, setCouponFeedback] = useState(null);
 
   // Server quote state
-  const [quote, setQuote] = useState({
-    subtotal: cartSubtotal,
-    discount: 0,
-    shippingFee: 0,
-    tax: 0,
-    total: cartSubtotal,
-    coupon: null,
-    couponError: null,
-  });
+  const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState(null);
 
   // Form Fields
   const [formData, setFormData] = useState({
@@ -174,6 +161,10 @@ export default function CheckoutPage() {
             coupon: data.coupon,
             couponError: data.couponError,
           });
+          setQuoteError(null);
+          if (data.settings) {
+            setSettings((prev) => ({ ...prev, ...data.settings }));
+          }
 
           if (codeToEvaluate) {
             if (data.couponError) {
@@ -190,24 +181,13 @@ export default function CheckoutPage() {
           }
         }
       } catch (err) {
-        // Fallback calculation if quote fails
-        const sub = cartSubtotal;
-        const sFee = sub >= (settings.shipping?.freeShippingThreshold || 50) ? 0 : settings.shipping?.flatFee || 5;
-        const tx = (sub * (settings.taxRate || 5)) / 100;
-        setQuote({
-          subtotal: sub,
-          discount: 0,
-          shippingFee: sFee,
-          tax: tx,
-          total: sub + sFee + tx,
-          coupon: null,
-          couponError: null,
-        });
+        setQuoteError(err.response?.data?.message || err.message || 'Unable to calculate quote for your cart items');
+        setQuote(null);
       } finally {
         setQuoteLoading(false);
       }
     },
-    [cartItems, appliedCoupon, currentUser, cartSubtotal, settings]
+    [cartItems, appliedCoupon, currentUser]
   );
 
   useEffect(() => {
@@ -633,7 +613,7 @@ export default function CheckoutPage() {
                   <p className="font-bold">Doorstep Inspection Guarantee</p>
                   <p className="text-emerald-800">
                     Your order will be packaged in luxury sealed casing. Please have the exact total of{' '}
-                    <strong>{formatPrice(quote.total)}</strong> ready for our courier.
+                    <strong>{formatPrice(quote?.total ?? cartSubtotal)}</strong> ready for our courier.
                   </p>
                 </div>
               )}
@@ -641,15 +621,23 @@ export default function CheckoutPage() {
               {paymentMethod === 'bank_transfer' && (
                 <div className="p-4 rounded-2xl bg-stone-50 border border-gray-200 text-xs text-stone-800 space-y-2">
                   <p className="font-bold text-gray-900">Official Store Bank Details:</p>
-                  <div className="font-mono text-[11px] space-y-1 text-gray-700">
-                    <p><strong>Bank:</strong> {settings.bankDetails?.bankName || 'Meezan Bank Ltd'}</p>
-                    <p><strong>Title:</strong> {settings.bankDetails?.accountTitle || 'Glome Luxury Footwear Official'}</p>
-                    <p><strong>Account #:</strong> {settings.bankDetails?.accountNumber || '02010108849201'}</p>
-                    <p><strong>IBAN:</strong> {settings.bankDetails?.iban || 'PK64MEZN0002010108849201'}</p>
-                  </div>
-                  <p className="text-[11px] text-gray-500">
-                    {settings.bankDetails?.instructions || 'Please use your order number as payment reference. Our sales team verifies and clears orders swiftly.'}
-                  </p>
+                  {settings.bankDetails ? (
+                    <>
+                      <div className="font-mono text-[11px] space-y-1 text-gray-700">
+                        {settings.bankDetails.bankName && <p><strong>Bank:</strong> {settings.bankDetails.bankName}</p>}
+                        {settings.bankDetails.accountTitle && <p><strong>Title:</strong> {settings.bankDetails.accountTitle}</p>}
+                        {settings.bankDetails.accountNumber && <p><strong>Account #:</strong> {settings.bankDetails.accountNumber}</p>}
+                        {settings.bankDetails.iban && <p><strong>IBAN:</strong> {settings.bankDetails.iban}</p>}
+                      </div>
+                      {settings.bankDetails.instructions && (
+                        <p className="text-[11px] text-gray-500">
+                          {settings.bankDetails.instructions}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-gray-500 italic">Please contact support or check order confirmation for official bank transfer account details.</p>
+                  )}
                 </div>
               )}
             </div>
@@ -723,45 +711,67 @@ export default function CheckoutPage() {
               </div>
 
               {/* Financial Breakdown */}
-              <div className="space-y-2 pt-2 border-t border-gray-100 text-xs">
-                <div className="flex justify-between text-gray-600">
-                  <span>Subtotal</span>
-                  <span className="font-semibold text-gray-900">{formatPrice(quote.subtotal)}</span>
+              {quoteError ? (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1.5">
+                  <p className="font-bold flex items-center gap-1.5 text-rose-900">
+                    <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                    Quote Calculation Error
+                  </p>
+                  <p>{quoteError}</p>
+                  <button
+                    type="button"
+                    onClick={() => fetchQuote(appliedCoupon)}
+                    className="text-rose-900 font-semibold underline hover:no-underline cursor-pointer"
+                  >
+                    Retry Quote
+                  </button>
                 </div>
-
-                {quote.discount > 0 && (
-                  <div className="flex justify-between text-rose-600 font-semibold">
-                    <span>Coupon Discount</span>
-                    <span>-{formatPrice(quote.discount)}</span>
+              ) : quoteLoading ? (
+                <div className="py-6 flex items-center justify-center gap-2 text-xs text-gray-500">
+                  <div className="h-4 w-4 rounded-full border-2 border-[#0b3b2c] border-t-transparent animate-spin" />
+                  <span>Calculating taxes & shipping...</span>
+                </div>
+              ) : quote ? (
+                <div className="space-y-2 pt-2 border-t border-gray-100 text-xs">
+                  <div className="flex justify-between text-gray-600">
+                    <span>Subtotal</span>
+                    <span className="font-semibold text-gray-900">{formatPrice(quote.subtotal)}</span>
                   </div>
-                )}
 
-                <div className="flex justify-between text-gray-600">
-                  <span>Delivery Shipping</span>
-                  <span className="font-semibold text-gray-900">
-                    {quote.shippingFee === 0 ? 'FREE' : formatPrice(quote.shippingFee)}
-                  </span>
-                </div>
+                  {quote.discount > 0 && (
+                    <div className="flex justify-between text-rose-600 font-semibold">
+                      <span>Coupon Discount</span>
+                      <span>-{formatPrice(quote.discount)}</span>
+                    </div>
+                  )}
 
-                <div className="flex justify-between text-gray-600">
-                  <span>Estimated Tax ({settings.taxRate || 5}%)</span>
-                  <span className="font-semibold text-gray-900">{formatPrice(quote.tax)}</span>
-                </div>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Delivery Shipping</span>
+                    <span className="font-semibold text-gray-900">
+                      {quote.shippingFee === 0 ? 'FREE' : formatPrice(quote.shippingFee)}
+                    </span>
+                  </div>
 
-                <div className="pt-3 border-t border-gray-200 flex items-center justify-between text-base font-extrabold text-[#14211d]">
-                  <span>Total Due</span>
-                  <span className="text-[#0b3b2c] font-serif text-xl sm:text-2xl">
-                    {formatPrice(quote.total)}
-                  </span>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Estimated Tax ({settings.taxRate ?? 0}%)</span>
+                    <span className="font-semibold text-gray-900">{formatPrice(quote.tax)}</span>
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-200 flex items-center justify-between text-base font-extrabold text-[#14211d]">
+                    <span>Total Due</span>
+                    <span className="text-[#0b3b2c] font-serif text-xl sm:text-2xl">
+                      {formatPrice(quote.total)}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
               {/* Submit Order Button */}
               <button
                 type="submit"
-                disabled={isProcessing || isStaff}
+                disabled={isProcessing || isStaff || quoteLoading || !quote || Boolean(quoteError)}
                 className={`w-full flex items-center justify-center gap-2 rounded-full py-4 px-6 text-sm font-bold text-white transition-all shadow-md ${
-                  isStaff
+                  isStaff || quoteLoading || !quote || Boolean(quoteError)
                     ? 'bg-gray-400 cursor-not-allowed'
                     : 'bg-[#0b3b2c] hover:bg-[#124e3b] shadow-[#0b3b2c]/20 hover:scale-[1.01] active:scale-[0.98] cursor-pointer'
                 }`}
@@ -776,7 +786,7 @@ export default function CheckoutPage() {
                 ) : (
                   <>
                     <Lock className="h-4 w-4" />
-                    <span>Confirm Order · {formatPrice(quote.total)}</span>
+                    <span>Confirm Order{quote ? ` · ${formatPrice(quote.total)}` : ''}</span>
                   </>
                 )}
               </button>
