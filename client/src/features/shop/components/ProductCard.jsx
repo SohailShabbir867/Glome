@@ -8,6 +8,7 @@ import {
   toggleWishlist,
   selectIsWishlisted,
 } from '@/features/cart/cartSlice';
+import { money } from '@/lib/format';
 
 export default function ProductCard({ product, onQuickView }) {
   const dispatch = useDispatch();
@@ -173,11 +174,11 @@ export default function ProductCard({ product, onQuickView }) {
       <div className="pt-3 border-t border-gray-100/80 mt-3 flex items-center justify-between gap-2">
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm sm:text-base font-bold text-[#14211d]">
-            ${product.price.toFixed(2)}
+            {money(product.price)}
           </span>
           {product.originalPrice && (
             <span className="text-[11px] text-gray-400 line-through">
-              ${product.originalPrice.toFixed(2)}
+              {money(product.originalPrice)}
             </span>
           )}
         </div>

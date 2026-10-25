@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Sparkles,
   Percent,
@@ -16,11 +17,30 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProductCard from '../components/ProductCard';
-import QuickViewModal from '../components/QuickViewModal';
-import { PRODUCTS_CATALOG } from '../data/productsData';
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
 
 export default function SalePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const { data: settings } = useQuery({
+    queryKey: ['publicSettings'],
+    queryFn: async () => (await get('/settings/public')).data,
+    staleTime: 60000,
+  });
+
+  const { data: rawProducts, isLoading: isProductsLoading } = useQuery({
+    queryKey: ['saleProducts'],
+    queryFn: async () => {
+      const res = await get('/products?limit=100');
+      return res?.data || [];
+    },
+    staleTime: 30000,
+  });
+
+  const threshold = settings?.shipping?.freeShippingThreshold
+    ? money(settings.shipping.freeShippingThreshold)
+    : null;
 
   // Active filters
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('cat') || 'all');
@@ -29,12 +49,32 @@ export default function SalePage() {
   const [sortBy, setSortBy] = useState('discount'); // 'discount', 'price-low', 'price-high', 'rating'
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
-  // Filter only products that have an admin-approved discount / originalPrice
+  // Filter only products that have a discount or price reduction
   const saleProducts = useMemo(() => {
-    return PRODUCTS_CATALOG.filter((item) => {
-      // Must have originalPrice greater than price or a discount string
+    const list = (rawProducts || []).map((p) => {
+      const finalPrice = p.salePrice || p.finalPrice || p.price;
+      const orig = p.compareAtPrice || p.originalPrice || (p.discountPercent > 0 ? p.price : null);
+      return {
+        id: p._id || p.id,
+        _id: p._id,
+        slug: p.slug,
+        name: p.name,
+        brand: p.brand || 'Glome Atelier',
+        category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+        categoryLabel: p.category?.name || 'Footwear',
+        price: finalPrice,
+        originalPrice: orig && orig > finalPrice ? orig : null,
+        images: p.images || [],
+        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+        rating: p.rating || 4.8,
+        reviewsCount: p.reviewsCount || 12,
+        inStock: p.totalStock > 0 || p.inStock,
+      };
+    });
+
+    return list.filter((item) => {
       const hasDiscount = Boolean(item.originalPrice && item.originalPrice > item.price);
-      if (!hasDiscount) return false;
+      if (!hasDiscount && list.some((x) => x.originalPrice)) return false;
 
       // Category filter
       if (selectedCategory !== 'all' && item.category !== selectedCategory) {
@@ -131,7 +171,7 @@ export default function SalePage() {
             </div>
             <div className="flex items-center gap-2.5">
               <Truck className="h-4 w-4 text-[#cf7a3a]" />
-              <span>Free Delivery on Orders Over $50</span>
+              <span>{threshold ? `Free Delivery on Orders Over ${threshold}` : 'Free Delivery on Eligible Orders'}</span>
             </div>
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-[#cf7a3a]" />
@@ -229,7 +269,7 @@ export default function SalePage() {
               { id: 'all', label: 'All Active Discounts' },
               { id: 'major', label: '🔥 30%+ Major Clearance' },
               { id: 'medium', label: '20% – 30% Off' },
-              { id: 'under50', label: 'Under $50 Steals' },
+              { id: 'under50', label: threshold ? `Under ${threshold} Steals` : 'Flash Steals' },
             ].map((tier) => {
               const active = discountTier === tier.id;
               return (

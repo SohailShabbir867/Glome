@@ -1,16 +1,35 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
+import { addToCart, toggleWishlist, selectWishlist } from '@/features/cart/cartSlice';
 import { bestSellers } from '../data/storeData';
 
 export default function BestSellersSection() {
-  const [wishlist, setWishlist] = useState({});
+  const dispatch = useDispatch();
+  const wishlist = useSelector(selectWishlist);
 
-  const toggleWishlist = (id, e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
+  const { data: resData } = useQuery({
+    queryKey: ['best-sellers-home'],
+    queryFn: () => get('/products', { limit: 6, sort: '-salesCount' }),
+  });
+
+  const products = resData?.data && resData.data.length > 0 ? resData.data : bestSellers;
+
+  const handleAddToCart = (product) => {
+    dispatch(
+      addToCart({
+        product,
+        selectedSize: product.sizes?.[0] || 'Standard',
+        selectedColor: product.colors?.[0]?.name || product.colors?.[0] || 'Standard',
+        quantity: 1,
+      })
+    );
+    toast.success(`Added ${product.name} to cart!`);
   };
 
   return (
@@ -54,12 +73,15 @@ export default function BestSellersSection() {
 
         {/* 6 Products Grid */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
-          {bestSellers.map((product) => {
-            const isLiked = !!wishlist[product.id];
+          {products.map((product) => {
+            const prodKey = product._id || product.id;
+            const isLiked = wishlist?.includes(prodKey);
+            const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
+            const colorsList = product.colors || [];
 
             return (
               <motion.div
-                key={product.id}
+                key={prodKey}
                 whileHover={{ y: -6 }}
                 transition={{ type: 'spring', stiffness: 350, damping: 25 }}
                 className="group flex flex-col rounded-2xl bg-white p-3 shadow-xs hover:shadow-xl hover:shadow-black/5 border border-[#e8ded0] transition-all duration-300"
@@ -67,23 +89,27 @@ export default function BestSellersSection() {
                 {/* Product Image Box */}
                 <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f8f6f0] p-3 flex items-center justify-center">
                   <img
-                    src={product.image}
+                    src={imgSrc}
                     alt={product.name}
                     className="h-full w-full object-contain object-center group-hover:scale-108 transition-transform duration-500"
                     loading="lazy"
                   />
 
                   {/* Badge */}
-                  {product.badge && (
+                  {(product.badge || product.isBestSeller) && (
                     <span className="absolute top-2.5 left-2.5 rounded-full bg-[#0b3b2c] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
-                      {product.badge}
+                      {product.badge || 'Best Seller'}
                     </span>
                   )}
 
                   {/* Wishlist Heart Icon */}
                   <button
                     type="button"
-                    onClick={(e) => toggleWishlist(product.id, e)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      dispatch(toggleWishlist(prodKey));
+                    }}
                     aria-label="Add to wishlist"
                     className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors"
                   >
@@ -97,7 +123,7 @@ export default function BestSellersSection() {
                 <div className="mt-3 flex flex-col flex-1 justify-between">
                   <div>
                     <Link
-                      to={`/product/${product.id}`}
+                      to={`/product/${product.slug || product.id}`}
                       className="hover:text-[#0b3b2c] transition-colors"
                     >
                       <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1">
@@ -105,38 +131,39 @@ export default function BestSellersSection() {
                       </h3>
                     </Link>
                     <div className="mt-1 font-serif text-sm sm:text-base font-bold text-[#14211d]">
-                      ${product.price.toFixed(2)}
+                      {money(product.salePrice || product.price)}
                     </div>
 
                     {/* Star Rating */}
                     <div className="mt-1.5 flex items-center gap-1 text-[11px] text-amber-500">
                       <Star className="h-3 w-3 fill-amber-400" />
-                      <span className="font-semibold text-[#14211d]">{product.rating}</span>
-                      <span className="text-[#8a9c94] text-[10px]">({product.reviews})</span>
+                      <span className="font-semibold text-[#14211d]">{product.rating || 4.8}</span>
+                      <span className="text-[#8a9c94] text-[10px]">({product.reviewsCount || product.reviews || 84})</span>
                     </div>
 
                     {/* Color Swatch Dots */}
-                    <div className="mt-2 flex items-center gap-1.5">
-                      {product.colors.map((color, cIdx) => (
-                        <span
-                          key={cIdx}
-                          className="h-2.5 w-2.5 rounded-full border border-gray-300 shadow-2xs"
-                          style={{ backgroundColor: color }}
-                        />
-                      ))}
-                    </div>
+                    {colorsList.length > 0 && (
+                      <div className="mt-2 flex items-center gap-1.5">
+                        {colorsList.slice(0, 4).map((color, cIdx) => {
+                          const hex = typeof color === 'string' ? color : color?.hex || '#14211d';
+                          return (
+                            <span
+                              key={cIdx}
+                              className="h-2.5 w-2.5 rounded-full border border-gray-300 shadow-2xs"
+                              style={{ backgroundColor: hex }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Add to Cart Button */}
                   <motion.button
                     whileTap={{ scale: 0.96 }}
                     type="button"
-                    onClick={() => alert(`Added ${product.name} to cart!`)}
-                    className={`mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all ${
-                      product.isGhostButton
-                        ? 'border border-[#0b3b2c] text-[#0b3b2c] hover:bg-[#0b3b2c] hover:text-white'
-                        : 'bg-[#0b3b2c] text-white hover:bg-[#124e3b]'
-                    }`}
+                    onClick={() => handleAddToCart(product)}
+                    className="mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all bg-[#0b3b2c] text-white hover:bg-[#124e3b]"
                   >
                     Add to Cart
                   </motion.button>

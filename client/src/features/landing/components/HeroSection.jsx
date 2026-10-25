@@ -111,19 +111,22 @@ export default function HeroSection() {
                 <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
 
                 {/* Floating Bottom Glass Tag */}
-                <div className="absolute bottom-4 inset-x-4 flex items-center justify-between rounded-2xl bg-white/90 backdrop-blur-md px-3.5 py-2.5 shadow-lg border border-white/50">
+                <Link
+                  to="/shop"
+                  className="absolute bottom-4 inset-x-4 flex items-center justify-between rounded-2xl bg-white/95 backdrop-blur-md px-3.5 py-2.5 shadow-lg border border-white/60 hover:bg-white transition-all group/tag"
+                >
                   <div className="flex flex-col">
                     <span className="text-[10px] uppercase tracking-wider text-[#708077] font-semibold">
-                      Featured Suit
+                      New Arrival
                     </span>
-                    <span className="text-xs font-bold text-[#14211d]">
-                      Tailored Navy Ensemble
+                    <span className="text-xs font-bold text-[#14211d] group-hover/tag:text-[#0b3b2c] transition-colors">
+                      Glome Signature Series
                     </span>
                   </div>
-                  <span className="rounded-full bg-[#0b3b2c] px-2.5 py-1 text-[11px] font-bold text-white">
-                    $189
+                  <span className="rounded-full bg-[#0b3b2c] px-3 py-1 text-[11px] font-bold text-white group-hover/tag:bg-[#124e3b] transition-colors">
+                    Explore
                   </span>
-                </div>
+                </Link>
               </div>
 
               {/* Floating Artistic Script Text - Positioned at top-left of image so it doesn't collide with side cards */}

@@ -14,8 +14,8 @@ import {
   Ruler,
   ZoomIn,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { PRODUCTS_CATALOG } from '@/features/shop/data/productsData';
+import { useQuery } from '@tanstack/react-query';
+import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';
 import {
@@ -23,18 +23,37 @@ import {
   toggleWishlist,
   selectIsWishlisted,
 } from '@/features/cart/cartSlice';
+import { money } from '@/lib/format';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const dispatch = useDispatch();
 
-  // Find product by slug or id
+  const { data: serverProduct, isLoading } = useQuery({
+    queryKey: ['product', slug],
+    queryFn: async () => {
+      try {
+        const res = await get(`/products/${slug}`);
+        return res?.data;
+      } catch {
+        return null;
+      }
+    },
+    enabled: Boolean(slug),
+  });
+
+  // Find product from server API
   const product = useMemo(() => {
-    return (
-      PRODUCTS_CATALOG.find((p) => p.slug === slug || p.id === slug) ||
-      PRODUCTS_CATALOG[0]
-    );
-  }, [slug]);
+    if (!serverProduct) return null;
+    return {
+      ...serverProduct,
+      id: serverProduct._id || serverProduct.id,
+      image: serverProduct.images?.[0]?.url || serverProduct.image || '/images/hero-fashion-rack.jpg',
+      images: serverProduct.images?.map((img) => img.url || img) || [serverProduct.image || '/images/hero-fashion-rack.jpg'],
+      sizes: serverProduct.sizes || serverProduct.variants?.map((v) => v.size) || ['Standard'],
+      colors: serverProduct.colors?.map((c) => (typeof c === 'string' ? { name: c, hex: '#14211d' } : c)) || [{ name: 'Standard', hex: '#14211d' }],
+    };
+  }, [serverProduct]);
 
   const isWishlisted = useSelector(selectIsWishlisted(product?.id));
 
@@ -42,6 +61,14 @@ export default function ProductDetailPage() {
   const [activeImage, setActiveImage] = useState(product?.image);
   const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || 'Standard');
   const [selectedColor, setSelectedColor] = useState(product?.colors?.[0]?.name || '');
+
+  useEffect(() => {
+    if (product) {
+      setActiveImage(product.images?.[0]?.url || product.image || product.images?.[0]);
+      if (product.sizes?.[0]) setSelectedSize(product.sizes[0]);
+      if (product.colors?.[0]?.name) setSelectedColor(product.colors[0].name);
+    }
+  }, [product]);
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [activeAccordion, setActiveAccordion] = useState('details');
@@ -81,13 +108,35 @@ export default function ProductDetailPage() {
     }
   }, [product]);
 
-  // Related products from the same category
+  // Related products from API
+  const { data: rawRelated } = useQuery({
+    queryKey: ['relatedProducts', product?.category],
+    queryFn: async () => {
+      const res = await get('/products?limit=8');
+      return res?.data || [];
+    },
+    enabled: Boolean(product),
+  });
+
   const relatedProducts = useMemo(() => {
-    if (!product) return [];
-    return PRODUCTS_CATALOG.filter(
-      (p) => p.category === product.category && p.id !== product.id
-    ).slice(0, 4);
-  }, [product]);
+    if (!product || !rawRelated) return [];
+    return rawRelated
+      .filter((p) => p.slug !== slug && (p._id || p.id) !== product.id)
+      .slice(0, 4)
+      .map((p) => ({
+        id: p._id || p.id,
+        _id: p._id,
+        slug: p.slug,
+        name: p.name,
+        price: p.salePrice || p.finalPrice || p.price,
+        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+        images: p.images || [],
+        rating: p.rating || 4.8,
+        reviewsCount: p.reviewsCount || 12,
+        badge: p.isFeatured ? 'FEATURED' : undefined,
+        inStock: p.totalStock > 0 || p.inStock,
+      }));
+  }, [product, rawRelated, slug]);
 
   if (!product) {
     return (
@@ -266,11 +315,11 @@ export default function ProductDetailPage() {
               {/* Pricing */}
               <div className="flex items-baseline gap-3 pt-1">
                 <span className="text-3xl font-extrabold text-[#0b3b2c]">
-                  ${product.price.toFixed(2)}
+                  {money(product.price)}
                 </span>
                 {product.originalPrice && (
                   <span className="text-base text-gray-400 line-through">
-                    ${product.originalPrice.toFixed(2)}
+                    {money(product.originalPrice)}
                   </span>
                 )}
                 {product.discount && (
@@ -408,7 +457,7 @@ export default function ProductDetailPage() {
                   ) : (
                     <>
                       <ShoppingBag className="h-4 w-4" />
-                      <span>Add to Bag • ${(product.price * quantity).toFixed(2)}</span>
+                      <span>Add to Bag • {money(product.price * quantity)}</span>
                     </>
                   )}
                 </button>
@@ -600,11 +649,11 @@ export default function ProductDetailPage() {
           </span>
           <div className="flex items-baseline gap-1.5">
             <span className="text-base font-extrabold text-[#0b3b2c]">
-              ${(product.price * quantity).toFixed(2)}
+              {money(product.price * quantity)}
             </span>
             {product.originalPrice && (
               <span className="text-xs text-gray-400 line-through">
-                ${(product.originalPrice * quantity).toFixed(2)}
+                {money(product.originalPrice * quantity)}
               </span>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   SlidersHorizontal,
   Search,
@@ -16,10 +17,8 @@ import ShopBanner from '../components/ShopBanner';
 import ShopFilters from '../components/ShopFilters';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
-import {
-  PRODUCTS_CATALOG,
-  SHOP_CATEGORIES,
-} from '../data/productsData';
+import { SHOP_CATEGORIES } from '../data/filterOptions';
+import { get } from '@/lib/api';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -28,6 +27,38 @@ export default function ShopPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const productsContainerRef = useRef(null);
+
+  const { data: apiProducts, isLoading: isProductsLoading } = useQuery({
+    queryKey: ['shopProducts'],
+    queryFn: async () => {
+      const res = await get('/products?limit=100');
+      return res.data;
+    },
+    staleTime: 30000,
+  });
+
+  const catalogItems = useMemo(() => {
+    if (!apiProducts || apiProducts.length === 0) return [];
+    return apiProducts.map((p) => ({
+      id: p._id,
+      slug: p.slug,
+      name: p.name,
+      brand: p.brand || 'GLOME Atelier',
+      brandId: (p.brand || 'glome').toLowerCase().replace(/\s+/g, '-'),
+      category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+      categoryLabel: p.category?.name || 'Footwear',
+      price: p.finalPrice || p.price,
+      originalPrice: p.discountPercent > 0 ? p.price : null,
+      images: p.images || [],
+      rating: p.rating || 4.8,
+      reviewsCount: p.reviewsCount || 12,
+      inStock: p.totalStock > 0,
+      isBestSeller: p.soldCount > 10,
+      isNew: p.isFeatured || false,
+      colors: [{ name: 'Default', hex: '#14211d' }],
+      sizes: p.variants?.map((v) => v.size) || ['US 8', 'US 9', 'US 10'],
+    }));
+  }, [apiProducts]);
 
   // Read URL query or pathname
   const getCategoryFromLocation = () => {
@@ -115,7 +146,7 @@ export default function ShopPage() {
 
   // Filter and sort items
   const filteredProducts = useMemo(() => {
-    return PRODUCTS_CATALOG.filter((item) => {
+    return catalogItems.filter((item) => {
       // 1. Category
       if (category !== 'all' && item.category !== category) {
         return false;
@@ -178,6 +209,7 @@ export default function ShopPage() {
     onlySale,
     onlyInStock,
     sortBy,
+    catalogItems,
   ]);
 
   // Pagination calculation

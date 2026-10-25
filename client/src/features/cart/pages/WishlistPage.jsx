@@ -3,19 +3,48 @@ import { Link } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { Heart, ArrowRight, ShoppingBag, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { PRODUCTS_CATALOG } from '@/features/shop/data/productsData';
+import { useQuery } from '@tanstack/react-query';
+import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';
 import { selectWishlist, addToCart } from '@/features/cart/cartSlice';
+import { toast } from 'sonner';
 
 export default function WishlistPage() {
   const dispatch = useDispatch();
   const wishlistIds = useSelector(selectWishlist);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
+  const { data: rawProducts } = useQuery({
+    queryKey: ['wishlistProducts'],
+    queryFn: async () => {
+      const res = await get('/products?limit=100');
+      return res?.data || [];
+    },
+    staleTime: 30000,
+  });
+
   const wishlistedProducts = useMemo(() => {
-    return PRODUCTS_CATALOG.filter((p) => wishlistIds.includes(p.id));
-  }, [wishlistIds]);
+    if (!rawProducts) return [];
+    return rawProducts
+      .filter((p) => wishlistIds.includes(p._id) || wishlistIds.includes(p.id) || wishlistIds.includes(p.slug))
+      .map((p) => ({
+        id: p._id || p.id,
+        _id: p._id,
+        slug: p.slug,
+        name: p.name,
+        brand: p.brand || 'Glome Atelier',
+        category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+        categoryLabel: p.category?.name || 'Footwear',
+        price: p.salePrice || p.finalPrice || p.price,
+        originalPrice: p.compareAtPrice || p.originalPrice || (p.discountPercent > 0 ? p.price : null),
+        images: p.images || [],
+        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+        rating: p.rating || 4.8,
+        reviewsCount: p.reviewsCount || 12,
+        inStock: p.totalStock > 0 || p.inStock,
+      }));
+  }, [rawProducts, wishlistIds]);
 
   const handleMoveAllToBag = () => {
     wishlistedProducts.forEach((product) => {
@@ -28,7 +57,7 @@ export default function WishlistPage() {
         })
       );
     });
-    alert('All wishlisted items moved to your shopping bag!');
+    toast.success('All wishlisted items moved to your shopping bag!');
   };
 
   return (

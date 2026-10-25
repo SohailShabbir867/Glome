@@ -15,9 +15,9 @@ import {
 import { motion } from 'framer-motion';
 
 const STATS = [
-  { value: '5+', label: 'Years Experience', icon: Award },
-  { value: '50K+', label: 'Happy Customers', icon: Users },
-  { value: '10K+', label: 'Curated Products', icon: Package },
+  { value: '100%', label: 'Handcrafted Quality', icon: Award },
+  { value: '1,500+', label: 'Verified Orders', icon: Users },
+  { value: '100+', label: 'Bespoke Silhouettes', icon: Package },
 ];
 
 const VALUES = [

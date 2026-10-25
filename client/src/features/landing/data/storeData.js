@@ -88,51 +88,51 @@ export const circleCategories = [
   },
   {
     id: 'shoes',
-    title: 'Shoes',
-    subtitle: 'Sneakers, Boots, Sandals',
+    title: 'Footwear & Shoes',
+    subtitle: 'Sneakers, Boots, Loafers',
     image:
       'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=400&q=80',
     link: '/shoes',
   },
   {
+    id: 'sneakers',
+    title: 'Sneakers',
+    subtitle: 'Minimalist & Running',
+    image:
+      'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=400&q=80',
+    link: '/shop?q=sneakers',
+  },
+  {
+    id: 'boots',
+    title: 'Leather Boots',
+    subtitle: 'Chelsea & Rugged',
+    image:
+      'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=400&q=80',
+    link: '/shop?q=boots',
+  },
+  {
+    id: 'loafers',
+    title: 'Classic Loafers',
+    subtitle: 'Formal & Penny Loafers',
+    image:
+      'https://images.unsplash.com/photo-1533867617858-e7b97e060509?auto=format&fit=crop&w=400&q=80',
+    link: '/shop?q=loafers',
+  },
+  {
+    id: 'outerwear',
+    title: 'Jackets & Coats',
+    subtitle: 'Overcoats & Windbreakers',
+    image:
+      'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=400&q=80',
+    link: '/shop?q=jacket',
+  },
+  {
     id: 'accessories',
-    title: 'Accessories',
-    subtitle: 'Bags, Watches, Sunglasses',
+    title: 'Accessories & Bags',
+    subtitle: 'Wallets, Belts, Caps',
     image:
       'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=400&q=80',
     link: '/accessories',
-  },
-  {
-    id: 'beauty',
-    title: 'Beauty & Personal Care',
-    subtitle: 'Skincare, Fragrance',
-    image:
-      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&q=80',
-    link: '/explore?cat=beauty',
-  },
-  {
-    id: 'home',
-    title: 'Home & Living',
-    subtitle: 'Decor, Essentials',
-    image:
-      'https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=400&q=80',
-    link: '/explore?cat=home',
-  },
-  {
-    id: 'electronics',
-    title: 'Electronics',
-    subtitle: 'Headphones, Gadgets',
-    image:
-      'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400&q=80',
-    link: '/explore?cat=electronics',
-  },
-  {
-    id: 'sports',
-    title: 'Sports & Fitness',
-    subtitle: 'Activewear, Gear',
-    image:
-      'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?auto=format&fit=crop&w=400&q=80',
-    link: '/explore?cat=sports',
   },
 ];
 
@@ -287,11 +287,9 @@ export const popularProducts = [
 ];
 
 export const partnerBrands = [
-  { name: 'NIKE', symbol: 'Nike' },
-  { name: 'ADIDAS', symbol: 'Adidas' },
-  { name: 'ZARA', symbol: 'ZARA' },
-  { name: 'H&M', symbol: 'H&M' },
-  { name: 'PUMA', symbol: 'Puma' },
-  { name: "LEVI'S", symbol: "Levi's" },
-  { name: 'CONVERSE', symbol: 'Converse' },
+  { name: 'GLOME ATELIER', symbol: 'Glome' },
+  { name: 'FULL-GRAIN LEATHER', symbol: 'Leather' },
+  { name: 'HANDCRAFTED COMFORT', symbol: 'Craft' },
+  { name: 'ETHICAL SOURCING', symbol: 'Ethical' },
+  { name: 'ORTHOPEDIC SOLES', symbol: 'Support' },
 ];

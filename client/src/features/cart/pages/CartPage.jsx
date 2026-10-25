@@ -18,8 +18,9 @@ import {
   updateQuantity,
   removeFromCart,
 } from '@/features/cart/cartSlice';
-
-const FREE_SHIPPING_THRESHOLD = 50;
+import { useQuery } from '@tanstack/react-query';
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -27,15 +28,24 @@ export default function CartPage() {
   const cartItems = useSelector(selectCartItems);
   const subtotal = useSelector(selectCartSubtotal);
 
+  const { data: settings } = useQuery({
+    queryKey: ['publicSettings'],
+    queryFn: async () => (await get('/settings/public')).data,
+    staleTime: 60000,
+  });
+
+  const freeShippingThreshold = Number(settings?.shipping?.freeShippingThreshold ?? 50);
+  const standardRate = Number(settings?.shipping?.standardRate ?? 5.99);
+
   const [promoCode, setPromoCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
   const [promoError, setPromoError] = useState('');
   const [promoSuccess, setPromoSuccess] = useState('');
 
-  const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : 5.99;
+  const shippingCost = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : standardRate;
   const discountAmount = (subtotal * discountPercent) / 100;
   const estimatedTotal = Math.max(0, subtotal - discountAmount + shippingCost);
-  const progressPercent = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
+  const progressPercent = Math.min(100, (subtotal / freeShippingThreshold) * 100);
 
   const handleApplyPromo = (e) => {
     e.preventDefault();
@@ -97,7 +107,7 @@ export default function CartPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#14211d] flex items-center gap-1.5">
                     <Truck className="h-4 w-4 text-[#0b3b2c]" />
-                    {subtotal >= FREE_SHIPPING_THRESHOLD ? (
+                    {subtotal >= freeShippingThreshold ? (
                       <span className="text-emerald-700 font-bold">
                         🎉 You&apos;ve unlocked Free Express Shipping!
                       </span>
@@ -105,7 +115,7 @@ export default function CartPage() {
                       <span>
                         Add{' '}
                         <strong className="text-[#0b3b2c]">
-                          ${(FREE_SHIPPING_THRESHOLD - subtotal).toFixed(2)}
+                          {money(freeShippingThreshold - subtotal)}
                         </strong>{' '}
                         more to unlock <strong>Free Express Shipping</strong>
                       </span>
@@ -155,7 +165,7 @@ export default function CartPage() {
                           </span>
                         </div>
                         <span className="text-xs font-bold text-[#14211d] sm:hidden block pt-1">
-                          ${item.price.toFixed(2)}
+                          {money(item.price)}
                         </span>
                       </div>
                     </div>
@@ -164,7 +174,7 @@ export default function CartPage() {
                     <div className="flex items-center justify-between w-full sm:w-auto sm:gap-6 pt-2 sm:pt-0">
                       {/* Price per item */}
                       <span className="text-sm font-bold text-[#14211d] hidden sm:block">
-                        ${item.price.toFixed(2)}
+                        {money(item.price)}
                       </span>
 
                       {/* Quantity Controller */}
@@ -210,7 +220,7 @@ export default function CartPage() {
 
                       {/* Total for item */}
                       <span className="text-sm font-extrabold text-[#0b3b2c]">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        {money(item.price * item.quantity)}
                       </span>
 
                       {/* Delete Button */}
@@ -255,7 +265,7 @@ export default function CartPage() {
                 <div className="space-y-3 text-xs sm:text-sm text-[#596b63]">
                   <div className="flex items-center justify-between">
                     <span>Subtotal</span>
-                    <span className="font-bold text-[#14211d]">${subtotal.toFixed(2)}</span>
+                    <span className="font-bold text-[#14211d]">{money(subtotal)}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
@@ -264,7 +274,7 @@ export default function CartPage() {
                       {shippingCost === 0 ? (
                         <strong className="text-emerald-700">FREE</strong>
                       ) : (
-                        `$${shippingCost.toFixed(2)}`
+                        money(shippingCost)
                       )}
                     </span>
                   </div>
@@ -272,7 +282,7 @@ export default function CartPage() {
                   {discountAmount > 0 && (
                     <div className="flex items-center justify-between text-rose-600">
                       <span>Discount ({discountPercent}%)</span>
-                      <span className="font-bold">-${discountAmount.toFixed(2)}</span>
+                      <span className="font-bold">-{money(discountAmount)}</span>
                     </div>
                   )}
 
@@ -283,7 +293,7 @@ export default function CartPage() {
 
                   <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-base sm:text-lg font-extrabold text-[#14211d]">
                     <span>Estimated Total</span>
-                    <span className="text-[#0b3b2c]">${estimatedTotal.toFixed(2)}</span>
+                    <span className="text-[#0b3b2c]">{money(estimatedTotal)}</span>
                   </div>
                 </div>
 

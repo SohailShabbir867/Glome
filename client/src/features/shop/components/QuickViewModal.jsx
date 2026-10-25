@@ -17,6 +17,7 @@ import {
   toggleWishlist,
   selectIsWishlisted,
 } from '@/features/cart/cartSlice';
+import { money } from '@/lib/format';
 
 export default function QuickViewModal({ product, onClose }) {
   const dispatch = useDispatch();
@@ -193,11 +194,11 @@ export default function QuickViewModal({ product, onClose }) {
               {/* Price */}
               <div className="flex items-baseline gap-2.5">
                 <span className="text-2xl font-extrabold text-[#0b3b2c]">
-                  ${product.price.toFixed(2)}
+                  {money(product.price)}
                 </span>
                 {product.originalPrice && (
                   <span className="text-sm text-gray-400 line-through">
-                    ${product.originalPrice.toFixed(2)}
+                    {money(product.originalPrice)}
                   </span>
                 )}
                 {product.discount && (
@@ -326,7 +327,7 @@ export default function QuickViewModal({ product, onClose }) {
                   ) : (
                     <>
                       <ShoppingBag className="h-4 w-4" />
-                      <span>Add to Bag • ${(product.price * quantity).toFixed(2)}</span>
+                      <span>Add to Bag • {money(product.price * quantity)}</span>
                     </>
                   )}
                 </button>

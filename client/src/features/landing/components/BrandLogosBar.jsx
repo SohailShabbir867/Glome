@@ -5,7 +5,7 @@ export default function BrandLogosBar() {
     <section className="bg-white py-12 border-b border-gray-100">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
         <p className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#708077] mb-8">
-          Trusted by 10K+ Happy Customers
+          Crafted with Premium Sustainable Materials
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-14 lg:gap-18 opacity-70 grayscale hover:grayscale-0 transition-all duration-300">

@@ -4,7 +4,7 @@ import {
   SHOP_BRANDS,
   SHOP_SIZES,
   SHOP_COLORS,
-} from '../data/productsData';
+} from '../data/filterOptions';
 
 export default function ShopFilters({
   filters,
