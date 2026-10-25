@@ -1,0 +1,62 @@
+import 'dotenv/config';
+import { verifyConnection, sendMail } from './src/services/email/mailer.js';
+
+const target = process.argv[2] || process.env.SMTP_USER;
+
+if (!target) {
+  console.log('Usage: node test-email.js <recipient-email>');
+  console.log('Example: node test-email.js myemail@gmail.com');
+  process.exit(1);
+}
+
+console.log('=== Glome SMTP Diagnostic Tool ===');
+console.log(`Target Recipient : ${target}`);
+console.log(`SMTP_HOST        : ${process.env.SMTP_HOST || '(auto gmail)'}`);
+console.log(`SMTP_PORT        : ${process.env.SMTP_PORT || '465'}`);
+console.log(`SMTP_USER        : ${process.env.SMTP_USER || '(empty)'}`);
+console.log(`SMTP_PASS        : ${process.env.SMTP_PASS ? '****** (configured, length: ' + process.env.SMTP_PASS.replace(/\s+/g, '').length + ' chars)' : '(empty)'}`);
+console.log(`EMAIL_FROM       : ${process.env.EMAIL_FROM || '(default)'}`);
+console.log('-----------------------------------');
+console.log('Verifying SMTP connection...');
+
+const verify = await verifyConnection();
+if (!verify.ok) {
+  console.error('\n❌ SMTP Verification FAILED!');
+  console.error(`Error details: ${verify.error}`);
+  console.error('\nCommon Google App Password issues:');
+  console.error('1. Make sure 2-Step Verification is turned ON for your Google Account.');
+  console.error('2. Generate a 16-character App Password at: https://myaccount.google.com/apppasswords');
+  console.error('3. In your .env file, specify:');
+  console.error('   SMTP_HOST=smtp.gmail.com');
+  console.error('   SMTP_PORT=465');
+  console.error('   SMTP_USER=your_full_email@gmail.com');
+  console.error('   SMTP_PASS=your16charpassword');
+  process.exit(1);
+}
+
+console.log('✅ SMTP connection successfully authenticated with Google!');
+console.log('Sending test transactional email...');
+
+const sendResult = await sendMail({
+  to: target,
+  subject: 'Glome - Test Transactional Email',
+  text: 'Hello! Your Glome SMTP email configuration is working perfectly.',
+  html: `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; rounded: 12px;">
+      <h2 style="color: #0b3b2c; margin-top: 0;">Glome Email Verification Test</h2>
+      <p>Congratulations! Your transactional mail configuration is live and verified.</p>
+      <p>Registration verification links, password resets, order confirmations, and notifications will now deliver directly to your customers' inboxes.</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+      <p style="font-size: 12px; color: #6b7280;">Sent via Glome E-Commerce Platform.</p>
+    </div>
+  `,
+  type: 'system_test',
+});
+
+if (sendResult.ok) {
+  console.log(`\n🎉 SUCCESS! Test email has been sent to ${target}. Please check your inbox (and spam/junk folder).`);
+  process.exit(0);
+} else {
+  console.error(`\n❌ Failed to send email: ${sendResult.error}`);
+  process.exit(1);
+}

@@ -3,12 +3,16 @@ import { User } from './models/User.model.js';
 import { Coupon } from './models/Coupon.model.js';
 import { getSettings } from './services/settings.service.js';
 import { resumeSendingCampaigns } from './services/campaign.service.js';
+import { verifyConnection } from './services/email/mailer.js';
 import { logger } from './utils/logger.js';
 import { ROLES } from './constants/roles.js';
 
 // Things the store needs in order to work, created once if they are missing.
 export const ensureDefaults = async () => {
   await getSettings();
+
+  // Verify SMTP connection in background without blocking startup
+  verifyConnection().catch(() => {});
 
   // Resume any campaigns that were interrupted mid-send on server restart
   await resumeSendingCampaigns().catch((err) => {
