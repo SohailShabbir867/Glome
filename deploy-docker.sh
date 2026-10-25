@@ -14,11 +14,13 @@ BOLD="\033[1m"
 GREEN="\033[0;32m"
 CYAN="\033[0;36m"
 YELLOW="\033[1;33m"
+RED="\033[0;31m"
 RESET="\033[0m"
 
 log_info()    { echo -e "${CYAN}[INFO]${RESET} $*"; }
 log_success() { echo -e "${GREEN}[SUCCESS]${RESET} ${BOLD}$*${RESET}"; }
 log_warn()    { echo -e "${YELLOW}[WARN]${RESET} $*"; }
+log_error()   { echo -e "${RED}[ERROR]${RESET} ${BOLD}$*${RESET}" >&2; }
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
@@ -35,8 +37,36 @@ log_success "Repository up to date."
 
 # 2. Setup .env
 if [ ! -f ".env" ]; then
+  log_info "Creating .env from .env.docker.example with generated secrets..."
   cp .env.docker.example .env
-  log_info "Created .env from .env.docker.example"
+  ACCESS_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+  REFRESH_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+  MONGO_PASSWORD=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+
+  sed -i "s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=${ACCESS_SECRET}|" .env
+  sed -i "s|^JWT_REFRESH_SECRET=.*|JWT_REFRESH_SECRET=${REFRESH_SECRET}|" .env
+  sed -i "s|^MONGO_ROOT_PASSWORD=.*|MONGO_ROOT_PASSWORD=${MONGO_PASSWORD}|" .env
+  log_success "Generated unique cryptographic secrets for JWT and MongoDB."
+fi
+
+# 3. Validate production requirements early
+set +e
+source .env 2>/dev/null
+set -e
+
+if [ -z "${MONGO_ROOT_PASSWORD:-}" ]; then
+  log_error "MONGO_ROOT_PASSWORD is empty in .env. Compose will fail without it."
+  exit 1
+fi
+
+if [ -z "${CLIENT_URL:-}" ] || [ -z "${APP_URL:-}" ]; then
+  log_error "CLIENT_URL and APP_URL must be configured in .env."
+  exit 1
+fi
+
+if [ -z "${SMTP_HOST:-}" ] || [ -z "${SMTP_USER:-}" ] || [ -z "${SMTP_PASS:-}" ]; then
+  log_error "Production requires valid SMTP credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) in .env."
+  exit 1
 fi
 
 # 3. Build & Launch Containers

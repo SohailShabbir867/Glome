@@ -26,7 +26,7 @@ services:
     container_name: glome-server
     restart: unless-stopped
     ports:
-      - "${SERVER_HOST_PORT:-5007}:5000"
+      - "127.0.0.1:${SERVER_HOST_PORT:-5007}:5000"
     environment:
       - NODE_ENV=production
       - PORT=5000

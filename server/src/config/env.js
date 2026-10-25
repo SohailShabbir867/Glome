@@ -65,7 +65,7 @@ export const allowedClientOrigins = Array.from(
 );
 
 if (isProduction) {
-  if (/change-me|glome_prod_access_secret|glome_prod_refresh_secret|super_secure/i.test(`${env.JWT_ACCESS_SECRET}${env.JWT_REFRESH_SECRET}`)) {
+  if (/change-me|glome_prod_access_secret|glome_prod_refresh_secret|glome_production_access|glome_production_refresh|super_secure/i.test(`${env.JWT_ACCESS_SECRET}${env.JWT_REFRESH_SECRET}`)) {
     console.error('Refusing to start in production with example or default JWT secrets.');
     process.exit(1);
   }

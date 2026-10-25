@@ -12,16 +12,19 @@ git fetch origin main
 git reset --hard origin/main
 
 # 2. Environment files
-if [ ! -f "server/.env" ]; then
-  mkdir -p server
+if [ ! -f ".env" ]; then
+  echo "Generating initial production .env secrets..."
   ACCESS_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
   REFRESH_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
-  cat > server/.env <<EOF
+  MONGO_PASSWORD=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+  cat > .env <<EOF
 NODE_ENV=production
 PORT=5007
 CLIENT_URL=https://glome.deveolpersohail.online
 APP_URL=https://glome.deveolpersohail.online
-MONGO_URI=mongodb://127.0.0.1:27019/glome
+MONGO_ROOT_USER=glome_admin
+MONGO_ROOT_PASSWORD=${MONGO_PASSWORD}
+MONGO_URI=mongodb://glome_admin:${MONGO_PASSWORD}@127.0.0.1:27019/glome?authSource=admin
 JWT_ACCESS_SECRET=${ACCESS_SECRET}
 JWT_REFRESH_SECRET=${REFRESH_SECRET}
 JWT_ACCESS_EXPIRES=15m
@@ -35,14 +38,37 @@ EMAIL_FROM="Glome <orders@glome.deveolpersohail.online>"
 EOF
 fi
 
+# Keep server/.env in sync for direct node execution
+mkdir -p server client
+cp .env server/.env 2>/dev/null || true
+
+# Check production environment variables early
+set +e
+source .env 2>/dev/null
+set -e
+
+if [ -z "${SMTP_HOST:-}" ] || [ -z "${SMTP_USER:-}" ] || [ -z "${SMTP_PASS:-}" ]; then
+  echo "--------------------------------------------------------------------------------" >&2
+  echo "ERROR: Production deployment halted. Missing SMTP configuration." >&2
+  echo "Please edit .env and configure valid SMTP_HOST, SMTP_USER, and SMTP_PASS." >&2
+  echo "--------------------------------------------------------------------------------" >&2
+  exit 1
+fi
+
+if [ -z "${CLIENT_URL:-}" ] || [ -z "${APP_URL:-}" ]; then
+  echo "ERROR: CLIENT_URL and APP_URL must be configured in .env." >&2
+  exit 1
+fi
+
 if [ ! -f "client/.env" ]; then
-  mkdir -p client
   echo "VITE_API_URL=/api/v1" > client/.env
 fi
 
-# 3. MongoDB in Docker (Port 27019)
+# 3. MongoDB in Docker (Port 27019, bound to 127.0.0.1 with auth)
 echo "[2/6] Checking MongoDB container..."
 if ! docker ps --filter "name=glome-mongo" --filter "status=running" | grep -q glome-mongo; then
+  MONGO_ROOT_USER="${MONGO_ROOT_USER:-glome_admin}" \
+  MONGO_ROOT_PASSWORD="${MONGO_ROOT_PASSWORD}" \
   docker compose -f docker-compose.db.yml up -d mongo
 fi
 
