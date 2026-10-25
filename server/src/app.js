@@ -75,6 +75,7 @@ app.use(
 
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use('/api/v1', routes);
+app.use('/v1', routes);
 
 app.use(notFound);
 app.use(errorHandler);

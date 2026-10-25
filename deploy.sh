@@ -154,6 +154,79 @@ if [ -d "$(dirname "$WEB_ROOT")" ] || [ -d "$WEB_ROOT" ]; then
 fi
 
 if command -v nginx >/dev/null 2>&1; then
+  # Ensure Nginx proxies /api/, /uploads/, and /socket.io/ to port 5007
+  if ! grep -rq "proxy_pass.*5007/api" /etc/nginx/ 2>/dev/null; then
+    echo "Checking Nginx reverse proxy configuration for /api/ on port 5007..."
+    CONF_FILE=""
+    for f in /etc/nginx/sites-available/glome.conf /etc/nginx/sites-available/default /etc/nginx/conf.d/glome.conf; do
+      if [ -f "$f" ]; then
+        CONF_FILE="$f"
+        break
+      fi
+    done
+    if [ -z "$CONF_FILE" ]; then
+      CONF_FILE=$(grep -l "glome.deveolpersohail.online" /etc/nginx/sites-enabled/* 2>/dev/null | head -n 1 || true)
+    fi
+
+    if [ -n "$CONF_FILE" ] && [ -f "$CONF_FILE" ]; then
+      sudo cp "$CONF_FILE" "${CONF_FILE}.bak" 2>/dev/null || true
+      sudo node -e "
+const fs = require('fs');
+const file = process.argv[1];
+let content = fs.readFileSync(file, 'utf8');
+if (!content.includes('location /api/')) {
+  const snippet = \`
+    # API Reverse Proxy -> PM2 Node.js Backend on port 5007
+    location /api/ {
+        proxy_pass http://127.0.0.1:5007/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \\\$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \\\$host;
+        proxy_set_header X-Real-IP \\\$remote_addr;
+        proxy_set_header X-Forwarded-For \\\$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \\\$scheme;
+        proxy_connect_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    location /uploads/ {
+        proxy_pass http://127.0.0.1:5007/uploads/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \\\$host;
+        proxy_set_header X-Real-IP \\\$remote_addr;
+        proxy_set_header X-Forwarded-For \\\$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \\\$scheme;
+    }
+
+    location /socket.io/ {
+        proxy_pass http://127.0.0.1:5007/socket.io/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \\\$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \\\$host;
+        proxy_set_header X-Real-IP \\\$remote_addr;
+        proxy_set_header X-Forwarded-For \\\$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \\\$scheme;
+        proxy_buffering off;
+    }
+\`;
+  const lastBrace = content.lastIndexOf('}');
+  if (lastBrace !== -1) {
+    content = content.slice(0, lastBrace) + snippet + '\n' + content.slice(lastBrace);
+    fs.writeFileSync(file, content);
+    console.log('Injected API reverse proxy into ' + file);
+  }
+}
+" "$CONF_FILE" 2>/dev/null || true
+
+      if ! sudo nginx -t >/dev/null 2>&1; then
+        echo "Nginx syntax test failed. Restoring backup..."
+        sudo cp "${CONF_FILE}.bak" "$CONF_FILE" 2>/dev/null || true
+      fi
+    fi
+  fi
+
   sudo nginx -t >/dev/null 2>&1 && (sudo systemctl reload nginx 2>/dev/null || systemctl reload nginx 2>/dev/null || true)
 fi
 
