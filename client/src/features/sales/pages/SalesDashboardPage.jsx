@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import EcommercePerformanceChart from '@/components/dashboard/EcommercePerformanceChart';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { hasPermission, ROLE_LABELS } from '@/constants/roles';
+import { money } from '@/lib/format';
 
 // RoomBridge Exact Design Tokens
 const DK = '#012D1D';
@@ -535,7 +536,7 @@ export default function SalesDashboardPage() {
                           <span>{ord.phone}</span>
                         </div>
                       </td>
-                      <td className="py-4 font-extrabold text-gray-900">${ord.amount.toFixed(2)}</td>
+                      <td className="py-4 font-extrabold text-gray-900">{money(ord.amount)}</td>
                       <td className="py-4">
                         <span
                           className={`px-3 py-1 rounded-full border text-xs font-bold ${getBadgeStyle(
@@ -807,7 +808,7 @@ export default function SalesDashboardPage() {
                     <h4 className="font-bold text-sm text-[#14211d]">{selectedOrder.product}</h4>
                     <p className="text-gray-500">{selectedOrder.variant}</p>
                     <span className="font-extrabold text-[#012D1D]">
-                      ${selectedOrder.amount.toFixed(2)}
+                      {money(selectedOrder.amount)}
                     </span>
                   </div>
                 </div>

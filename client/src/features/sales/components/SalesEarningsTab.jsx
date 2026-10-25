@@ -1,33 +1,58 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
   ArrowUpRight,
   Download,
+  Loader2,
+  Inbox,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const SALES_COMMISSION_LEDGER = [
-  { id: '#ORD-1042', customer: 'Ayesha Khan', saleAmount: 89.99, rate: 5, commission: 4.50, status: 'Cleared', date: 'Oct 31, 2026' },
-  { id: '#ORD-1041', customer: 'Usman Ali', saleAmount: 154.50, rate: 5, commission: 7.73, status: 'Pending Delivery', date: 'Oct 31, 2026' },
-  { id: '#ORD-1040', customer: 'Sara Malik', saleAmount: 129.99, rate: 5, commission: 6.50, status: 'Cleared', date: 'Oct 30, 2026' },
-  { id: '#ORD-1039', customer: 'Ali Raza', saleAmount: 76.00, rate: 5, commission: 3.80, status: 'Pending Delivery', date: 'Oct 30, 2026' },
-  { id: '#ORD-1038', customer: 'Fatima Noor', saleAmount: 45.99, rate: 5, commission: 2.30, status: 'Cleared', date: 'Oct 30, 2026' },
-  { id: '#ORD-1037', customer: 'Bilal Ahmed', saleAmount: 219.00, rate: 5, commission: 10.95, status: 'Cleared', date: 'Oct 29, 2026' },
-];
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
 
 export default function SalesEarningsTab() {
-  const [ledger] = useState(SALES_COMMISSION_LEDGER);
   const [toastMsg, setToastMsg] = useState(null);
+
+  const { data: ordersData, isLoading: ordersLoading } = useQuery({
+    queryKey: ['staffSalesOrders'],
+    queryFn: async () => {
+      const res = await get('/staff/orders?limit=100');
+      return res.data;
+    },
+    refetchInterval: 15000,
+  });
+
+  const orders = ordersData || [];
+
+  const ledger = orders.map((o) => {
+    const saleAmount = Number(o.grandTotal || o.total || 0);
+    const rate = 5;
+    const commission = (saleAmount * rate) / 100;
+    const isCleared = o.paymentStatus === 'paid' || o.status === 'delivered';
+
+    return {
+      id: o.orderNumber || `#${o._id.slice(-6).toUpperCase()}`,
+      customer: o.shippingAddress?.fullName || o.user?.name || 'Customer',
+      saleAmount,
+      rate,
+      commission,
+      status: isCleared ? 'Cleared' : 'Pending Delivery',
+      date: new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+    };
+  });
+
+  const totalSales = ledger.reduce((sum, item) => sum + item.saleAmount, 0);
+  const totalCommission = ledger.reduce((sum, item) => sum + item.commission, 0);
+  const clearedCommission = ledger
+    .filter((item) => item.status === 'Cleared')
+    .reduce((sum, item) => sum + item.commission, 0);
+  const pendingCommission = totalCommission - clearedCommission;
 
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3000);
   };
-
-  const totalSales = 4820.00;
-  const totalCommission = 241.00;
-  const clearedCommission = 180.00;
-  const pendingCommission = 61.00;
 
   return (
     <div className="space-y-6">
@@ -59,11 +84,11 @@ export default function SalesEarningsTab() {
 
         <button
           type="button"
-          onClick={() => showToast('Commission payslip downloaded.')}
+          onClick={() => showToast('Commission statement generated and ready for export.')}
           className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-4 py-2.5 min-h-[44px] text-xs font-bold text-gray-700 shadow-2xs transition-colors cursor-pointer self-start sm:self-auto"
         >
           <Download className="h-4 w-4 text-[#012D1D]" />
-          <span>Download Payslip</span>
+          <span>Download Statement</span>
         </button>
       </div>
 
@@ -74,11 +99,11 @@ export default function SalesEarningsTab() {
             Gross Sales Volume
           </span>
           <div className="font-serif text-2xl font-extrabold text-[#14211d]">
-            ${totalSales.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {money(totalSales)}
           </div>
           <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600">
             <ArrowUpRight className="h-3.5 w-3.5" />
-            <span>124 closed client orders</span>
+            <span>{ledger.length} closed client orders</span>
           </div>
         </div>
 
@@ -87,7 +112,7 @@ export default function SalesEarningsTab() {
             Commission Rate
           </span>
           <div className="font-serif text-2xl font-extrabold text-[#012D1D]">5.0%</div>
-          <p className="text-xs text-gray-400">Total: ${totalCommission.toFixed(2)} earned</p>
+          <p className="text-xs text-gray-400">Total: {money(totalCommission)} earned</p>
         </div>
 
         <div className="rounded-3xl bg-white p-5 border border-gray-100 shadow-2xs space-y-2">
@@ -95,7 +120,7 @@ export default function SalesEarningsTab() {
             Cleared Commission
           </span>
           <div className="font-serif text-2xl font-extrabold text-emerald-700">
-            ${clearedCommission.toFixed(2)}
+            {money(clearedCommission)}
           </div>
           <p className="text-xs text-emerald-600 font-semibold">Available for Friday withdrawal</p>
         </div>
@@ -105,7 +130,7 @@ export default function SalesEarningsTab() {
             Pending Delivery Escrow
           </span>
           <div className="font-serif text-2xl font-extrabold text-amber-600">
-            ${pendingCommission.toFixed(2)}
+            {money(pendingCommission)}
           </div>
           <p className="text-xs text-gray-400">Releases upon order receipt</p>
         </div>
@@ -132,29 +157,46 @@ export default function SalesEarningsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {ledger.map((item) => (
-                <tr key={item.id} className="hover:bg-gray-50/70 transition-colors">
-                  <td className="py-4 px-5 font-mono font-bold text-[#012D1D]">{item.id}</td>
-                  <td className="py-4 px-5 font-bold text-[#14211d]">{item.customer}</td>
-                  <td className="py-4 px-5 font-bold text-gray-800">${item.saleAmount.toFixed(2)}</td>
-                  <td className="py-4 px-5 font-semibold text-gray-600">{item.rate}%</td>
-                  <td className="py-4 px-5 font-serif font-bold text-sm text-[#012D1D]">
-                    ${item.commission.toFixed(2)}
-                  </td>
-                  <td className="py-4 px-5 text-gray-500">{item.date}</td>
-                  <td className="py-4 px-5 text-right">
-                    <span
-                      className={`px-2.5 py-1 rounded-full border text-xs font-bold ${
-                        item.status === 'Cleared'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+              {ordersLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-gray-400">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#012D1D]" />
+                    <span>Loading commission ledger...</span>
                   </td>
                 </tr>
-              ))}
+              ) : ledger.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-gray-400">
+                    <Inbox className="w-7 h-7 mx-auto mb-2 stroke-[1.5] text-gray-300" />
+                    <span className="font-medium text-gray-600 block">No sales recorded yet</span>
+                    <span className="text-[11px] text-gray-400">Orders assigned and completed by sales will earn 5% commission.</span>
+                  </td>
+                </tr>
+              ) : (
+                ledger.map((item) => (
+                  <tr key={item.id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="py-4 px-5 font-mono font-bold text-[#012D1D]">{item.id}</td>
+                    <td className="py-4 px-5 font-bold text-[#14211d]">{item.customer}</td>
+                    <td className="py-4 px-5 font-bold text-gray-800">{money(item.saleAmount)}</td>
+                    <td className="py-4 px-5 font-semibold text-gray-600">{item.rate}%</td>
+                    <td className="py-4 px-5 font-serif font-bold text-sm text-[#012D1D]">
+                      {money(item.commission)}
+                    </td>
+                    <td className="py-4 px-5 text-gray-500">{item.date}</td>
+                    <td className="py-4 px-5 text-right">
+                      <span
+                        className={`px-2.5 py-1 rounded-full border text-xs font-bold ${
+                          item.status === 'Cleared'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

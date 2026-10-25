@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
   Filter,
@@ -13,6 +14,8 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { get, post } from '@/lib/api';
+import { money } from '@/lib/format';
 
 const INITIAL_ORDERS = [
   {
@@ -103,21 +106,74 @@ const INITIAL_ORDERS = [
 ];
 
 export default function AdminOrdersTab() {
-  const [orders, setOrders] = useState(INITIAL_ORDERS);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
+  const [localStatusMap, setLocalStatusMap] = useState({});
+
+  const { data: serverOrders } = useQuery({
+    queryKey: ['staffAdminOrders'],
+    queryFn: async () => {
+      const res = await get('/staff/orders?limit=100');
+      return res.data;
+    },
+    refetchInterval: 15000,
+  });
+
+  const orders = (serverOrders && serverOrders.length > 0)
+    ? serverOrders.map((o) => {
+        const methodLabels = {
+          cod: 'Cash on Delivery',
+          bank_transfer: 'Bank Transfer',
+          card: 'Credit Card',
+        };
+        const rawStatus = localStatusMap[o._id] || o.status || 'pending';
+        const statusDisplay = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1);
+        return {
+          id: o.orderNumber || `#${o._id.slice(-6).toUpperCase()}`,
+          rawId: o._id,
+          customer: o.shippingAddress?.fullName || o.user?.name || 'Customer',
+          email: o.shippingAddress?.email || o.user?.email || 'N/A',
+          phone: o.shippingAddress?.phone || 'N/A',
+          address: [o.shippingAddress?.street, o.shippingAddress?.city, o.shippingAddress?.state].filter(Boolean).join(', ') || 'Standard Delivery Address',
+          amount: Number(o.grandTotal || o.total || 0),
+          status: statusDisplay,
+          payment: methodLabels[o.paymentMethod] || o.paymentMethod || 'Online Paid',
+          date: new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+          items: (o.items || []).map((it) => ({
+            name: it.product?.name || it.name || 'Footwear Item',
+            size: it.selectedSize || 'Standard',
+            color: it.selectedColor || 'Standard',
+            price: Number(it.price || 0),
+            qty: it.quantity || 1,
+            image: it.product?.images?.[0] || it.image || '/images/hero-fashion-rack.jpg',
+          })),
+        };
+      })
+    : INITIAL_ORDERS.map((o) => ({
+        ...o,
+        status: localStatusMap[o.id] || o.status,
+      }));
 
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const handleStatusChange = (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((ord) => (ord.id === orderId ? { ...ord, status: newStatus } : ord))
-    );
+  const handleStatusChange = async (orderId, newStatus) => {
+    const target = orders.find((o) => o.id === orderId);
+    if (target?.rawId) {
+      try {
+        await post(`/staff/orders/${target.rawId}/status`, { status: newStatus.toLowerCase() });
+        queryClient.invalidateQueries({ queryKey: ['staffAdminOrders'] });
+      } catch (err) {
+        showToast(err?.message || 'Failed to update order status');
+        return;
+      }
+    }
+    setLocalStatusMap((prev) => ({ ...prev, [target?.rawId || orderId]: newStatus.toLowerCase() }));
     if (selectedOrder && selectedOrder.id === orderId) {
       setSelectedOrder((prev) => ({ ...prev, status: newStatus }));
     }
@@ -281,7 +337,7 @@ export default function AdminOrdersTab() {
                         {ord.items.length} {ord.items.length > 1 ? 'items' : 'item'}
                       </span>
                     </td>
-                    <td className="py-4 px-5 font-bold text-[#14211d]">${ord.amount.toFixed(2)}</td>
+                    <td className="py-4 px-5 font-bold text-[#14211d]">{money(ord.amount)}</td>
                     <td className="py-4 px-5">
                       <span className={`px-2.5 py-1 rounded-full border text-xs font-bold ${getStatusBadge(ord.status)}`}>
                         {ord.status}
@@ -417,7 +473,7 @@ export default function AdminOrdersTab() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-xs text-[#14211d]">${item.price.toFixed(2)}</div>
+                        <div className="font-bold text-xs text-[#14211d]">{money(item.price)}</div>
                         <div className="text-xs text-gray-400">Qty: {item.qty}</div>
                       </div>
                     </div>
@@ -430,7 +486,7 @@ export default function AdminOrdersTab() {
                 <div>
                   <span className="text-xs text-gray-500">Total Invoice Amount:</span>
                   <div className="font-serif text-2xl font-extrabold text-[#012D1D]">
-                    ${selectedOrder.amount.toFixed(2)}
+                    {money(selectedOrder.amount)}
                   </div>
                 </div>
                 <button

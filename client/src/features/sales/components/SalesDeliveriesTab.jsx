@@ -1,48 +1,15 @@
 import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Search,
+  Loader2,
+  Inbox,
+  Truck,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const DELIVERIES_LIST = [
-  {
-    id: '#ORD-1039',
-    customer: 'Ali Raza',
-    phone: '+92 303 1122334',
-    address: 'Sector C, Bahria Town, Rawalpindi',
-    courier: 'TCS Express',
-    trackingNumber: 'TCS-7718294',
-    eta: 'Today, 04:00 PM',
-    status: 'Out for Delivery',
-    itemsCount: 1,
-    amount: 76.00,
-  },
-  {
-    id: '#ORD-1040',
-    customer: 'Sara Malik',
-    phone: '+92 302 4567890',
-    address: 'House 12, DHA Phase 5, Karachi',
-    courier: 'Leopards Courier',
-    trackingNumber: 'LEO-9918231',
-    eta: 'Tomorrow Morning',
-    status: 'In Transit',
-    itemsCount: 1,
-    amount: 129.99,
-  },
-  {
-    id: '#ORD-1038',
-    customer: 'Fatima Noor',
-    phone: '+92 304 9988776',
-    address: 'Cantt Avenue, Peshawar, KPK',
-    courier: 'Glome Direct Fleet',
-    trackingNumber: 'GLM-44102',
-    eta: 'Oct 30, 02:30 PM',
-    status: 'Delivered',
-    itemsCount: 1,
-    amount: 45.99,
-  },
-];
+import { get, post } from '@/lib/api';
+import { toast } from 'sonner';
 
 // RoomBridge Exact Design Tokens
 const DK = '#012D1D';
@@ -52,20 +19,69 @@ const CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 export default function SalesDeliveriesTab() {
-  const [deliveries, setDeliveries] = useState(DELIVERIES_LIST);
   const [search, setSearch] = useState('');
   const [toastMsg, setToastMsg] = useState(null);
+  const queryClient = useQueryClient();
+
+  const { data: ordersData, isLoading } = useQuery({
+    queryKey: ['staffDeliveryOrders'],
+    queryFn: async () => {
+      const res = await get('/staff/orders?limit=50');
+      return res.data;
+    },
+    refetchInterval: 15000,
+  });
+
+  const orders = ordersData || [];
+
+  const deliveryOrders = orders.filter((o) =>
+    ['shipped', 'out_for_delivery', 'delivered'].includes(o.status)
+  );
+
+  const deliveries = deliveryOrders.map((o) => {
+    const statusMap = {
+      shipped: 'In Transit',
+      out_for_delivery: 'Out for Delivery',
+      delivered: 'Delivered',
+    };
+
+    return {
+      id: o.orderNumber || `#${o._id.slice(-6).toUpperCase()}`,
+      rawId: o._id,
+      customer: o.shippingAddress?.fullName || o.user?.name || 'Customer',
+      phone: o.shippingAddress?.phone || 'On File',
+      address: [o.shippingAddress?.street, o.shippingAddress?.city].filter(Boolean).join(', ') || 'Standard Destination',
+      courier: o.shippingAddress?.city?.toLowerCase() === 'lahore' ? 'Glome Express Concierge' : 'TCS Priority Express',
+      trackingNumber: `GLM-${o._id.slice(-6).toUpperCase()}`,
+      eta: o.status === 'delivered' ? 'Completed' : 'Today by 6:00 PM',
+      status: statusMap[o.status] || o.status,
+      itemsCount: o.items?.length || 1,
+      amount: Number(o.grandTotal || o.total || 0),
+    };
+  });
+
+  const deliveryMutation = useMutation({
+    mutationFn: async (orderId) => {
+      const res = await post(`/staff/orders/${orderId}/status`, { status: 'delivered' });
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['staffDeliveryOrders'] });
+      toast.success('Order marked as delivered to customer');
+    },
+    onError: (err) => {
+      toast.error(err?.message || 'Could not update delivery status');
+    },
+  });
 
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const handleMarkDelivered = (id) => {
-    setDeliveries((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status: 'Delivered' } : d))
-    );
-    showToast(`Order ${id} confirmed delivered to client!`);
+  const handleMarkDelivered = (rawId, orderNumber) => {
+    deliveryMutation.mutate(rawId);
+    showToast(`Order ${orderNumber} confirmed delivered to client!`);
   };
 
   const filteredDeliveries = deliveries.filter(
@@ -141,54 +157,72 @@ export default function SalesDeliveriesTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredDeliveries.map((d) => (
-                <tr key={d.id} className="hover:bg-stone-50/70 transition-colors">
-                  <td className="py-4 px-5 font-mono font-bold" style={{ color: DK }}>{d.id}</td>
-                  <td className="py-4 px-5">
-                    <div className="font-bold" style={{ color: DK }}>{d.customer}</div>
-                    <div className="text-gray-400">{d.phone}</div>
-                  </td>
-                  <td className="py-4 px-5">
-                    <div className="font-bold" style={{ color: DK }}>{d.courier}</div>
-                    <div className="font-mono font-bold" style={{ color: BTN }}>{d.trackingNumber}</div>
-                  </td>
-                  <td className="py-4 px-5 max-w-[200px] truncate text-gray-600">
-                    {d.address}
-                  </td>
-                  <td className="py-4 px-5 font-medium text-gray-700">{d.eta}</td>
-                  <td className="py-4 px-5">
-                    <span
-                      className={`px-2.5 py-1 rounded-full border text-xs font-bold ${
-                        d.status === 'Delivered'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : d.status === 'Out for Delivery'
-                          ? 'bg-purple-50 text-purple-700 border-purple-200'
-                          : 'bg-blue-50 text-blue-700 border-blue-200'
-                      }`}
-                    >
-                      {d.status}
-                    </span>
-                  </td>
-                  <td className="py-4 px-5 text-right">
-                    {d.status !== 'Delivered' ? (
-                      <button
-                        type="button"
-                        onClick={() => handleMarkDelivered(d.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[44px] rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-90 cursor-pointer transition-all"
-                        style={{ backgroundColor: DK }}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" style={{ color: ACC }} />
-                        <span>Confirm Receipt</span>
-                      </button>
-                    ) : (
-                      <span className="text-emerald-700 font-bold text-xs flex items-center justify-end gap-1">
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>Completed</span>
-                      </span>
-                    )}
+              {isLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-gray-400">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" style={{ color: DK }} />
+                    <span>Loading active dispatches and courier tracking...</span>
                   </td>
                 </tr>
-              ))}
+              ) : filteredDeliveries.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-gray-400">
+                    <Inbox className="w-8 h-8 mx-auto mb-2 stroke-[1.5] text-gray-300" />
+                    <span className="font-semibold text-gray-600 block">No Active Dispatches</span>
+                    <span className="text-[11px] text-gray-400">Orders marked shipped or out for delivery will be tracked here.</span>
+                  </td>
+                </tr>
+              ) : (
+                filteredDeliveries.map((d) => (
+                  <tr key={d.id} className="hover:bg-stone-50/70 transition-colors">
+                    <td className="py-4 px-5 font-mono font-bold" style={{ color: DK }}>{d.id}</td>
+                    <td className="py-4 px-5">
+                      <div className="font-bold" style={{ color: DK }}>{d.customer}</div>
+                      <div className="text-gray-400">{d.phone}</div>
+                    </td>
+                    <td className="py-4 px-5">
+                      <div className="font-bold" style={{ color: DK }}>{d.courier}</div>
+                      <div className="font-mono font-bold" style={{ color: BTN }}>{d.trackingNumber}</div>
+                    </td>
+                    <td className="py-4 px-5 max-w-[200px] truncate text-gray-600">
+                      {d.address}
+                    </td>
+                    <td className="py-4 px-5 font-medium text-gray-700">{d.eta}</td>
+                    <td className="py-4 px-5">
+                      <span
+                        className={`px-2.5 py-1 rounded-full border text-xs font-bold ${
+                          d.status === 'Delivered'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : d.status === 'Out for Delivery'
+                            ? 'bg-purple-50 text-purple-700 border-purple-200'
+                            : 'bg-blue-50 text-blue-700 border-blue-200'
+                        }`}
+                      >
+                        {d.status}
+                      </span>
+                    </td>
+                    <td className="py-4 px-5 text-right">
+                      {d.status !== 'Delivered' ? (
+                        <button
+                          type="button"
+                          disabled={deliveryMutation.isPending}
+                          onClick={() => handleMarkDelivered(d.rawId, d.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[44px] rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-90 cursor-pointer transition-all disabled:opacity-50"
+                          style={{ backgroundColor: DK }}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" style={{ color: ACC }} />
+                          <span>Confirm Receipt</span>
+                        </button>
+                      ) : (
+                        <span className="text-emerald-700 font-bold text-xs flex items-center justify-end gap-1">
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>Completed</span>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

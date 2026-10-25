@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Search,
   Filter,
@@ -9,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
 
 const INITIAL_CUSTOMERS = [
   {
@@ -86,10 +89,41 @@ const INITIAL_CUSTOMERS = [
 ];
 
 export default function AdminCustomersTab() {
-  const [customers] = useState(INITIAL_CUSTOMERS);
   const [search, setSearch] = useState('');
   const [filterTag, setFilterTag] = useState('All');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+
+  const { data: serverData } = useQuery({
+    queryKey: ['staffCustomersList'],
+    queryFn: async () => {
+      const res = await get('/staff/customers?limit=100');
+      return res.data;
+    },
+    refetchInterval: 20000,
+  });
+
+  const customers = (serverData?.items && serverData.items.length > 0)
+    ? serverData.items.map((u) => {
+        const initials = (u.name || 'C')
+          .split(' ')
+          .map((n) => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2);
+        return {
+          id: u._id,
+          name: u.name,
+          email: u.email,
+          phone: u.phone || 'N/A',
+          city: 'Registered Client',
+          totalOrders: u.stats?.orderCount || 0,
+          totalSpent: Number(u.stats?.totalSpent || 0),
+          status: (u.stats?.totalSpent >= 300) ? 'VIP' : (u.status === 'active' ? 'Active' : 'New'),
+          lastActive: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Recent',
+          avatar: initials,
+        };
+      })
+    : INITIAL_CUSTOMERS;
 
   const filteredCustomers = customers.filter((cust) => {
     const matchesSearch =
@@ -210,7 +244,7 @@ export default function AdminCustomersTab() {
                     </span>
                   </td>
                   <td className="py-4 px-5 font-bold text-[#012D1D]">
-                    ${cust.totalSpent.toFixed(2)}
+                    {money(cust.totalSpent)}
                   </td>
                   <td className="py-4 px-5">
                     <span
@@ -308,7 +342,7 @@ export default function AdminCustomersTab() {
                   <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-100">
                     <span className="text-gray-500 block">Lifetime Purchases</span>
                     <span className="font-serif text-xl font-bold text-[#012D1D]">
-                      ${selectedCustomer.totalSpent.toFixed(2)}
+                      {money(selectedCustomer.totalSpent)}
                     </span>
                   </div>
                 </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Plus,
   Search,
@@ -8,6 +9,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { get, post, del } from '@/lib/api';
+import { money } from '@/lib/format';
 
 const INITIAL_COUPONS = [
   {
@@ -73,10 +76,36 @@ const INITIAL_COUPONS = [
 ];
 
 export default function AdminDiscountsTab() {
-  const [coupons, setCoupons] = useState(INITIAL_COUPONS);
+  const queryClient = useQueryClient();
+  const [localCoupons, setLocalCoupons] = useState(INITIAL_COUPONS);
   const [search, setSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
+
+  const { data: serverCoupons } = useQuery({
+    queryKey: ['staffCouponsList'],
+    queryFn: async () => {
+      const res = await get('/staff/coupons');
+      return res.data;
+    },
+    refetchInterval: 20000,
+  });
+
+  const coupons = (serverCoupons && serverCoupons.length > 0)
+    ? serverCoupons.map((c) => ({
+        id: c._id,
+        rawId: c._id,
+        code: c.code,
+        type: c.type === 'percent' ? 'Percentage' : 'Fixed Amount',
+        value: c.value,
+        minSpend: Number(c.minOrderAmount || 0),
+        uses: c.usedCount || 0,
+        maxUses: c.usageLimit || 1000,
+        status: !c.isActive ? 'Inactive' : (c.expiresAt && new Date(c.expiresAt) < new Date()) ? 'Expired' : 'Active',
+        expiry: c.expiresAt ? new Date(c.expiresAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'No Expiry',
+        description: c.description || (c.type === 'percent' ? `${c.value}% off storewide` : `Flat ${money(c.value)} off`),
+      }))
+    : localCoupons;
 
   // New coupon form state
   const [code, setCode] = useState('');
@@ -217,11 +246,11 @@ export default function AdminDiscountsTab() {
                   </td>
                   <td className="py-4 px-5 font-bold text-[#14211d]">
                     {coupon.type === 'Percentage' && `${coupon.value}% Off`}
-                    {coupon.type === 'Fixed Amount' && `$${coupon.value} Flat Off`}
+                    {coupon.type === 'Fixed Amount' && `${money(coupon.value)} Flat Off`}
                     {coupon.type === 'Free Shipping' && 'Free Delivery'}
                   </td>
                   <td className="py-4 px-5 text-gray-700">
-                    {coupon.minSpend > 0 ? `$${coupon.minSpend.toFixed(2)}` : 'No minimum'}
+                    {coupon.minSpend > 0 ? money(coupon.minSpend) : 'No minimum'}
                   </td>
                   <td className="py-4 px-5">
                     <span className="font-bold text-gray-800 bg-gray-100 px-2 py-1 rounded-lg">

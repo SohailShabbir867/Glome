@@ -27,6 +27,7 @@ import {
   impersonateStaff,
 } from '@/features/auth/authSlice';
 import { get, post, put } from '@/lib/api';
+import { money } from '@/lib/format';
 
 // RoomBridge Exact Design Tokens
 const DK = '#012D1D'; // Obsidian Dark Green
@@ -384,7 +385,7 @@ export default function AdminStaffTab() {
             </div>
           </div>
           <div className="font-serif text-2xl font-extrabold" style={{ color: BTN }}>
-            ${totalCommission.toFixed(2)}
+            {money(totalCommission)}
           </div>
           <p className="text-xs text-gray-500">Tiered sales commissions</p>
         </div>
@@ -567,7 +568,7 @@ export default function AdminStaffTab() {
 
                     {/* Sales */}
                     <td className="py-4 px-5 font-bold" style={{ color: DK }}>
-                      ${member.sales.toFixed(2)}
+                      {money(member.sales)}
                     </td>
 
                     {/* Status */}

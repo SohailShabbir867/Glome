@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Plus,
   Search,
@@ -10,6 +11,8 @@ import {
   Copy,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { get, post, del } from '@/lib/api';
+import { money } from '@/lib/format';
 
 const INITIAL_PRODUCTS = [
   {
@@ -87,11 +90,37 @@ const INITIAL_PRODUCTS = [
 ];
 
 export default function AdminProductsTab() {
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const queryClient = useQueryClient();
+  const [localProducts, setLocalProducts] = useState(INITIAL_PRODUCTS);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [showAddModal, setShowAddModal] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
+
+  const { data: serverProducts } = useQuery({
+    queryKey: ['adminProductsList'],
+    queryFn: async () => {
+      const res = await get('/products?limit=100');
+      return res.data;
+    },
+    refetchInterval: 25000,
+  });
+
+  const products = (serverProducts && serverProducts.length > 0)
+    ? serverProducts.map((p) => ({
+        id: p._id,
+        rawId: p._id,
+        name: p.name,
+        sku: p.sku || `SKU-${p.slug || p._id.slice(-6).toUpperCase()}`,
+        category: p.category?.name || p.category || 'Footwear',
+        price: Number(p.price || 0),
+        originalPrice: Number(p.compareAtPrice || p.originalPrice || 0),
+        stock: Number(p.inventoryQuantity ?? p.stock ?? 25),
+        status: p.isActive !== false ? 'Active' : 'Draft',
+        sizes: (p.sizes && p.sizes.length > 0) ? p.sizes : ['40', '41', '42', '43', '44'],
+        image: p.images?.[0] || '/images/hero-fashion-rack.jpg',
+      }))
+    : localProducts;
 
   // New product form state
   const [newTitle, setNewTitle] = useState('');
@@ -274,10 +303,10 @@ export default function AdminProductsTab() {
                     </span>
                   </td>
                   <td className="py-4 px-5">
-                    <div className="font-bold text-[#14211d]">${prod.price.toFixed(2)}</div>
+                    <div className="font-bold text-[#14211d]">{money(prod.price)}</div>
                     {prod.originalPrice > prod.price && (
                       <div className="text-gray-400 line-through text-xs">
-                        ${prod.originalPrice.toFixed(2)}
+                        {money(prod.originalPrice)}
                       </div>
                     )}
                   </td>

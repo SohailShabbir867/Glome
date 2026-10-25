@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { get } from '@/lib/api';
+import { money } from '@/lib/format';
 import {
   Wallet,
   ShoppingBag,
@@ -745,7 +746,7 @@ export default function AdminDashboardPage() {
                   <tr key={ord.id} className="hover:bg-gray-50/60 transition-colors">
                     <td className="py-3 font-mono font-bold text-[#012D1D]">{ord.id}</td>
                     <td className="py-3 font-semibold text-gray-900">{ord.customer}</td>
-                    <td className="py-3 font-bold text-gray-900">${ord.amount.toFixed(2)}</td>
+                    <td className="py-3 font-bold text-gray-900">{money(ord.amount)}</td>
                     <td className="py-3">
                       <span className={`px-2.5 py-0.5 rounded-full border text-xs font-bold ${getStatusBadge(ord.status)}`}>
                         {ord.status}

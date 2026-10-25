@@ -42,6 +42,9 @@ import {
   ROLE_LABELS,
   hasPermission,
 } from '@/constants/roles';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { get, post } from '@/lib/api';
+import { timeAgo } from '@/lib/format';
 
 export default function DashboardLayout({ title: _title }) {
   const location = useLocation();
@@ -56,6 +59,27 @@ export default function DashboardLayout({ title: _title }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const { data: notifData, refetch: refetchNotifs } = useQuery({
+    queryKey: ['staff-notifications'],
+    queryFn: async () => {
+      try {
+        const res = await get('/account/notifications');
+        return res?.data || [];
+      } catch {
+        return [];
+      }
+    },
+    refetchInterval: 30000,
+  });
+
+  const notifications = notifData || [];
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const markAllRead = useMutation({
+    mutationFn: () => post('/account/notifications/read-all'),
+    onSuccess: () => refetchNotifs(),
+  });
 
   // RoomBridge Exact Design Tokens
   const DK = '#012D1D'; // Obsidian Dark Green
@@ -382,9 +406,11 @@ export default function DashboardLayout({ title: _title }) {
                 style={{ borderColor: BORDER, backgroundColor: '#ffffff' }}
               >
                 <Bell className="h-5 w-5" style={{ color: DK }} />
-                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white shadow-2xs">
-                  {isAdmin ? '3' : '5'}
-                </span>
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold text-white shadow-2xs">
+                    {unreadCount}
+                  </span>
+                )}
               </button>
 
               <AnimatePresence>
@@ -398,26 +424,31 @@ export default function DashboardLayout({ title: _title }) {
                   >
                     <div className="px-4 pb-2 border-b flex items-center justify-between" style={{ borderColor: BORDER }}>
                       <span className="font-bold text-xs" style={{ color: DK }}>Notifications</span>
-                      <span className="text-xs font-semibold cursor-pointer" style={{ color: BTN }}>
-                        Mark all read
-                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => markAllRead.mutate()}
+                          className="text-xs font-semibold cursor-pointer"
+                          style={{ color: BTN }}
+                        >
+                          Mark all read
+                        </button>
+                      )}
                     </div>
                     <div className="divide-y max-h-64 overflow-y-auto" style={{ borderColor: BORDER }}>
-                      <div className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
-                        <div className="font-bold text-xs" style={{ color: DK }}>New Order #ORD-1042</div>
-                        <p className="text-gray-500 text-xs">Ayesha Khan placed an order for $89.99</p>
-                        <span className="text-xs text-gray-400">10 mins ago</span>
-                      </div>
-                      <div className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
-                        <div className="font-bold text-rose-600 text-xs">Low Stock Alert: Classic Loafers</div>
-                        <p className="text-gray-500 text-xs">Only 8 units left in warehouse</p>
-                        <span className="text-xs text-gray-400">1 hour ago</span>
-                      </div>
-                      <div className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
-                        <div className="font-bold text-amber-600 text-xs">Product Exchange Request</div>
-                        <p className="text-gray-500 text-xs">Sara Malik requested size change on #ORD-1040</p>
-                        <span className="text-xs text-gray-400">2 hours ago</span>
-                      </div>
+                      {notifications.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-gray-500">
+                          No notifications right now.
+                        </div>
+                      ) : (
+                        notifications.map((n) => (
+                          <div key={n._id} className="p-3 hover:bg-stone-50 transition-colors cursor-pointer">
+                            <div className="font-bold text-xs" style={{ color: DK }}>{n.title}</div>
+                            <p className="text-gray-500 text-xs mt-0.5">{n.body}</p>
+                            <span className="text-xs text-gray-400 mt-1 block">{timeAgo(n.createdAt)}</span>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </motion.div>
                 )}

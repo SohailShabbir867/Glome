@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Box,
@@ -11,6 +12,8 @@ import {
   Eye,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { get, post } from '@/lib/api';
+import { money } from '@/lib/format';
 
 const INITIAL_SALES_ORDERS = [
   {
@@ -86,11 +89,63 @@ const INITIAL_SALES_ORDERS = [
 ];
 
 export default function SalesOrdersTab() {
-  const [orders, setOrders] = useState(INITIAL_SALES_ORDERS);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
+  const [localStatusMap, setLocalStatusMap] = useState({});
+
+  const { data: serverOrders } = useQuery({
+    queryKey: ['salesStaffOrders'],
+    queryFn: async () => {
+      const res = await get('/staff/orders?limit=100');
+      return res.data;
+    },
+    refetchInterval: 15000,
+  });
+
+  const orders = (serverOrders && serverOrders.length > 0)
+    ? serverOrders.map((o) => {
+        const firstItem = o.items?.[0] || {};
+        const extraCount = (o.items?.length || 1) - 1;
+        const methodLabels = {
+          cod: 'COD',
+          bank_transfer: 'Bank Transfer',
+          card: 'Online Paid',
+        };
+        const rawStatus = localStatusMap[o._id] || o.status || 'pending';
+        const statusMapDisplay = {
+          pending: 'Pending',
+          confirmed: 'Confirmed',
+          processing: 'Packing',
+          shipped: 'Dispatched',
+          out_for_delivery: 'Dispatched',
+          delivered: 'Delivered',
+          cancelled: 'Cancelled',
+          returned: 'Returned',
+        };
+        const statusDisplay = statusMapDisplay[rawStatus] || (rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1));
+        return {
+          id: o.orderNumber || `#${o._id.slice(-6).toUpperCase()}`,
+          rawId: o._id,
+          product: firstItem.product?.name || firstItem.name || 'Glome Footwear',
+          variant: extraCount > 0 ? `${firstItem.selectedSize || 'Standard'} (+${extraCount} more items)` : (firstItem.selectedSize || 'Standard Size'),
+          image: firstItem.product?.images?.[0] || firstItem.image || '/images/hero-fashion-rack.jpg',
+          customer: o.shippingAddress?.fullName || o.user?.name || 'Customer',
+          phone: o.shippingAddress?.phone || 'N/A',
+          address: [o.shippingAddress?.street, o.shippingAddress?.city, o.shippingAddress?.state].filter(Boolean).join(', ') || 'Standard Delivery Address',
+          amount: Number(o.grandTotal || o.total || 0),
+          status: statusDisplay,
+          payment: methodLabels[o.paymentMethod] || o.paymentMethod || 'Online Paid',
+          date: new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+          notes: o.customerNotes || 'Verified customer order.',
+        };
+      })
+    : INITIAL_SALES_ORDERS.map((o) => ({
+        ...o,
+        status: localStatusMap[o.id] || o.status,
+      }));
 
   const showToast = (msg) => {
     setToastMsg(msg);
@@ -99,10 +154,25 @@ export default function SalesOrdersTab() {
 
   // Workflow transition
   // Pending -> Confirmed -> Packing -> Dispatched -> Delivered
-  const handleAdvanceStatus = (orderId, nextStatus) => {
-    setOrders((prev) =>
-      prev.map((ord) => (ord.id === orderId ? { ...ord, status: nextStatus } : ord))
-    );
+  const handleAdvanceStatus = async (orderId, nextStatus) => {
+    const target = orders.find((o) => o.id === orderId);
+    const backendStatusMap = {
+      'Confirmed': 'confirmed',
+      'Packing': 'processing',
+      'Dispatched': 'shipped',
+      'Delivered': 'delivered',
+    };
+    const mapped = backendStatusMap[nextStatus] || nextStatus.toLowerCase();
+    if (target?.rawId) {
+      try {
+        await post(`/staff/orders/${target.rawId}/status`, { status: mapped });
+        queryClient.invalidateQueries({ queryKey: ['salesStaffOrders'] });
+      } catch (err) {
+        showToast(err?.message || 'Failed to update order status');
+        return;
+      }
+    }
+    setLocalStatusMap((prev) => ({ ...prev, [target?.rawId || orderId]: mapped }));
     if (selectedOrder && selectedOrder.id === orderId) {
       setSelectedOrder((prev) => ({ ...prev, status: nextStatus }));
     }
@@ -296,7 +366,7 @@ export default function SalesOrdersTab() {
                     {ord.address}
                   </td>
                   <td className="py-4 px-5">
-                    <div className="font-bold text-[#14211d]">${ord.amount.toFixed(2)}</div>
+                    <div className="font-bold text-[#14211d]">{money(ord.amount)}</div>
                     <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-semibold text-xs">
                       {ord.payment}
                     </span>
@@ -426,7 +496,7 @@ export default function SalesOrdersTab() {
                     <h4 className="font-bold text-sm text-[#14211d]">{selectedOrder.product}</h4>
                     <p className="text-xs text-gray-500">{selectedOrder.variant}</p>
                     <div className="font-bold text-xs text-[#012D1D] mt-0.5">
-                      ${selectedOrder.amount.toFixed(2)} • {selectedOrder.payment}
+                      {money(selectedOrder.amount)} • {selectedOrder.payment}
                     </div>
                   </div>
                 </div>

@@ -1,87 +1,64 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Search,
   Filter,
   Eye,
   X,
   FileCheck,
+  Loader2,
+  Inbox,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const INITIAL_TRANSACTIONS = [
-  {
-    id: 'TXN-9042',
-    orderId: '#ORD-1042',
-    customer: 'Ayesha Khan',
-    gateway: 'Visa Credit Card',
-    amount: 89.99,
-    fee: 2.15,
-    net: 87.84,
-    status: 'Completed',
-    date: 'Oct 31, 2026, 10:14 AM',
-  },
-  {
-    id: 'TXN-9041',
-    orderId: '#ORD-1041',
-    customer: 'Usman Ali',
-    gateway: 'Cash On Delivery (COD)',
-    amount: 154.50,
-    fee: 0.00,
-    net: 154.50,
-    status: 'Pending Collection',
-    date: 'Oct 31, 2026, 09:25 AM',
-  },
-  {
-    id: 'TXN-9040',
-    orderId: '#ORD-1040',
-    customer: 'Sara Malik',
-    gateway: 'Mastercard Debit',
-    amount: 129.99,
-    fee: 3.12,
-    net: 126.87,
-    status: 'Completed',
-    date: 'Oct 30, 2026, 04:45 PM',
-  },
-  {
-    id: 'TXN-9039',
-    orderId: '#ORD-1039',
-    customer: 'Ali Raza',
-    gateway: 'Cash On Delivery (COD)',
-    amount: 76.00,
-    fee: 0.00,
-    net: 76.00,
-    status: 'Pending Collection',
-    date: 'Oct 30, 2026, 02:18 PM',
-  },
-  {
-    id: 'TXN-9038',
-    orderId: '#ORD-1038',
-    customer: 'Fatima Noor',
-    gateway: 'EasyPaisa Wallet',
-    amount: 45.99,
-    fee: 0.90,
-    net: 45.09,
-    status: 'Completed',
-    date: 'Oct 30, 2026, 11:05 AM',
-  },
-  {
-    id: 'TXN-9037',
-    orderId: '#ORD-1037',
-    customer: 'Bilal Ahmed',
-    gateway: 'Visa Credit Card',
-    amount: 219.00,
-    fee: 5.25,
-    net: 213.75,
-    status: 'Completed',
-    date: 'Oct 29, 2026, 06:30 PM',
-  },
-];
+import { get } from '@/lib/api';
+import { money } from '@/lib/format';
 
 export default function AdminPaymentsTab() {
-  const [transactions] = useState(INITIAL_TRANSACTIONS);
   const [search, setSearch] = useState('');
   const [gatewayFilter, setGatewayFilter] = useState('All');
   const [selectedTxn, setSelectedTxn] = useState(null);
+
+  const { data: ordersData, isLoading } = useQuery({
+    queryKey: ['staffOrdersPayments'],
+    queryFn: async () => {
+      const res = await get('/staff/orders?limit=100');
+      return res.data;
+    },
+    refetchInterval: 15000,
+  });
+
+  const orders = ordersData || [];
+
+  const transactions = orders.map((o) => {
+    const isPaid = o.paymentStatus === 'paid';
+    const methodLabels = {
+      cod: 'Cash On Delivery (COD)',
+      bank_transfer: 'Direct Bank Transfer',
+      card: 'Credit / Debit Card',
+    };
+    const gateway = methodLabels[o.paymentMethod] || o.paymentMethod || 'Standard Gateway';
+    const gross = Number(o.grandTotal || o.total || 0);
+    const fee = isPaid && o.paymentMethod === 'card' ? gross * 0.025 : 0;
+    const net = gross - fee;
+
+    return {
+      id: `TXN-${o._id.slice(-6).toUpperCase()}`,
+      orderId: o.orderNumber || `#${o._id.slice(-6).toUpperCase()}`,
+      customer: o.shippingAddress?.fullName || o.user?.name || 'Customer',
+      gateway,
+      amount: gross,
+      fee,
+      net,
+      status: isPaid ? 'Completed' : 'Pending Collection',
+      date: new Date(o.createdAt).toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+  });
 
   const filteredTransactions = transactions.filter((txn) => {
     const matchesSearch =
@@ -100,6 +77,10 @@ export default function AdminPaymentsTab() {
   const totalPending = transactions
     .filter((t) => t.status.includes('Pending'))
     .reduce((acc, curr) => acc + curr.amount, 0);
+
+  const totalFees = transactions
+    .filter((t) => t.status === 'Completed')
+    .reduce((acc, curr) => acc + curr.fee, 0);
 
   return (
     <div className="space-y-6">
@@ -120,7 +101,7 @@ export default function AdminPaymentsTab() {
             Total Settled Online
           </span>
           <div className="font-serif text-2xl font-extrabold text-[#012D1D]">
-            ${totalSettled.toFixed(2)}
+            {money(totalSettled)}
           </div>
           <p className="text-xs text-emerald-600 font-semibold">Directly deposited to merchant account</p>
         </div>
@@ -130,7 +111,7 @@ export default function AdminPaymentsTab() {
             Pending COD in Courier Escrow
           </span>
           <div className="font-serif text-2xl font-extrabold text-amber-600">
-            ${totalPending.toFixed(2)}
+            {money(totalPending)}
           </div>
           <p className="text-xs text-gray-400">To be remitted upon delivery confirmation</p>
         </div>
@@ -139,7 +120,9 @@ export default function AdminPaymentsTab() {
           <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
             Gateway Processing Fees
           </span>
-          <div className="font-serif text-2xl font-extrabold text-gray-800">$11.42</div>
+          <div className="font-serif text-2xl font-extrabold text-gray-800">
+            {money(totalFees)}
+          </div>
           <p className="text-xs text-gray-400">Average 2.2% processing rate</p>
         </div>
       </div>
@@ -193,37 +176,54 @@ export default function AdminPaymentsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredTransactions.map((txn) => (
-                <tr key={txn.id} className="hover:bg-gray-50/70 transition-colors">
-                  <td className="py-4 px-5 font-mono font-bold text-[#012D1D]">{txn.id}</td>
-                  <td className="py-4 px-5 font-mono text-gray-700">{txn.orderId}</td>
-                  <td className="py-4 px-5 font-bold text-[#14211d]">{txn.customer}</td>
-                  <td className="py-4 px-5 text-gray-600">{txn.gateway}</td>
-                  <td className="py-4 px-5 font-bold text-[#14211d]">${txn.amount.toFixed(2)}</td>
-                  <td className="py-4 px-5 font-bold text-emerald-700">${txn.net.toFixed(2)}</td>
-                  <td className="py-4 px-5">
-                    <span
-                      className={`px-2.5 py-1 rounded-full border text-xs font-bold ${
-                        txn.status === 'Completed'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}
-                    >
-                      {txn.status}
-                    </span>
-                  </td>
-                  <td className="py-4 px-5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTxn(txn)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-xl bg-gray-100 hover:bg-[#012D1D] hover:text-white text-gray-700 font-bold transition-all cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Receipt</span>
-                    </button>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-gray-400">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#012D1D]" />
+                    <span>Loading payment transactions...</span>
                   </td>
                 </tr>
-              ))}
+              ) : filteredTransactions.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-gray-400">
+                    <Inbox className="w-7 h-7 mx-auto mb-2 stroke-[1.5] text-gray-300" />
+                    <span className="font-medium text-gray-600 block">No transactions recorded</span>
+                    <span className="text-[11px] text-gray-400">Customer payments and COD collections will appear here.</span>
+                  </td>
+                </tr>
+              ) : (
+                filteredTransactions.map((txn) => (
+                  <tr key={txn.id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="py-4 px-5 font-mono font-bold text-[#012D1D]">{txn.id}</td>
+                    <td className="py-4 px-5 font-mono text-gray-700">{txn.orderId}</td>
+                    <td className="py-4 px-5 font-bold text-[#14211d]">{txn.customer}</td>
+                    <td className="py-4 px-5 text-gray-600">{txn.gateway}</td>
+                    <td className="py-4 px-5 font-bold text-[#14211d]">{money(txn.amount)}</td>
+                    <td className="py-4 px-5 font-bold text-emerald-700">{money(txn.net)}</td>
+                    <td className="py-4 px-5">
+                      <span
+                        className={`px-2.5 py-1 rounded-full border text-xs font-bold ${
+                          txn.status === 'Completed'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {txn.status}
+                      </span>
+                    </td>
+                    <td className="py-4 px-5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTxn(txn)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-xl bg-gray-100 hover:bg-[#012D1D] hover:text-white text-gray-700 font-bold transition-all cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Receipt</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -290,16 +290,16 @@ export default function AdminPaymentsTab() {
                 <div className="p-3.5 rounded-2xl bg-emerald-50/40 border border-emerald-100 space-y-2">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Gross Charge:</span>
-                    <span className="font-bold text-gray-800">${selectedTxn.amount.toFixed(2)}</span>
+                    <span className="font-bold text-gray-800">{money(selectedTxn.amount)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Interchange Fee:</span>
-                    <span className="text-rose-600 font-medium">-${selectedTxn.fee.toFixed(2)}</span>
+                    <span className="text-rose-600 font-medium">-{money(selectedTxn.fee)}</span>
                   </div>
                   <div className="pt-2 border-t border-emerald-200/60 flex justify-between items-center">
                     <span className="font-bold text-[#012D1D]">Net Settlement:</span>
                     <span className="font-serif text-lg font-extrabold text-[#012D1D]">
-                      ${selectedTxn.net.toFixed(2)}
+                      {money(selectedTxn.net)}
                     </span>
                   </div>
                 </div>
