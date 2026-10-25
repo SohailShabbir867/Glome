@@ -3,24 +3,8 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
 } from '@/constants/roles';
 
-const loadInitialUser = () => {
-  try {
-    const saved = localStorage.getItem('glome_user');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (!parsed.permissions || parsed.permissions.length === 0) {
-        parsed.permissions = DEFAULT_ROLE_PERMISSIONS[parsed.role] || [];
-      }
-      return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-};
-
 const initialState = {
-  user: loadInitialUser(),
+  user: null, // Kept strictly in memory only (restored via httpOnly refresh cookie)
   impersonatedUser: null,
   accessToken: null, // Kept strictly in memory only (never saved to localStorage)
   isAuthReady: false,
@@ -39,27 +23,9 @@ const authSlice = createSlice({
       state.impersonatedUser = null;
       state.accessToken = payload?.accessToken || null;
       state.isAuthReady = true;
-      try {
-        if (userObj) {
-          localStorage.setItem('glome_user', JSON.stringify(userObj));
-        } else {
-          localStorage.removeItem('glome_user');
-        }
-      } catch {
-        // ignore
-      }
     },
     setUser: (state, { payload }) => {
       state.user = payload;
-      try {
-        if (payload) {
-          localStorage.setItem('glome_user', JSON.stringify(payload));
-        } else {
-          localStorage.removeItem('glome_user');
-        }
-      } catch {
-        // ignore
-      }
     },
     setAuthReady: (state, { payload }) => {
       state.isAuthReady = payload ?? true;
