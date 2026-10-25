@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
-import { ROLES, ADMIN_ROLES, SALES_ROLES, STAFF_ROLES } from '../constants/roles.js';
+import { ROLES, OWNER_ROLES, SALES_ROLES, STAFF_ROLES } from '../constants/roles.js';
 import * as ctrl from '../controllers/analytics.controller.js';
 
 const router = Router();
@@ -20,7 +20,7 @@ router.post('/track', trackLimiter, optionalAuth, validate({ body: ctrl.trackBod
 router.get(
   '/staff/analytics/admin',
   protect,
-  authorize(ADMIN_ROLES, 'reports'),
+  authorize(OWNER_ROLES, 'reports'),
   validate({ query: ctrl.rangeQuery }),
   ctrl.adminDashboard,
 );

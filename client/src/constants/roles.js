@@ -29,8 +29,18 @@ export const ROLE_DESCRIPTIONS = Object.freeze({
   [ROLES.CUSTOMER]: 'Registered customer with shopping cart, orders history, and wishlist privileges.',
 });
 
-// Roles allowed to access the admin portal
+// Roles allowed to access the admin portal (store owners only)
 export const ADMIN_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.ADMIN,
+];
+
+export const OWNER_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.ADMIN,
+];
+
+export const INVENTORY_ROLES = [
   ROLES.SUPER_ADMIN,
   ROLES.ADMIN,
   ROLES.INVENTORY_MANAGER,
@@ -116,7 +126,6 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'dashboard',
     'security',
     'messages',
-    'settings',
   ],
   [ROLES.SALES_MANAGER]: [
     'dashboard',

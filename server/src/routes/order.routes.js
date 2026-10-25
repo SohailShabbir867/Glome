@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
+import { ROLES, SALES_ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as v from '../validators/order.validator.js';
 import * as ctrl from '../controllers/order.controller.js';
 
 const router = Router();
 const staff = [protect, authorize(SALES_ROLES, 'orders')];
-const owner = [protect, authorize(ADMIN_ROLES, 'settings')];
+const ownerAssign = [protect, authorize(OWNER_ROLES, PERMISSIONS.ORDERS_ASSIGN)];
+const ownerCoupons = [protect, authorize(OWNER_ROLES, PERMISSIONS.COUPONS_MANAGE)];
 
 // ---- Customer ---------------------------------------------------------
 router.post('/orders/quote', protect, validate({ body: v.quoteBody }), ctrl.quote);
@@ -56,18 +57,18 @@ router.post(
 // ---- Owner only --------------------------------------------------------------------
 router.post(
   '/staff/orders/:id/assign',
-  ...owner,
+  ...ownerAssign,
   validate({ params: idParams, body: v.assignBody }),
   ctrl.assign,
 );
-router.get('/staff/coupons', ...owner, ctrl.listCoupons);
-router.post('/staff/coupons', ...owner, validate({ body: v.couponBody }), ctrl.createCoupon);
+router.get('/staff/coupons', ...ownerCoupons, ctrl.listCoupons);
+router.post('/staff/coupons', ...ownerCoupons, validate({ body: v.couponBody }), ctrl.createCoupon);
 router.put(
   '/staff/coupons/:id',
-  ...owner,
+  ...ownerCoupons,
   validate({ params: idParams, body: v.couponUpdateBody }),
   ctrl.updateCoupon,
 );
-router.delete('/staff/coupons/:id', ...owner, validate({ params: idParams }), ctrl.deleteCoupon);
+router.delete('/staff/coupons/:id', ...ownerCoupons, validate({ params: idParams }), ctrl.deleteCoupon);
 
 export default router;

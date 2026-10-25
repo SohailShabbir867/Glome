@@ -28,12 +28,37 @@ export const STAFF_ROLES = [
   ROLES.SUPER_ADMIN,
 ];
 
-// Roles allowed to access the admin portal
-export const ADMIN_ROLES = [
+// Roles allowed to access the admin portal (store owners only)
+export const ADMIN_ROLES = Object.freeze([
+  ROLES.SUPER_ADMIN,
+  ROLES.ADMIN,
+]);
+
+// Dedicated owner role group
+export const OWNER_ROLES = Object.freeze([
+  ROLES.SUPER_ADMIN,
+  ROLES.ADMIN,
+]);
+
+// Roles with warehouse inventory & catalog management rights
+export const INVENTORY_ROLES = Object.freeze([
   ROLES.SUPER_ADMIN,
   ROLES.ADMIN,
   ROLES.INVENTORY_MANAGER,
-];
+]);
+
+// Dedicated fine-grained permission keys - decoupled from UI tab keys
+export const PERMISSIONS = Object.freeze({
+  STORE_SETTINGS: 'store.settings',
+  STAFF_MANAGE: 'staff.manage',
+  MARKETING_SEND: 'marketing.send',
+  MARKETING_MANAGE: 'marketing.manage',
+  COUPONS_MANAGE: 'coupons.manage',
+  ORDERS_ASSIGN: 'orders.assign',
+  CUSTOMERS_BLOCK: 'customers.block',
+  REVIEWS_DELETE: 'reviews.delete',
+  LOGS_VIEW: 'logs.view',
+});
 
 // Roles allowed to access the sales portal
 export const SALES_ROLES = [
@@ -56,14 +81,18 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'dashboard', 'security', 'orders', 'packing', 'deliveries', 'exchanges',
     'earnings', 'products', 'inventory', 'customers', 'messages', 'reports',
     'payments', 'discounts', 'automations', 'staff', 'settings',
+    'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
+    'coupons.manage', 'orders.assign', 'customers.block', 'reviews.delete', 'logs.view',
   ],
   [ROLES.ADMIN]: [
     'dashboard', 'security', 'orders', 'packing', 'deliveries', 'exchanges',
     'earnings', 'products', 'inventory', 'customers', 'messages', 'reports',
     'payments', 'discounts', 'automations', 'settings',
+    'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
+    'coupons.manage', 'orders.assign', 'customers.block', 'reviews.delete', 'logs.view',
   ],
   [ROLES.SECURITY]: [
-    'dashboard', 'security', 'messages', 'settings',
+    'dashboard', 'security', 'messages',
   ],
   [ROLES.SALES_MANAGER]: [
     'dashboard', 'orders', 'packing', 'deliveries', 'exchanges',

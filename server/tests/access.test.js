@@ -201,6 +201,37 @@ test('extended roles (sales_manager, inventory_manager, security) and custom per
 
   // user with custom 'orders' permission can access orders
   assert.equal((await api('/staff/orders', { token: customUser })).status, 200);
+
+  // inventory_manager and security are blocked from owner-only routes
+  const ownerRoutes = [
+    ['GET', '/staff/team'],
+    ['GET', '/staff/settings'],
+    ['GET', '/staff/audit-log'],
+    ['GET', '/staff/email-log'],
+    ['GET', '/staff/subscribers'],
+    ['GET', '/staff/coupons'],
+    ['GET', '/staff/reviews'],
+    ['GET', '/staff/marketing/campaigns'],
+  ];
+
+  for (const [method, route] of ownerRoutes) {
+    assert.equal(
+      (await api(route, { method, token: inventoryManager })).status,
+      403,
+      `inventory_manager should be 403 on ${route}`,
+    );
+    assert.equal(
+      (await api(route, { method, token: securityUser })).status,
+      403,
+      `security should be 403 on ${route}`,
+    );
+  }
+
+  // inventory_manager cannot send campaigns
+  assert.equal(
+    (await api('/staff/marketing/campaigns/507f1f77bcf86cd799439011/send', { method: 'POST', token: inventoryManager })).status,
+    403,
+  );
 });
 
 test('upload magic-byte verification and image URL validator enforce strict checks', async () => {

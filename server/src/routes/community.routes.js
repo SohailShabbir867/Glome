@@ -2,14 +2,18 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
-import { ROLES, SALES_ROLES, ADMIN_ROLES } from '../constants/roles.js';
+import { ROLES, SALES_ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams, slugParams } from '../validators/common.js';
 import * as v from '../validators/misc.validator.js';
 import * as ctrl from '../controllers/community.controller.js';
 
 const router = Router();
 const staff = [protect, authorize(SALES_ROLES, 'customers', 'messages')];
-const owner = [protect, authorize(ADMIN_ROLES, 'settings', 'staff')];
+const ownerStaff = [protect, authorize(OWNER_ROLES, PERMISSIONS.STAFF_MANAGE)];
+const ownerSettings = [protect, authorize(OWNER_ROLES, PERMISSIONS.STORE_SETTINGS)];
+const ownerLogs = [protect, authorize(OWNER_ROLES, PERMISSIONS.LOGS_VIEW)];
+const ownerCustomerStatus = [protect, authorize(OWNER_ROLES, PERMISSIONS.CUSTOMERS_BLOCK)];
+const ownerReviews = [protect, authorize(OWNER_ROLES, PERMISSIONS.REVIEWS_DELETE)];
 
 // Forms anyone can submit are rate limited so they cannot be used to flood the inbox.
 const formLimiter = rateLimit({
@@ -61,33 +65,33 @@ router.get('/staff/customers/:id', ...staff, validate({ params: idParams }), ctr
 // ---- Owner only -----------------------------------------------------------------------------------------
 router.put(
   '/staff/customers/:id/status',
-  ...owner,
+  ...ownerCustomerStatus,
   validate({ params: idParams, body: v.customerStatusBody }),
   ctrl.setCustomerStatus,
 );
-router.get('/staff/reviews', ...owner, validate({ query: v.listQuery }), ctrl.moderationList);
-router.delete('/staff/reviews/:id', ...owner, validate({ params: idParams }), ctrl.deleteReview);
+router.get('/staff/reviews', ...ownerReviews, validate({ query: v.listQuery }), ctrl.moderationList);
+router.delete('/staff/reviews/:id', ...ownerReviews, validate({ params: idParams }), ctrl.deleteReview);
 
-router.get('/staff/team', ...owner, ctrl.listStaff);
-router.post('/staff/team', ...owner, validate({ body: v.staffCreateBody }), ctrl.createStaff);
+router.get('/staff/team', ...ownerStaff, ctrl.listStaff);
+router.post('/staff/team', ...ownerStaff, validate({ body: v.staffCreateBody }), ctrl.createStaff);
 router.put(
   '/staff/team/:id',
-  ...owner,
+  ...ownerStaff,
   validate({ params: idParams, body: v.staffUpdateBody }),
   ctrl.updateStaff,
 );
 router.post(
   '/staff/team/:id/password',
-  ...owner,
+  ...ownerStaff,
   validate({ params: idParams, body: v.staffPasswordBody }),
   ctrl.resetStaffPassword,
 );
 
-router.get('/staff/audit-log', ...owner, validate({ query: v.logQuery }), ctrl.auditLog);
-router.get('/staff/email-log', ...owner, validate({ query: v.logQuery }), ctrl.emailLog);
-router.get('/staff/subscribers', ...owner, validate({ query: v.logQuery }), ctrl.subscribers);
+router.get('/staff/audit-log', ...ownerLogs, validate({ query: v.logQuery }), ctrl.auditLog);
+router.get('/staff/email-log', ...ownerLogs, validate({ query: v.logQuery }), ctrl.emailLog);
+router.get('/staff/subscribers', ...ownerLogs, validate({ query: v.logQuery }), ctrl.subscribers);
 
-router.get('/staff/settings', ...owner, ctrl.getSettings);
-router.put('/staff/settings', ...owner, validate({ body: v.settingsBody }), ctrl.updateSettings);
+router.get('/staff/settings', ...ownerSettings, ctrl.getSettings);
+router.put('/staff/settings', ...ownerSettings, validate({ body: v.settingsBody }), ctrl.updateSettings);
 
 export default router;
