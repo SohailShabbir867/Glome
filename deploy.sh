@@ -123,6 +123,19 @@ if ! docker ps --filter "name=glome-mongo" --filter "status=running" | grep -q g
   docker compose -f docker-compose.db.yml up -d mongo
 fi
 
+# Ensure glome_admin exists or is updated with current password
+if docker ps --filter "name=glome-mongo" --filter "status=running" | grep -q glome-mongo; then
+  docker exec glome-mongo mongosh admin --eval "
+    try {
+      db.createUser({ user: '${MONGO_ROOT_USER:-glome_admin}', pwd: '${MONGO_ROOT_PASSWORD}', roles: [{ role: 'root', db: 'admin' }] });
+    } catch(e) {
+      try {
+        db.changeUserPassword('${MONGO_ROOT_USER:-glome_admin}', '${MONGO_ROOT_PASSWORD}');
+      } catch(err) {}
+    }
+  " >/dev/null 2>&1 || true
+fi
+
 # 4. Install Dependencies
 echo "[3/6] Installing dependencies..."
 npm install --no-audit --loglevel=error
