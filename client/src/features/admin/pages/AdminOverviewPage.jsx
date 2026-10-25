@@ -16,26 +16,34 @@ export default function AdminOverviewPage() {
   const user = useSelector(selectCurrentUser);
   const [range, setRange] = useState('30d');
 
-  const dash = useQuery({ queryKey: ['admin-dashboard', range], queryFn: async () => (await get('/staff/analytics/admin', { range })).data, placeholderData: (p) => p });
+  const dash = useQuery({
+    queryKey: ['admin-dashboard', range],
+    queryFn: async () => (await get('/staff/analytics/admin', { params: { range } })).data,
+    placeholderData: (p) => p,
+  });
   // The work queue comes from the same endpoint the sales team uses.
-  const queue = useQuery({ queryKey: ['sales-dashboard', 'queue'], queryFn: async () => (await get('/staff/analytics/sales', { range: '7d' })).data, refetchInterval: 60 * 1000 });
+  const queue = useQuery({
+    queryKey: ['sales-dashboard', 'queue'],
+    queryFn: async () => (await get('/staff/analytics/sales', { params: { range: '7d' } })).data,
+    refetchInterval: 60 * 1000,
+  });
 
   if (dash.isError) return <ErrorState error={dash.error} onRetry={dash.refetch} />;
-  if (dash.isPending) return <OverviewSkeleton />;
+  if (dash.isPending || !dash.data?.overview) return <OverviewSkeleton />;
 
   const d = dash.data;
-  const k = d.overview.kpis;
-  const spark = (key) => d.overview.series.map((r) => ({ v: r[key] }));
+  const k = d.overview.kpis || {};
+  const spark = (key) => (d.overview.series || []).map((r) => ({ v: r[key] }));
   const q = queue.data?.queue;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const margin = k.revenue.value ? (k.profit.value / k.revenue.value) * 100 : 0;
+  const margin = k.revenue?.value ? ((k.profit?.value || 0) / k.revenue.value) * 100 : 0;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-bold text-forest">{greeting}, {user.name.split(' ')[0]}</h1>
+          <h1 className="font-serif text-3xl font-bold text-forest">{greeting}, {(user?.name || 'Admin').split(' ')[0]}</h1>
           <p className="mt-1 text-ink-muted">Here is how the store is doing compared with the previous period.</p>
         </div>
         <RangeSelect value={range} onChange={setRange} />

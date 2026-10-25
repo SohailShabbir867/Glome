@@ -10,15 +10,30 @@ import { RevenueChart, StatCard } from '@/features/dashboard/charts';
 
 export default function SalesOverviewPage() {
   const user = useSelector(selectCurrentUser);
-  const dash = useQuery({ queryKey: ['sales-dashboard', '30d'], queryFn: async () => (await get('/staff/analytics/sales', { range: '30d' })).data, refetchInterval: 45 * 1000 });
+  const dash = useQuery({
+    queryKey: ['sales-dashboard', '30d'],
+    queryFn: async () => (await get('/staff/analytics/sales', { params: { range: '30d' } })).data,
+    refetchInterval: 45 * 1000,
+  });
 
   if (dash.isError) return <ErrorState error={dash.error} onRetry={dash.refetch} />;
-  if (dash.isPending) return <div className="space-y-5"><Skeleton className="h-12 w-72" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div><Skeleton className="h-80" /></div>;
+  if (dash.isPending || !dash.data?.queue)
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-12 w-72" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+        <Skeleton className="h-80" />
+      </div>
+    );
 
-  const { queue, mine, store, series, needsAttention } = dash.data;
+  const { queue = {}, mine = {}, store = {}, series = [], needsAttention = [] } = dash.data;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const todo = queue.toConfirm + queue.toPack + queue.toShip;
+  const todo = (queue.toConfirm || 0) + (queue.toPack || 0) + (queue.toShip || 0);
 
   const tiles = [
     { to: '/sales/orders?status=pending', icon: CheckCircle2, count: queue.toConfirm, label: 'To confirm', hint: 'New orders waiting for you' },
@@ -31,7 +46,7 @@ export default function SalesOverviewPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-bold text-forest">{greeting}, {user.name.split(' ')[0]}</h1>
+        <h1 className="font-serif text-3xl font-bold text-forest">{greeting}, {(user?.name || 'Sales').split(' ')[0]}</h1>
         <p className="mt-1 text-ink-muted">{todo > 0 ? `${todo} order${todo > 1 ? 's' : ''} need${todo === 1 ? 's' : ''} action today.` : 'Nothing is waiting. Nice work.'}</p>
       </div>
 

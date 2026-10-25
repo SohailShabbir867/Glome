@@ -65,16 +65,23 @@ export default function DashboardLayout({ title: _title }) {
     queryFn: async () => {
       try {
         const res = await get('/account/notifications');
-        return res?.data || [];
+        return res?.data || { items: [], unread: 0 };
       } catch {
-        return [];
+        return { items: [], unread: 0 };
       }
     },
     refetchInterval: 30000,
   });
 
-  const notifications = notifData || [];
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const notifications = Array.isArray(notifData)
+    ? notifData
+    : Array.isArray(notifData?.items)
+      ? notifData.items
+      : [];
+  const unreadCount =
+    typeof notifData?.unread === 'number'
+      ? notifData.unread
+      : notifications.filter((n) => !n.read).length;
 
   const markAllRead = useMutation({
     mutationFn: () => post('/account/notifications/read-all'),
