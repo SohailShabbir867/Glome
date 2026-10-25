@@ -784,7 +784,7 @@ export default function CheckoutPage() {
               <div className="space-y-2 pt-2 text-center text-[11px] text-gray-500">
                 <div className="flex items-center justify-center gap-1.5 text-emerald-800 font-semibold">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>30-Day Doorstep Replacement Guarantee</span>
+                  <span>14-Day Doorstep Replacement Guarantee</span>
                 </div>
                 <p>Delivery verified by Glome Dispatch & Logistics.</p>
               </div>

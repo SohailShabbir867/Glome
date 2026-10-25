@@ -108,11 +108,11 @@ export default function LoginPage() {
         <div className="relative z-10 pt-8 border-t border-white/15 grid grid-cols-3 gap-4 text-xs text-[#dce7e2]">
           <div className="flex items-center gap-2">
             <Truck className="h-4 w-4 text-[#cf7a3a]" />
-            <span>Free Shipping &gt; $50</span>
+            <span>Free Shipping &gt; $75</span>
           </div>
           <div className="flex items-center gap-2">
             <RotateCcw className="h-4 w-4 text-[#cf7a3a]" />
-            <span>30-Day Easy Returns</span>
+            <span>14-Day Easy Returns</span>
           </div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#cf7a3a]" />

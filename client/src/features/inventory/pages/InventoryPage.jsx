@@ -8,11 +8,12 @@ import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, Pagination, 
 import { get, post, getErrorMessage } from '@/lib/api';
 import { dateTime, titleCase } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
+import { INVENTORY_ROLES } from '@/constants/roles';
 import PageHeader from '@/features/dashboard/PageHeader';
 
 export default function InventoryPage() {
   const user = useSelector(selectCurrentUser);
-  const canEdit = user.role === 'admin';
+  const canEdit = INVENTORY_ROLES.includes(user.role);
   const [params, setParams] = useSearchParams();
   const lowOnly = params.get('low') === 'true';
   const [search, setSearch] = useState('');

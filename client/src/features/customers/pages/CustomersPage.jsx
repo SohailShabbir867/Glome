@@ -8,6 +8,7 @@ import { Avatar, Badge, Button, Card, Drawer, EmptyState, ErrorState, OrderStatu
 import { get, put, getErrorMessage } from '@/lib/api';
 import { dateLong, money } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
+import { OWNER_ROLES } from '@/constants/roles';
 import { downloadFile } from '@/features/dashboard/download';
 import PageHeader from '@/features/dashboard/PageHeader';
 
@@ -39,7 +40,7 @@ export default function CustomersPage() {
       <PageHeader
         title="Customers"
         description="Everyone who has an account. Use the groups to find who to help or who to email."
-        actions={user.role === 'admin' && <Button variant="outline" onClick={() => downloadFile('/staff/export/customers', 'customers.csv')}><Download className="h-4 w-4" aria-hidden /> Export CSV</Button>}
+        actions={OWNER_ROLES.includes(user.role) && <Button variant="outline" onClick={() => downloadFile('/staff/export/customers', 'customers.csv')}><Download className="h-4 w-4" aria-hidden /> Export CSV</Button>}
       />
       <Tabs tabs={SEGMENTS} value={segment} onChange={(v) => { setSegment(v); setPage(1); }} label="Customer group" />
       <div className="flex flex-wrap items-center gap-3">
@@ -74,7 +75,7 @@ export default function CustomersPage() {
         )}
       </Card>
 
-      <CustomerDrawer id={openId} onClose={() => setOpenId(null)} canBlock={user.role === 'admin'} />
+      <CustomerDrawer id={openId} onClose={() => setOpenId(null)} canBlock={OWNER_ROLES.includes(user.role)} />
     </div>
   );
 }

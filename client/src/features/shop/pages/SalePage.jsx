@@ -108,9 +108,7 @@ export default function SalePage() {
     });
   }, [selectedCategory, discountTier, searchKeyword, sortBy]);
 
-  const totalSaleItemsCount = PRODUCTS_CATALOG.filter(
-    (item) => item.originalPrice && item.originalPrice > item.price
-  ).length;
+  const totalSaleItemsCount = saleProducts.length;
 
   return (
     <div className="min-h-screen bg-[#faf7f2] pb-20">
@@ -147,7 +145,7 @@ export default function SalePage() {
 
               <p className="text-sm sm:text-base text-[#dce7e2] leading-relaxed">
                 Explore limited-time price reductions verified and approved by store administrators.
-                Every item is 100% authentic, backed by our 30-day return policy and full warranty.
+                Every item is 100% authentic, backed by our 14-day return policy and full warranty.
               </p>
             </div>
 

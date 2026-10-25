@@ -29,7 +29,7 @@ export default function TeamPage() {
           <div className="px-2 pb-2">
             <Table caption="Team members" rows={list.data} columns={[
               { key: 'name', header: 'Person', render: (p) => <span className="flex items-center gap-3"><Avatar name={p.name} size="sm" /><span><span className="block font-semibold text-forest">{p.name}{p._id === me._id && <span className="ml-1.5 text-xs font-normal text-ink-muted">(you)</span>}</span><span className="text-xs text-ink-muted">{p.email}</span></span></span> },
-              { key: 'role', header: 'Role', render: (p) => <span><Badge tone={p.role === 'admin' ? 'dark' : 'info'}>{ROLE_LABELS[p.role]}</Badge>{p.title && <span className="mt-0.5 block text-xs text-ink-muted">{p.title}</span>}</span> },
+              { key: 'role', header: 'Role', render: (p) => <span><Badge tone={['admin', 'super_admin'].includes(p.role) ? 'dark' : 'info'}>{ROLE_LABELS[p.role] || p.role}</Badge>{p.title && <span className="mt-0.5 block text-xs text-ink-muted">{p.title}</span>}</span> },
               { key: 'orders', header: 'Orders handled', align: 'right', render: (p) => p.handledOrders },
               { key: 'revenue', header: 'Revenue handled', align: 'right', render: (p) => money(p.handledRevenue) },
               { key: 'login', header: 'Last sign-in', render: (p) => <span className="text-ink-muted">{p.lastLoginAt ? dateTime(p.lastLoginAt) : 'Never'}</span> },

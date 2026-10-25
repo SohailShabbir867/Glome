@@ -98,35 +98,33 @@ export default function DashboardLayout({ title: _title }) {
 
   // Admin Navigation Menu with Granular Permission Keys
   const adminNav = [
-    { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, permissionKey: 'dashboard' },
-    { label: 'CCTV Surveillance', path: '/admin?tab=security', icon: Camera, permissionKey: 'security' },
-    { label: 'Security Officer Station', path: '/security', icon: ShieldCheck, permissionKey: 'security' },
-    { label: 'Orders', path: '/admin?tab=orders', icon: ShoppingBag, badge: '12', permissionKey: 'orders' },
-    { label: 'Products', path: '/admin?tab=products', icon: Package, permissionKey: 'products' },
-    { label: 'Inventory', path: '/admin?tab=inventory', icon: Layers, permissionKey: 'inventory' },
-    { label: 'Customers', path: '/admin?tab=customers', icon: Users, permissionKey: 'customers' },
-    { label: 'Staff & Roles', path: '/admin?tab=staff', icon: UserCheck, permissionKey: 'staff' },
-    { label: 'Contacts & Messages', path: '/admin?tab=messages', icon: MessageSquare, badge: '8', permissionKey: 'messages' },
-    { label: 'Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' },
-    { label: 'Payments', path: '/admin?tab=payments', icon: CreditCard, permissionKey: 'payments' },
-    { label: 'Discounts', path: '/admin?tab=discounts', icon: Percent, permissionKey: 'discounts' },
-    { label: 'Automations', path: '/admin?tab=automations', icon: Workflow, permissionKey: 'automations' },
-    { label: 'Settings', path: '/admin?tab=settings', icon: Settings, permissionKey: 'settings' },
+    { label: 'Overview', path: '/admin', icon: LayoutDashboard, permissionKey: 'dashboard' },
+    { label: 'Orders', path: '/admin/orders', icon: ShoppingBag, permissionKey: 'orders' },
+    { label: 'Exchanges', path: '/admin/exchanges', icon: RotateCcw, permissionKey: 'exchanges' },
+    { label: 'Products', path: '/admin/products', icon: Package, permissionKey: 'products' },
+    { label: 'Inventory', path: '/admin/inventory', icon: Layers, permissionKey: 'inventory' },
+    { label: 'Reviews', path: '/admin/reviews', icon: Sparkles, permissionKey: 'reviews' },
+    { label: 'Customers', path: '/admin/customers', icon: Users, permissionKey: 'customers' },
+    { label: 'Messages', path: '/admin/messages', icon: MessageSquare, permissionKey: 'messages' },
+    { label: 'Campaigns', path: '/admin/campaigns', icon: Workflow, permissionKey: 'marketing' },
+    { label: 'Automations', path: '/admin/automations', icon: Workflow, permissionKey: 'automations' },
+    { label: 'Coupons', path: '/admin/coupons', icon: Percent, permissionKey: 'discounts' },
+    { label: 'Reports', path: '/admin/reports', icon: FileText, permissionKey: 'reports' },
+    { label: 'Team', path: '/admin/team', icon: UserCheck, permissionKey: 'staff' },
+    { label: 'Activity Log', path: '/admin/activity', icon: Box, permissionKey: 'reports' },
+    { label: 'Settings', path: '/admin/settings', icon: Settings, permissionKey: 'settings' },
+    { label: 'Security Station', path: '/security', icon: ShieldCheck, permissionKey: 'security' },
   ];
 
   // Salesman Navigation Menu with Granular Permission Keys
   const salesNav = [
-    { label: 'Dashboard', path: '/sales', icon: LayoutDashboard, permissionKey: 'dashboard' },
-    { label: 'Orders', path: '/sales?tab=orders', icon: ShoppingBag, badge: '18', permissionKey: 'orders' },
-    { label: 'My Sales', path: '/sales?tab=sales', icon: FileText, permissionKey: 'earnings' },
-    { label: 'Customers', path: '/sales?tab=customers', icon: Users, permissionKey: 'customers' },
-    { label: 'Inventory (Stock)', path: '/sales?tab=inventory', icon: Layers, permissionKey: 'inventory' },
-    { label: 'Packing Requests', path: '/sales?tab=packing', icon: Box, badge: '6', permissionKey: 'packing' },
-    { label: 'Deliveries', path: '/sales?tab=deliveries', icon: Truck, badge: '4', permissionKey: 'deliveries' },
-    { label: 'Reported Issues & Exchanges', path: '/sales?tab=exchanges', icon: RotateCcw, badge: '3', permissionKey: 'exchanges' },
-    { label: 'Messages', path: '/sales?tab=messages', icon: MessageSquare, badge: '5', permissionKey: 'messages' },
-    { label: 'Earnings', path: '/sales?tab=earnings', icon: CreditCard, permissionKey: 'earnings' },
-    { label: 'Settings', path: '/sales?tab=settings', icon: Settings, permissionKey: 'settings' },
+    { label: 'Today', path: '/sales', icon: LayoutDashboard, permissionKey: 'dashboard' },
+    { label: 'Orders', path: '/sales/orders', icon: ShoppingBag, permissionKey: 'orders' },
+    { label: 'Exchanges', path: '/sales/exchanges', icon: RotateCcw, permissionKey: 'exchanges' },
+    { label: 'Customers', path: '/sales/customers', icon: Users, permissionKey: 'customers' },
+    { label: 'Messages', path: '/sales/messages', icon: MessageSquare, permissionKey: 'messages' },
+    { label: 'Inventory', path: '/sales/inventory', icon: Layers, permissionKey: 'inventory' },
+    { label: 'Settings', path: '/sales/settings', icon: Settings, permissionKey: 'settings' },
   ];
 
   // Chief Security Officer Navigation Menu
@@ -134,8 +132,8 @@ export default function DashboardLayout({ title: _title }) {
     { label: 'Surveillance Wall', path: '/security', icon: Camera, permissionKey: 'security' },
     { label: 'NVR Playback', path: '/security?tab=playback', icon: Film, permissionKey: 'security' },
     { label: 'IP Cameras', path: '/security?tab=cameras', icon: Server, permissionKey: 'security' },
-    { label: 'Security Alerts', path: '/security?tab=alerts', icon: Bell, badge: '5', permissionKey: 'security' },
-    { label: 'Incident Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' },
+    { label: 'Security Alerts', path: '/security?tab=alerts', icon: Bell, permissionKey: 'security' },
+    { label: 'Incident Reports', path: '/admin/reports', icon: FileText, permissionKey: 'reports' },
     { label: 'Settings', path: '/security?tab=settings', icon: Settings, permissionKey: 'settings' },
   ];
 
@@ -393,7 +391,7 @@ export default function DashboardLayout({ title: _title }) {
               }}
             >
               <Calendar className="h-4 w-4" style={{ color: BTN }} />
-              <span>{isAdmin ? 'Oct 1, 2026 - Oct 31, 2026' : 'Oct 27, 2026 (Today)'}</span>
+              <span>{new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date())}</span>
             </div>
 
             {/* Notification Bell */}

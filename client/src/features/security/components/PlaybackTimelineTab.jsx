@@ -9,7 +9,6 @@ import {
   Film,
   CheckCircle2,
 } from 'lucide-react';
-import { PLAYBACK_RECORDINGS } from '../data/mockCameras';
 
 // RoomBridge Design Tokens
 const DK = '#012D1D';
@@ -19,6 +18,14 @@ const CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 export default function PlaybackTimelineTab({ cameras }) {
+  const [recordings, setRecordings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('glome_playback_recordings');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [selectedCameraId, setSelectedCameraId] = useState(cameras[0]?.id || 'cam-01');
   const [selectedDate, setSelectedDate] = useState('2026-10-17');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -338,7 +345,7 @@ export default function PlaybackTimelineTab({ cameras }) {
             </p>
           </div>
           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-            4 Indexed Clips Today
+            {recordings.length} Indexed Clips
           </span>
         </div>
 
@@ -358,7 +365,14 @@ export default function PlaybackTimelineTab({ cameras }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {PLAYBACK_RECORDINGS.map((rec) => (
+              {recordings.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-gray-500">
+                    No archived evidence clips found for this recording session.
+                  </td>
+                </tr>
+              ) : (
+                recordings.map((rec) => (
                 <tr key={rec.id} className="hover:bg-stone-50 transition-colors">
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-2.5">
@@ -407,7 +421,7 @@ export default function PlaybackTimelineTab({ cameras }) {
                     </div>
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>

@@ -13,12 +13,15 @@ import CartPage from '@/features/cart/pages/CartPage';
 import WishlistPage from '@/features/cart/pages/WishlistPage';
 import LoginPage from '@/features/auth/pages/LoginPage';
 import RegisterPage from '@/features/auth/pages/RegisterPage';
+import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/pages/RecoveryPages';
+import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
+import UnsubscribePage from '@/features/auth/pages/UnsubscribePage';
 import AboutPage from '@/pages/AboutPage';
 import ContactPage from '@/pages/ContactPage';
+import InfoPage from '@/pages/InfoPage';
+import TrackOrderPage from '@/pages/TrackOrderPage';
 import CheckoutPage from '@/features/checkout/pages/CheckoutPage';
-import AdminDashboardPage from '@/features/admin/pages/AdminDashboardPage';
-import SalesDashboardPage from '@/features/sales/pages/SalesDashboardPage';
-import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
+import OrderSuccessPage from '@/features/checkout/pages/OrderSuccessPage';
 import NotFoundPage from '@/components/common/NotFoundPage';
 
 import AccountLayout from '@/features/account/components/AccountLayout';
@@ -27,8 +30,26 @@ import OrderDetailPage from '@/features/account/pages/OrderDetailPage';
 import AddressesPage from '@/features/account/pages/AddressesPage';
 import ProfilePage from '@/features/account/pages/ProfilePage';
 import AccountWishlistPage from '@/features/account/pages/WishlistPage';
-import OrderSuccessPage from '@/features/checkout/pages/OrderSuccessPage';
-import UnsubscribePage from '@/features/auth/pages/UnsubscribePage';
+
+// Real Admin & Sales Sub-Pages
+import AdminOverviewPage from '@/features/admin/pages/AdminOverviewPage';
+import StaffOrdersPage from '@/features/orders/pages/StaffOrdersPage';
+import ExchangesPage from '@/features/community/pages/ExchangesPage';
+import ProductsAdminPage from '@/features/products/pages/ProductsAdminPage';
+import InventoryPage from '@/features/inventory/pages/InventoryPage';
+import ReviewsAdminPage from '@/features/community/pages/ReviewsAdminPage';
+import CustomersPage from '@/features/customers/pages/CustomersPage';
+import MessagesPage from '@/features/community/pages/MessagesPage';
+import CampaignsPage from '@/features/marketing/pages/CampaignsPage';
+import AutomationsPage from '@/features/marketing/pages/AutomationsPage';
+import CouponsPage from '@/features/marketing/pages/CouponsPage';
+import ReportsPage from '@/features/admin/pages/ReportsPage';
+import TeamPage from '@/features/admin/pages/TeamPage';
+import ActivityPage from '@/features/admin/pages/ActivityPage';
+import SettingsPage from '@/features/admin/pages/SettingsPage';
+
+import SalesOverviewPage from '@/features/sales/pages/SalesOverviewPage';
+import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
 
 export const router = createBrowserRouter([
   // Public storefront customer pages
@@ -49,7 +70,15 @@ export const router = createBrowserRouter([
       { path: '/wishlist', element: <WishlistPage /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/contact', element: <ContactPage /> },
+      { path: '/track-order', element: <TrackOrderPage /> },
+      { path: '/shipping', element: <InfoPage /> },
+      { path: '/returns', element: <InfoPage /> },
+      { path: '/faqs', element: <InfoPage /> },
+      { path: '/privacy', element: <InfoPage /> },
+      { path: '/terms', element: <InfoPage /> },
+      { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
       { path: '/unsubscribe', element: <UnsubscribePage /> },
+      { path: '/verify-email/:token', element: <VerifyEmailPage /> },
       { path: '/orders', element: <Navigate to="/account/orders" replace /> },
       { path: '/profile', element: <Navigate to="/account/profile" replace /> },
       {
@@ -78,6 +107,8 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
   { path: '/signup', element: <RegisterPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password/:token', element: <ResetPasswordPage /> },
 
   // Sales dashboard: sales, admin, super admin
   {
@@ -86,7 +117,15 @@ export const router = createBrowserRouter([
       {
         path: '/sales',
         element: <DashboardLayout title="Sales" />,
-        children: [{ index: true, element: <SalesDashboardPage /> }],
+        children: [
+          { index: true, element: <SalesOverviewPage /> },
+          { path: 'orders', element: <StaffOrdersPage /> },
+          { path: 'exchanges', element: <ExchangesPage /> },
+          { path: 'customers', element: <CustomersPage /> },
+          { path: 'messages', element: <MessagesPage /> },
+          { path: 'inventory', element: <InventoryPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+        ],
       },
     ],
   },
@@ -98,7 +137,23 @@ export const router = createBrowserRouter([
       {
         path: '/admin',
         element: <DashboardLayout title="Admin" />,
-        children: [{ index: true, element: <AdminDashboardPage /> }],
+        children: [
+          { index: true, element: <AdminOverviewPage /> },
+          { path: 'orders', element: <StaffOrdersPage /> },
+          { path: 'exchanges', element: <ExchangesPage /> },
+          { path: 'products', element: <ProductsAdminPage /> },
+          { path: 'inventory', element: <InventoryPage /> },
+          { path: 'reviews', element: <ReviewsAdminPage /> },
+          { path: 'customers', element: <CustomersPage /> },
+          { path: 'messages', element: <MessagesPage /> },
+          { path: 'campaigns', element: <CampaignsPage /> },
+          { path: 'automations', element: <AutomationsPage /> },
+          { path: 'coupons', element: <CouponsPage /> },
+          { path: 'reports', element: <ReportsPage /> },
+          { path: 'team', element: <TeamPage /> },
+          { path: 'activity', element: <ActivityPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+        ],
       },
     ],
   },

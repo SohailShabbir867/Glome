@@ -12,10 +12,12 @@ import { money } from '@/lib/format';
 
 export default function ProductCard({ product, onQuickView }) {
   const dispatch = useDispatch();
-  const isWishlisted = useSelector(selectIsWishlisted(product.id));
+  const prodId = product._id || product.id;
+  const isWishlisted = useSelector(selectIsWishlisted(prodId));
 
+  const primaryVariant = product.variants?.[0];
   const [selectedColor, setSelectedColor] = useState(
-    product.colors?.[0]?.name || ''
+    product.colors?.[0]?.name || primaryVariant?.color?.name || ''
   );
   const [isHovered, setIsHovered] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
@@ -24,9 +26,14 @@ export default function ProductCard({ product, onQuickView }) {
     e.stopPropagation();
     dispatch(
       addToCart({
-        product,
-        selectedSize: product.sizes?.[0] || 'Standard',
-        selectedColor: selectedColor || product.colors?.[0]?.name,
+        product: {
+          ...product,
+          id: prodId,
+          _id: prodId,
+        },
+        selectedSize: product.sizes?.[0] || primaryVariant?.size || 'Standard',
+        selectedColor: selectedColor || product.colors?.[0]?.name || primaryVariant?.color?.name || 'Standard',
+        selectedVariantId: primaryVariant?._id,
         quantity: 1,
       })
     );
@@ -36,13 +43,13 @@ export default function ProductCard({ product, onQuickView }) {
 
   const handleToggleWishlist = (e) => {
     e.stopPropagation();
-    dispatch(toggleWishlist(product));
+    dispatch(toggleWishlist({ ...product, id: prodId, _id: prodId }));
   };
 
   const displayImage =
     isHovered && product.secondaryImage
       ? product.secondaryImage
-      : product.image;
+      : (product.images?.[0]?.url || product.image || product.images?.[0] || '/images/hero-fashion-rack.jpg');
 
   const productUrl = `/product/${product.slug || product.id}`;
 

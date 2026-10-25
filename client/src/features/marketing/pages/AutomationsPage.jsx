@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, MinusCircle, Play } from 'lucide-react';
 import { toast } from 'sonner';
@@ -105,12 +106,38 @@ export default function AutomationsPage() {
 }
 
 function TimingInput({ config, value, onSave }) {
-  let draft = value;
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
   return (
     <>
-      <Input label={config.label} type="number" min={config.min} max={config.max} defaultValue={value} onChange={(e) => { draft = Number(e.target.value); }} wrapperClassName="w-40" />
+      <Input
+        label={config.label}
+        type="number"
+        min={config.min}
+        max={config.max}
+        value={draft ?? ''}
+        onChange={(e) => setDraft(e.target.value === '' ? '' : Number(e.target.value))}
+        wrapperClassName="w-40"
+      />
       <span className="pb-3 text-sm text-ink-muted">{config.unit}</span>
-      <Button size="sm" variant="outline" onClick={() => (draft >= config.min && draft <= config.max ? onSave(draft) : toast.error(`Use a number from ${config.min} to ${config.max}`))}>Save</Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          const num = Number(draft);
+          if (!isNaN(num) && num >= config.min && num <= config.max) {
+            onSave(num);
+          } else {
+            toast.error(`Use a number from ${config.min} to ${config.max}`);
+          }
+        }}
+      >
+        Save
+      </Button>
     </>
   );
 }

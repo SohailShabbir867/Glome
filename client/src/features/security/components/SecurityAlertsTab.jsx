@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Radio,
 } from 'lucide-react';
-import { SECURITY_INCIDENTS } from '../data/mockCameras';
 
 // RoomBridge Design Tokens
 const DK = '#012D1D';
@@ -21,7 +20,14 @@ const CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 export default function SecurityAlertsTab({ onSwitchToPlayback }) {
-  const [incidents, setIncidents] = useState(SECURITY_INCIDENTS);
+  const [incidents, setIncidents] = useState(() => {
+    try {
+      const saved = localStorage.getItem('glome_security_incidents');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [toastMessage, setToastMessage] = useState('');
   const [dispatchedGuard, setDispatchedGuard] = useState(null);

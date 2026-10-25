@@ -7,6 +7,7 @@ import { Card, EmptyState, ErrorState, OrderStatusBadge, PaymentBadge, Paginatio
 import { get } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
+import { OWNER_ROLES } from '@/constants/roles';
 import { downloadFile } from '@/features/dashboard/download';
 import OrderDrawer from '../components/OrderDrawer';
 
@@ -73,7 +74,7 @@ export default function StaffOrdersPage() {
           <h1 className="font-serif text-3xl font-bold text-forest">Orders</h1>
           <p className="mt-1 text-ink-muted">Confirm, pack and ship. Click an order to work on it.</p>
         </div>
-        {user.role === 'admin' && (
+        {OWNER_ROLES.includes(user.role) && (
           <button onClick={() => downloadFile('/staff/export/orders', 'orders.csv')} className="flex h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-semibold text-forest hover:border-forest">
             <Download className="h-4 w-4" aria-hidden /> Export CSV
           </button>

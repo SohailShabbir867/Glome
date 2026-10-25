@@ -1,5 +1,5 @@
 export const topBarData = {
-  perks: ['Free shipping on orders over $50', 'Easy 30-day returns', 'Secure payments'],
+  perks: ['Free shipping on orders over $75', 'Easy 14-day returns', 'Secure payments'],
   links: [
     { label: 'Track Order', href: '/track-order' },
     { label: 'Help', href: '/help' },
@@ -30,7 +30,7 @@ export const heroData = {
   trustPoints: [
     {
       title: 'Free Shipping',
-      subtitle: 'on orders over $50',
+      subtitle: 'on orders over $75',
       icon: 'Truck',
     },
     {
@@ -40,7 +40,7 @@ export const heroData = {
     },
     {
       title: 'Easy Returns',
-      subtitle: 'within 30 days',
+      subtitle: 'within 14 days',
       icon: 'RotateCcw',
     },
   ],

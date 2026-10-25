@@ -138,6 +138,17 @@ export default function ProductDetailPage() {
       }));
   }, [product, rawRelated, slug]);
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0b3b2c] border-t-transparent" />
+          <p className="text-xs text-[#708077]">Loading product details...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!product) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
@@ -485,11 +496,11 @@ export default function ProductDetailPage() {
             <div className="grid grid-cols-3 gap-2 pt-4 border-t border-gray-100 text-[11px] text-[#596b63] text-center">
               <div className="flex flex-col items-center gap-1">
                 <Truck className="h-4 w-4 text-[#0b3b2c]" />
-                <span>Free shipping &gt; $50</span>
+                <span>Free shipping &gt; $75</span>
               </div>
               <div className="flex flex-col items-center gap-1">
                 <RotateCcw className="h-4 w-4 text-[#0b3b2c]" />
-                <span>30-day returns</span>
+                <span>14-day returns</span>
               </div>
               <div className="flex flex-col items-center gap-1">
                 <ShieldCheck className="h-4 w-4 text-[#0b3b2c]" />

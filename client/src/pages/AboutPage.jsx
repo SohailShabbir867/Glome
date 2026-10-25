@@ -37,7 +37,7 @@ const VALUES = [
     icon: HeartHandshake,
     title: 'Customer First',
     description:
-      'Your satisfaction is our top priority. Dedicated 24/7 support, frictionless checkout, and easy 30-day hassle-free returns.',
+      'Your satisfaction is our top priority. Dedicated 24/7 support, frictionless checkout, and easy 14-day hassle-free returns.',
   },
   {
     icon: Leaf,

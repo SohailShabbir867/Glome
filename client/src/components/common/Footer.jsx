@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag as BagIcon, ArrowUp } from 'lucide-react';
+import { ShoppingBag as BagIcon, ArrowUp, CheckCircle2 } from 'lucide-react';
+import { post, getErrorMessage } from '@/lib/api';
 
 function InstagramIcon({ className = 'h-5 w-5' }) {
   return (
@@ -18,6 +20,27 @@ const LOOKBOOK_IMAGES = [
 ];
 
 export default function Footer() {
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    if (!email) return;
+    setLoading(true);
+    setError('');
+    try {
+      await post('/newsletter/subscribe', { email });
+      setSubscribed(true);
+      setEmail('');
+    } catch (err) {
+      setError(getErrorMessage(err) || 'Subscription failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -241,40 +264,44 @@ export default function Footer() {
             <p className="text-[#dce7e2] leading-relaxed">
               Subscribe to get the latest updates, special offers and style inspiration.
             </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                alert('Thank you for subscribing!');
-              }}
-              className="pt-1 flex flex-col gap-2"
-            >
-              <div className="relative flex items-center">
-                <input
-                  type="email"
-                  required
-                  placeholder="Enter your email address"
-                  className="w-full rounded-lg bg-white py-2.5 pl-3 pr-24 text-xs text-[#14211d] placeholder-gray-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="absolute right-1 top-1 bottom-1 rounded-md bg-[#0b3b2c] px-3.5 text-[11px] font-semibold text-white hover:bg-[#124e3b] transition-colors"
-                >
-                  Subscribe
-                </button>
+            {subscribed ? (
+              <div className="flex items-center gap-2 text-xs text-[#7dd3fc] py-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <span>Thank you for subscribing! Check your inbox.</span>
               </div>
-            </form>
+            ) : (
+              <form onSubmit={handleSubscribe} className="pt-1 flex flex-col gap-2">
+                <div className="relative flex items-center">
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    className="w-full rounded-lg bg-white py-2.5 pl-3 pr-24 text-xs text-[#14211d] placeholder-gray-400 focus:outline-none"
+                    disabled={loading}
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="absolute right-1 top-1 bottom-1 rounded-md bg-[#0b3b2c] px-3.5 text-[11px] font-semibold text-white hover:bg-[#124e3b] transition-colors disabled:opacity-50"
+                  >
+                    {loading ? 'Subscribing...' : 'Subscribe'}
+                  </button>
+                </div>
+                {error && <p className="text-[11px] text-red-300">{error}</p>}
+              </form>
+            )}
           </div>
         </div>
 
         {/* Payment Icons */}
         <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#dce7e2]/70">
-          <span>Guaranteed 256-Bit SSL Encrypted Checkout</span>
+          <span>Safe &amp; Verified Payment Methods</span>
           <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-extrabold text-white/90">
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">VISA</span>
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">MASTERCARD</span>
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">APPLE PAY</span>
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">GOOGLE PAY</span>
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">PAYPAL</span>
+            <span className="bg-white/10 px-2.5 py-1 rounded-lg">CASH ON DELIVERY</span>
+            <span className="bg-white/10 px-2.5 py-1 rounded-lg">BANK TRANSFER</span>
+            <span className="bg-white/10 px-2.5 py-1 rounded-lg">RAAST</span>
           </div>
         </div>
 

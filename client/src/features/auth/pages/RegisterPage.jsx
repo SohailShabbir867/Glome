@@ -27,7 +27,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,7 +37,7 @@ export default function RegisterPage() {
     if (!password) return 0;
     let score = 0;
     if (password.length >= 8) score += 1;
-    if (/[A-Z]/.test(password)) score += 1;
+    if (/[a-zA-Z]/.test(password)) score += 1;
     if (/[0-9]/.test(password)) score += 1;
     if (/[^A-Za-z0-9]/.test(password)) score += 1;
     return score;
@@ -62,8 +63,8 @@ export default function RegisterPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long for account security.');
+    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must be at least 8 characters long and contain both letters and numbers.');
       return;
     }
 
@@ -80,7 +81,12 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const res = await post('/auth/register', { name: trimmedName, email: trimmedEmail, password });
+      const res = await post('/auth/register', {
+        name: trimmedName,
+        email: trimmedEmail,
+        password,
+        marketingOptIn,
+      });
       const { accessToken, user } = res.data;
       dispatch(
         setCredentials({
@@ -158,7 +164,7 @@ export default function RegisterPage() {
           </div>
           <div className="flex items-center gap-2">
             <RotateCcw className="h-4 w-4 text-[#cf7a3a]" />
-            <span>Easy 30-Day Returns</span>
+            <span>Easy 14-Day Returns</span>
           </div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#cf7a3a]" />
@@ -250,7 +256,7 @@ export default function RegisterPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
+                  placeholder="Min. 8 characters (letters & numbers)"
                   className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-10 text-xs sm:text-sm text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:outline-none transition-all"
                 />
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -326,6 +332,20 @@ export default function RegisterPage() {
                   Privacy Policy
                 </Link>
                 .
+              </label>
+            </div>
+
+            {/* Optional Marketing Opt-In checkbox */}
+            <div className="flex items-start gap-2 pt-0.5">
+              <input
+                type="checkbox"
+                id="marketing"
+                checked={marketingOptIn}
+                onChange={(e) => setMarketingOptIn(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-[#0b3b2c] focus:ring-[#0b3b2c] mt-0.5"
+              />
+              <label htmlFor="marketing" className="text-xs text-[#596b63] leading-relaxed cursor-pointer">
+                Subscribe to our newsletter for exclusive discounts, new releases, and style updates. (Optional)
               </label>
             </div>
 

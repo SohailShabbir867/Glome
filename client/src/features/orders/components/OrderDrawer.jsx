@@ -7,6 +7,7 @@ import { Badge, Button, Drawer, ErrorState, Input, Modal, OrderStatusBadge, Paym
 import { get, post, put, getErrorMessage } from '@/lib/api';
 import { dateTime, money, titleCase } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
+import { OWNER_ROLES } from '@/constants/roles';
 import { openPdf } from '@/features/dashboard/download';
 
 // The next step for each status. Mirrors the server's workflow, which enforces it.
@@ -25,7 +26,7 @@ export default function OrderDrawer({ orderId, onClose }) {
   const [cancelOpen, setCancelOpen] = useState(false);
 
   const order = useQuery({ queryKey: ['staff-order', orderId], queryFn: async () => (await get(`/staff/orders/${orderId}`)).data, enabled: Boolean(orderId) });
-  const staff = useQuery({ queryKey: ['team'], queryFn: async () => (await get('/staff/team')).data, enabled: Boolean(orderId) && user.role === 'admin' });
+  const staff = useQuery({ queryKey: ['team'], queryFn: async () => (await get('/staff/team')).data, enabled: Boolean(orderId) && OWNER_ROLES.includes(user.role) });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['staff-orders'] });
@@ -120,7 +121,7 @@ export default function OrderDrawer({ orderId, onClose }) {
             <div className="mt-3 flex flex-wrap items-end gap-3">
               <p className="text-sm text-ink-muted">Handled by <strong className="text-forest">{o.assignedTo?.name || 'nobody yet'}</strong></p>
               {!o.assignedTo && <Button size="sm" variant="outline" onClick={() => claim.mutate()} loading={claim.isPending}><UserCheck className="h-4 w-4" aria-hidden /> Take this order</Button>}
-              {user.role === 'admin' && staff.data && (
+              {OWNER_ROLES.includes(user.role) && staff.data && (
                 <Select aria-label="Assign to" value={o.assignedTo?._id || ''} onChange={(e) => assign.mutate(e.target.value)} className="h-10 min-w-48" wrapperClassName="ml-auto">
                   <option value="">Unassigned</option>
                   {staff.data.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}

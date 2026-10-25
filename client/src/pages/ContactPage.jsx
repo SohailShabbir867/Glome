@@ -6,9 +6,11 @@ import {
   Clock,
   Send,
   CheckCircle2,
+  AlertCircle,
   Sparkles,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { post, getErrorMessage } from '@/lib/api';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -19,15 +21,21 @@ export default function ContactPage() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    setError('');
+    try {
+      await post('/contact', formData);
       setSubmitted(true);
       setFormData({ name: '', email: '', subject: 'Order Inquiry', message: '' });
-    }, 900);
+    } catch (err) {
+      setError(getErrorMessage(err) || 'Failed to send message. Please try again later.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -190,6 +198,12 @@ export default function ContactPage() {
                   </motion.div>
                 ) : (
                   <form onSubmit={handleSubmit} className="space-y-4">
+                    {error && (
+                      <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-center gap-2.5 text-xs text-rose-800">
+                        <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                        <span>{error}</span>
+                      </div>
+                    )}
                     {/* Full Name */}
                     <div>
                       <label className="block text-xs font-bold text-[#14211d] mb-1.5">

@@ -15,7 +15,6 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { INITIAL_CAMERAS } from '../data/mockCameras';
 import CameraFeedCard from '../components/CameraFeedCard';
 import AddCameraModal from '../components/AddCameraModal';
 import PlaybackTimelineTab from '../components/PlaybackTimelineTab';
@@ -37,9 +36,9 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
   const [cameras, setCameras] = useState(() => {
     try {
       const saved = localStorage.getItem('glome_cameras');
-      return saved ? JSON.parse(saved) : INITIAL_CAMERAS;
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return INITIAL_CAMERAS;
+      return [];
     }
   });
 

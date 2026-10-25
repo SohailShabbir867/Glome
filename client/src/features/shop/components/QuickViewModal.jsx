@@ -354,7 +354,7 @@ export default function QuickViewModal({ product, onClose }) {
                 </div>
                 <div className="flex items-center justify-center gap-1">
                   <RotateCcw className="h-3.5 w-3.5 text-[#0b3b2c]" />
-                  <span>30-day returns</span>
+                  <span>14-day returns</span>
                 </div>
                 <div className="flex items-center justify-center gap-1">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#0b3b2c]" />
