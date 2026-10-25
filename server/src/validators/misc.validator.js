@@ -20,6 +20,11 @@ export const contactBody = z.object({
   message: z.string().trim().min(10, 'Write at least 10 characters').max(3000),
 });
 
+export const chatMessageBody = z.object({
+  message: z.string().trim().min(1, 'Message cannot be empty').max(3000),
+  orderId: objectId.optional(),
+});
+
 export const subscribeBody = z.object({ email, source: z.string().max(30).optional() });
 
 export const unsubscribeParams = z.object({ token: z.string().min(5).max(200) });

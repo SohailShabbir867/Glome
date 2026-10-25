@@ -8,6 +8,7 @@ const contactMessageSchema = new mongoose.Schema(
     subject: { type: String, trim: true, maxlength: 140 },
     message: { type: String, required: true, trim: true, maxlength: 3000 },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    salesman: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     status: {
       type: String,
       enum: Object.values(MESSAGE_STATUS),

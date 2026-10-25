@@ -34,6 +34,16 @@ export const contact = asyncHandler(async (req, res) => {
   return sendSuccess(res, { statusCode: 201, message: 'Message sent. We usually reply within a day' });
 });
 
+export const customerChatHistory = asyncHandler(async (req, res) =>
+  sendSuccess(res, { data: await community.getCustomerMessages(req.user._id) }),
+);
+
+export const sendCustomerChat = asyncHandler(async (req, res) => {
+  const { message, orderId } = req.validated.body;
+  const chat = await community.sendCustomerChatMessage(req.user._id, req.user, message, orderId);
+  return sendSuccess(res, { statusCode: 201, message: 'Message sent', data: chat });
+});
+
 export const subscribe = asyncHandler(async (req, res) => {
   await community.subscribe(req.validated.body.email, req.validated.body.source);
   return sendSuccess(res, { statusCode: 201, message: 'You are subscribed' });

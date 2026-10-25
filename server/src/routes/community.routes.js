@@ -31,6 +31,8 @@ router.post('/newsletter/unsubscribe/:token', validate({ params: v.unsubscribePa
 router.post('/products/:slug/reviews', protect, validate({ params: slugParams, body: v.reviewBody }), ctrl.createReview);
 router.get('/exchanges/mine', protect, ctrl.myExchanges);
 router.post('/exchanges', protect, validate({ body: v.exchangeBody }), ctrl.requestExchange);
+router.get('/messages/mine', protect, ctrl.customerChatHistory);
+router.post('/messages/chat', protect, validate({ body: v.chatMessageBody }), ctrl.sendCustomerChat);
 
 // ---- Staff -------------------------------------------------------------------------------------------
 router.get('/staff/messages', ...staff, validate({ query: v.listQuery }), ctrl.listMessages);

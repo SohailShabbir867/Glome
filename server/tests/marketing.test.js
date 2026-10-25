@@ -137,3 +137,49 @@ test('POST /track validates input, enforces limits, and stores event with TTL in
   assert.ok(ttlIndex, 'Event schema must define 30-day TTL index on createdAt');
 });
 
+test('customer can chat with assigned sales rep/support and view replies in real-time', async () => {
+  const customerUser = await makeUser('customer', { name: 'Chat Shopper' });
+  const customerToken = await loginAs(customerUser);
+  const salesUser = await makeUser('sales', { name: 'Support Rep' });
+  const salesToken = await loginAs(salesUser);
+
+  // 1. Initial chat history is empty
+  const initialRes = await api('/messages/mine', { token: customerToken });
+  assert.equal(initialRes.status, 200);
+  assert.equal(initialRes.data.messages.length, 0);
+
+  // 2. Customer sends a chat message
+  const sendRes = await api('/messages/chat', {
+    token: customerToken,
+    method: 'POST',
+    body: { message: 'Hello, I have a question about delivery to Lahore.' },
+  });
+  assert.equal(sendRes.status, 201);
+  const messageId = sendRes.data._id;
+
+  // 3. Sales rep views message in staff inbox
+  const staffMessagesRes = await api('/staff/messages', { token: salesToken });
+  assert.equal(staffMessagesRes.status, 200);
+  const found = staffMessagesRes.data.find((m) => m._id === messageId);
+  assert.ok(found);
+
+  // 4. Sales rep replies
+  const replyRes = await api(`/staff/messages/${messageId}/reply`, {
+    token: salesToken,
+    method: 'POST',
+    body: { body: 'Hi Chat Shopper! Delivery to Lahore usually takes 1-2 business days.' },
+  });
+  assert.equal(replyRes.status, 200);
+
+  // 5. Customer fetches chat history and sees the staff reply
+  const updatedRes = await api('/messages/mine', { token: customerToken });
+  assert.equal(updatedRes.status, 200);
+  assert.equal(updatedRes.data.messages.length, 1);
+  assert.equal(updatedRes.data.messages[0].replies.length, 1);
+  assert.equal(
+    updatedRes.data.messages[0].replies[0].body,
+    'Hi Chat Shopper! Delivery to Lahore usually takes 1-2 business days.',
+  );
+});
+
+

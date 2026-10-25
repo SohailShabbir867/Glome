@@ -26,6 +26,74 @@ export const createContactMessage = async (data, user) => {
   return msg;
 };
 
+export const getCustomerMessages = async (userId) => {
+  const [messages, latestOrder] = await Promise.all([
+    ContactMessage.find({ user: userId })
+      .sort({ createdAt: 1 })
+      .populate('replies.by', 'name role')
+      .populate('salesman', 'name email')
+      .lean(),
+    Order.findOne({ user: userId, assignedTo: { $exists: true, $ne: null } })
+      .sort({ createdAt: -1 })
+      .populate('assignedTo', 'name email')
+      .lean(),
+  ]);
+
+  return {
+    messages,
+    assignedSalesman: latestOrder?.assignedTo || null,
+  };
+};
+
+export const sendCustomerChatMessage = async (userId, user, text, orderId) => {
+  let salesmanId = null;
+  if (orderId) {
+    const order = await Order.findOne({ _id: orderId, user: userId });
+    salesmanId = order?.assignedTo;
+  }
+  if (!salesmanId) {
+    const latestOrder = await Order.findOne({ user: userId, assignedTo: { $exists: true, $ne: null } })
+      .sort({ createdAt: -1 });
+    salesmanId = latestOrder?.assignedTo;
+  }
+  if (!salesmanId) {
+    const salesUser = await User.findOne({ role: { $in: [ROLES.SALES, ROLES.SALES_MANAGER] }, status: 'active' }).sort({ _id: 1 });
+    if (salesUser) salesmanId = salesUser._id;
+  }
+
+  let activeMsg = await ContactMessage.findOne({ user: userId, status: { $ne: MESSAGE_STATUS.CLOSED } }).sort({ updatedAt: -1 });
+  if (activeMsg) {
+    activeMsg.replies.push({
+      body: text,
+      by: userId,
+      at: new Date(),
+    });
+    activeMsg.status = MESSAGE_STATUS.OPEN;
+    if (salesmanId && !activeMsg.salesman) activeMsg.salesman = salesmanId;
+    await activeMsg.save();
+  } else {
+    activeMsg = await ContactMessage.create({
+      name: user.name,
+      email: user.email,
+      subject: orderId ? `Order #${orderId}` : 'Customer Live Support',
+      message: text,
+      user: userId,
+      salesman: salesmanId,
+      status: MESSAGE_STATUS.OPEN,
+    });
+  }
+
+  notify({
+    role: ROLES.SALES,
+    type: 'message',
+    title: `Chat from ${user.name}`,
+    body: text.slice(0, 80),
+    link: '/sales',
+  });
+
+  return activeMsg;
+};
+
 export const listMessages = async ({ status, q, page, limit }) => {
   const filter = {};
   if (status) filter.status = status;
