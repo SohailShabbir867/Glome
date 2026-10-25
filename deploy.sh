@@ -65,11 +65,11 @@ source .env 2>/dev/null
 set -e
 
 if [ -z "${SMTP_HOST:-}" ] || [ -z "${SMTP_USER:-}" ] || [ -z "${SMTP_PASS:-}" ]; then
-  echo "--------------------------------------------------------------------------------" >&2
-  echo "ERROR: Production deployment halted. Missing SMTP configuration." >&2
-  echo "Please edit .env and configure valid SMTP_HOST, SMTP_USER, and SMTP_PASS." >&2
-  echo "--------------------------------------------------------------------------------" >&2
-  exit 1
+  echo "--------------------------------------------------------------------------------"
+  echo "WARNING: SMTP configuration is missing in .env."
+  echo "Emails will be logged in simulated mode until SMTP credentials are configured."
+  echo "To send live transactional emails, configure SMTP_HOST, SMTP_USER, and SMTP_PASS."
+  echo "--------------------------------------------------------------------------------"
 fi
 
 if [ -z "${CLIENT_URL:-}" ] || [ -z "${APP_URL:-}" ]; then

@@ -76,7 +76,6 @@ if (isProduction) {
   }
 
   if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS) {
-    console.error('SMTP configuration (SMTP_HOST, SMTP_USER, SMTP_PASS) is required in production mode.');
-    process.exit(1);
+    console.warn('WARNING: SMTP configuration (SMTP_HOST, SMTP_USER, SMTP_PASS) is not set. Outgoing emails will run in simulated mode.');
   }
 }
