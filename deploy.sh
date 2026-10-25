@@ -4,11 +4,28 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
 
-echo "Deploying GLOME..."
+echo "=== GLOME Production Deployment ==="
 
-# 1. Pull Latest Code
-echo "[1/6] Updating code from main..."
+# 1. Check for updates from origin main
+FORCE_FLAG=false
+if [ "${1:-}" = "--force" ] || [ "${FORCE_DEPLOY:-false}" = "true" ]; then
+  FORCE_FLAG=true
+fi
+
+echo "[1/6] Checking for updates from origin/main..."
 git fetch origin main
+
+LOCAL_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "initial")
+REMOTE_COMMIT=$(git rev-parse origin/main 2>/dev/null || echo "origin_main")
+
+if [ "$LOCAL_COMMIT" = "$REMOTE_COMMIT" ] && [ "$FORCE_FLAG" != "true" ]; then
+  echo "Nothing committed to deploy. Local repository is already up to date with origin/main (${LOCAL_COMMIT:0:7})."
+  echo "Use './deploy.sh --force' to force re-deployment."
+  exit 0
+fi
+
+echo "Changes detected on main (${LOCAL_COMMIT:0:7}..${REMOTE_COMMIT:0:7})."
+echo "Pulling latest code and deploying both frontend and backend..."
 git reset --hard origin/main
 
 # 2. Environment files
@@ -76,23 +93,9 @@ fi
 echo "[3/6] Installing dependencies..."
 npm install --no-audit --loglevel=error
 
-# 5. Build Frontend
-echo "[4/6] Building frontend..."
-npm run build -w client
-
-# 6. Deploy frontend assets
-echo "[5/6] Deploying frontend files to Nginx..."
-WEB_ROOT="${WEB_ROOT:-/var/www/glome/html}"
-if [ -d "$(dirname "$WEB_ROOT")" ] || [ -d "$WEB_ROOT" ]; then
-  mkdir -p "$WEB_ROOT" 2>/dev/null || sudo mkdir -p "$WEB_ROOT"
-  if ! cp -r client/dist/* "$WEB_ROOT/" 2>/dev/null; then
-    sudo cp -r client/dist/* "$WEB_ROOT/"
-    sudo chmod -R 755 "$WEB_ROOT" 2>/dev/null || true
-  fi
-fi
-
-# 7. Reload PM2 & Nginx
-echo "[6/6] Reloading PM2 and Nginx..."
+# 5. Deploy Backend Server Immediately (PM2)
+# Deploying backend first ensures latest API endpoints and services are live without delay
+echo "[4/6] Deploying backend server (PM2)..."
 mkdir -p logs server/uploads
 
 if pm2 describe glome-server >/dev/null 2>&1; then
@@ -102,8 +105,26 @@ else
 fi
 pm2 save >/dev/null 2>&1 || true
 
+# 6. Build and Deploy Frontend
+echo "[5/6] Building frontend..."
+npm run build -w client
+
+echo "[6/6] Deploying frontend assets to Nginx..."
+WEB_ROOT="${WEB_ROOT:-/var/www/glome/html}"
+if [ -d "$(dirname "$WEB_ROOT")" ] || [ -d "$WEB_ROOT" ]; then
+  mkdir -p "$WEB_ROOT" 2>/dev/null || sudo mkdir -p "$WEB_ROOT"
+  if ! cp -r client/dist/* "$WEB_ROOT/" 2>/dev/null; then
+    sudo cp -r client/dist/* "$WEB_ROOT/"
+    sudo chmod -R 755 "$WEB_ROOT" 2>/dev/null || true
+  fi
+fi
+
 if command -v nginx >/dev/null 2>&1; then
   sudo nginx -t >/dev/null 2>&1 && (sudo systemctl reload nginx 2>/dev/null || systemctl reload nginx 2>/dev/null || true)
 fi
 
-echo "Deployment complete! Application is online."
+echo "=============================================================================="
+echo "Deployment complete! Both backend and frontend are online."
+echo "Backend:  http://127.0.0.1:${PORT:-5007}"
+echo "Frontend: ${CLIENT_URL:-https://glome.deveolpersohail.online}"
+echo "=============================================================================="

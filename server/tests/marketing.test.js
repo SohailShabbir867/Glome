@@ -263,6 +263,15 @@ test('deploy scripts and docker compose enforce secure configuration', async () 
 
   const dockerDeploy = await fs.promises.readFile(path.resolve('..', 'deploy-docker.sh'), 'utf8');
   assert.ok(dockerDeploy.includes('MONGO_ROOT_PASSWORD='), 'deploy-docker.sh must generate MONGO_ROOT_PASSWORD');
+
+  // Verify change detection on main
+  assert.ok(deployScript.includes('Nothing committed to deploy'), 'deploy.sh must handle no-op deployments when main has no changes');
+  assert.ok(dockerDeploy.includes('Nothing committed to deploy'), 'deploy-docker.sh must handle no-op deployments when main has no changes');
+
+  // Verify backend server deployment happens before frontend build so API is not delayed
+  const pm2Idx = deployScript.indexOf('pm2 reload ecosystem.config.cjs');
+  const buildIdx = deployScript.indexOf('npm run build -w client');
+  assert.ok(pm2Idx !== -1 && buildIdx !== -1 && pm2Idx < buildIdx, 'deploy.sh must deploy backend server before building frontend');
 });
 
 

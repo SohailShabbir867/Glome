@@ -29,11 +29,27 @@ echo -e "${BOLD}================================================================
 echo -e "${BOLD}             GLOME Full Docker Compose Stack Deployment                       ${RESET}"
 echo -e "${BOLD}==============================================================================${RESET}"
 
-# 1. Pull latest code
-log_info "Updating repository from origin main..."
+# 1. Check for updates from origin main
+FORCE_FLAG=false
+if [ "${1:-}" = "--force" ] || [ "${FORCE_DEPLOY:-false}" = "true" ]; then
+  FORCE_FLAG=true
+fi
+
+log_info "Checking for updates from origin/main..."
 git fetch origin main
-git pull origin main || git reset --hard origin/main
-log_success "Repository up to date."
+
+LOCAL_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "initial")
+REMOTE_COMMIT=$(git rev-parse origin/main 2>/dev/null || echo "origin_main")
+
+if [ "$LOCAL_COMMIT" = "$REMOTE_COMMIT" ] && [ "$FORCE_FLAG" != "true" ]; then
+  log_info "Nothing committed to deploy. Local repository is already up to date with origin/main (${LOCAL_COMMIT:0:7})."
+  log_info "Use './deploy-docker.sh --force' to force re-deployment."
+  exit 0
+fi
+
+log_info "Changes detected on main (${LOCAL_COMMIT:0:7}..${REMOTE_COMMIT:0:7}). Updating repository..."
+git reset --hard origin/main
+log_success "Repository updated to ${REMOTE_COMMIT:0:7}."
 
 # 2. Setup .env
 if [ ! -f ".env" ]; then
