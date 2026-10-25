@@ -69,10 +69,31 @@ if [ -z "${CLIENT_URL:-}" ]; then
   echo "CLIENT_URL=https://glome.deveolpersohail.online" >> .env
 fi
 
+# Extract single primary origin for email links (never comma-separated)
+PRIMARY_CLIENT_URL="${CLIENT_URL%%,*}"
+PRIMARY_CLIENT_URL="${PRIMARY_CLIENT_URL:-https://glome.deveolpersohail.online}"
+
 if [ -z "${APP_URL:-}" ]; then
-  export APP_URL="${CLIENT_URL:-https://glome.deveolpersohail.online}"
+  export APP_URL="${PRIMARY_CLIENT_URL}"
+else
+  export APP_URL="${APP_URL%%,*}"
+fi
+
+# Ensure APP_URL in .env is clean and contains only the single primary domain
+if grep -q "^APP_URL=" .env 2>/dev/null; then
+  sed -i "s|^APP_URL=.*|APP_URL=${APP_URL}|" .env
+else
   echo "APP_URL=${APP_URL}" >> .env
 fi
+
+if [ -f "server/.env" ]; then
+  if grep -q "^APP_URL=" server/.env 2>/dev/null; then
+    sed -i "s|^APP_URL=.*|APP_URL=${APP_URL}|" server/.env
+  else
+    echo "APP_URL=${APP_URL}" >> server/.env
+  fi
+fi
+
 
 if [ -z "${MONGO_URI:-}" ]; then
   if [ -n "${MONGO_ROOT_PASSWORD:-}" ]; then

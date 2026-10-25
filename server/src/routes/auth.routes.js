@@ -32,6 +32,7 @@ router.get('/verify-email/:token', ctrl.checkVerifyEmailToken);
 router.post('/verify-email/:token', ctrl.verifyEmail);
 router.post('/verify-email', ctrl.verifyEmail);
 router.post('/forgot-password', authLimiter, validate({ body: v.forgotBody }), ctrl.forgotPassword);
+router.get('/reset-password/:token', ctrl.checkResetPasswordToken);
 router.post('/reset-password', authLimiter, validate({ body: v.resetBody }), ctrl.resetPassword);
 router.post(
   '/change-password',

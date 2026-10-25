@@ -62,4 +62,11 @@ export const verifyEmail = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Email verified successfully', data: result });
 });
 
+export const checkResetPasswordToken = asyncHandler(async (req, res) => {
+  const token = req.params.token || req.query?.token;
+  const result = await authService.checkResetPasswordToken(token);
+  return sendSuccess(res, { message: 'Reset token is valid', data: result });
+});
+
 export const me = asyncHandler(async (req, res) => sendSuccess(res, { data: { user: req.user } }));
+

@@ -117,8 +117,18 @@ test('forgot password answers the same for unknown emails, and reset works once'
       passwordResetExpires: new Date(Date.now() + 60000),
     },
   );
+  const checkValid = await api(`/auth/reset-password/${raw}`);
+  assert.equal(checkValid.status, 200);
+  assert.equal(checkValid.data.valid, true);
+
+  const checkInvalid = await api('/auth/reset-password/totally-invalid-token-123456');
+  assert.equal(checkInvalid.status, 400);
+
   const reset = await api('/auth/reset-password', { method: 'POST', body: { token: raw, password: 'BrandNew123' } });
   assert.equal(reset.status, 200);
+
+  const checkAfterReset = await api(`/auth/reset-password/${raw}`);
+  assert.equal(checkAfterReset.status, 400);
 
   const again = await api('/auth/reset-password', { method: 'POST', body: { token: raw, password: 'Another123' } });
   assert.equal(again.status, 400);

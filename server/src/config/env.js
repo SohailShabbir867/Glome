@@ -50,9 +50,11 @@ if (!process.env.CLIENT_URL) {
   }
 }
 
-if (!process.env.APP_URL) {
-  process.env.APP_URL = process.env.CLIENT_URL.split(',')[0].trim();
-}
+// Ensure APP_URL is strictly a single URL (never a comma-separated list of origins)
+process.env.APP_URL = (process.env.APP_URL || process.env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+  .split(',')[0]
+  .trim()
+  .replace(/\/$/, '');
 
 // Validate every environment variable once, at startup.
 // If something is missing or wrong, the server refuses to start with a clear message.

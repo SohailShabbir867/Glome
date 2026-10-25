@@ -218,11 +218,27 @@ export const forgotPassword = async (email) => {
   user.passwordResetExpires = new Date(Date.now() + 30 * 60 * 1000);
   await user.save({ validateBeforeSave: false });
 
-  const resetUrl = `${env.APP_URL.replace(/\/$/, '')}/reset-password/${raw}`;
+  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+    .split(',')[0]
+    .trim()
+    .replace(/\/$/, '');
+  const resetUrl = `${baseUrl}/reset-password/${raw}`;
   const sendRes = await sendPasswordResetEmail(user, resetUrl);
   if (sendRes && !sendRes.ok) {
     logger.error(`[auth:forgotPassword] Failed to send reset email to ${user.email}: ${sendRes.error}`);
   }
+};
+
+export const checkResetPasswordToken = async (token) => {
+  if (!token) throw ApiError.badRequest('Reset token is required');
+  const user = await User.findOne({
+    passwordResetToken: hashToken(token),
+    passwordResetExpires: { $gt: new Date() },
+  });
+  if (!user) {
+    throw ApiError.badRequest('This reset link is invalid or has expired');
+  }
+  return { valid: true };
 };
 
 export const checkVerificationToken = async (token) => {

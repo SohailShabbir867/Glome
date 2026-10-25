@@ -110,6 +110,7 @@ export const router = createBrowserRouter([
   { path: '/signup', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password/:token', element: <ResetPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
 
   // Sales dashboard: sales, admin, super admin
   {
