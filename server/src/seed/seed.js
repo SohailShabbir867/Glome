@@ -180,6 +180,7 @@ const seedProducts = async (categories, adminId) => {
       specifications: Object.fromEntries(p.features.map((f, i) => [`Feature ${i + 1}`, f])),
       tags: [p.category, sub.toLowerCase(), p.brand.toLowerCase()],
       isFeatured: p.isBestSeller,
+      isTrending: Boolean(p.isTrending || idx < 6 || idx % 4 === 0),
       lowStockThreshold: 8,
       createdBy: adminId,
       createdAt: new Date(Date.now() - between(20, 160) * DAY),

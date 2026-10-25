@@ -17,10 +17,33 @@ export default function BestSellersSection() {
 
   const { data: resData } = useQuery({
     queryKey: ['best-sellers-home'],
-    queryFn: () => get('/products', { params: { limit: 6, sort: 'popular' } }),
+    queryFn: async () => {
+      try {
+        const popularRes = await get('/products', { params: { limit: 12, sort: 'popular' } });
+        const popularItems = popularRes?.data || [];
+        if (popularItems.length >= 6) {
+          return popularItems;
+        }
+
+        const fallbackRes = await get('/products', { params: { limit: 12, sort: 'rating' } });
+        const fallbackItems = fallbackRes?.data || [];
+        const combined = [...popularItems];
+        const seen = new Set(popularItems.map((p) => p._id || p.id));
+        for (const item of fallbackItems) {
+          if (!seen.has(item._id || item.id)) {
+            seen.add(item._id || item.id);
+            combined.push(item);
+          }
+          if (combined.length >= 12) break;
+        }
+        return combined;
+      } catch {
+        return [];
+      }
+    },
   });
 
-  const products = resData?.data && resData.data.length > 0 ? resData.data : bestSellers;
+  const products = resData && resData.length > 0 ? resData : bestSellers;
 
   const handleScroll = (direction) => {
     if (scrollRef.current) {
@@ -30,11 +53,28 @@ export default function BestSellersSection() {
   };
 
   const handleAddToCart = (product) => {
+    const prodId = product._id || product.id;
+    const primaryVariant = product.variants?.[0];
+    const size = product.sizes?.[0] || primaryVariant?.size || 'Standard';
+    const color =
+      product.colors?.[0]?.name ||
+      product.colors?.[0] ||
+      primaryVariant?.color?.name ||
+      primaryVariant?.color ||
+      'Standard';
+    const priceToUse = product.finalPrice || product.salePrice || product.price;
+
     dispatch(
       addToCart({
-        product,
-        selectedSize: product.sizes?.[0] || 'Standard',
-        selectedColor: product.colors?.[0]?.name || product.colors?.[0] || 'Standard',
+        product: {
+          ...product,
+          id: prodId,
+          _id: prodId,
+          price: priceToUse,
+        },
+        selectedSize: size,
+        selectedColor: color,
+        selectedVariantId: primaryVariant?._id,
         quantity: 1,
       })
     );
@@ -91,8 +131,24 @@ export default function BestSellersSection() {
             const prodKey = product._id || product.id;
             const isLiked = wishlist?.includes(prodKey);
             const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
-            const colorsList = product.colors || [];
+            const colorsList = product.colors?.length
+              ? product.colors
+              : Array.from(
+                  new Map(
+                    (product.variants || [])
+                      .filter((v) => v.color?.name || v.color)
+                      .map((v) => {
+                        const name = v.color?.name || v.color;
+                        const hex = v.color?.hex || '#14211d';
+                        return [name, { name, hex }];
+                      })
+                  ).values()
+                );
             const productUrl = `/product/${product.slug || product.id}`;
+            const currentPrice = product.finalPrice || product.salePrice || product.price;
+            const hasDiscount =
+              product.discountPercent > 0 ||
+              (product.salePrice && product.salePrice < product.price);
 
             return (
               <motion.div
@@ -127,7 +183,7 @@ export default function BestSellersSection() {
                   </Link>
 
                   {/* Badge */}
-                  {(product.badge || product.isBestSeller) && (
+                  {(product.badge || (product.soldCount && product.soldCount > 0) || product.isBestSeller) && (
                     <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-[#0b3b2c] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
                       {product.badge || 'Best Seller'}
                     </span>
@@ -161,15 +217,24 @@ export default function BestSellersSection() {
                         {product.name}
                       </h3>
                     </Link>
-                    <div className="mt-1 font-serif text-sm sm:text-base font-bold text-[#14211d]">
-                      {money(product.salePrice || product.price)}
+                    <div className="mt-1 flex items-baseline gap-1.5 font-serif text-sm sm:text-base font-bold text-[#14211d]">
+                      <span>{money(currentPrice)}</span>
+                      {hasDiscount && (
+                        <span className="text-[11px] text-gray-400 line-through font-normal">
+                          {money(product.price)}
+                        </span>
+                      )}
                     </div>
 
                     {/* Star Rating */}
                     <div className="mt-1.5 flex items-center gap-1 text-[11px] text-amber-500">
                       <Star className="h-3 w-3 fill-amber-400" />
-                      <span className="font-semibold text-[#14211d]">{product.rating || 4.8}</span>
-                      <span className="text-[#8a9c94] text-[10px]">({product.reviewsCount || product.reviews || 84})</span>
+                      <span className="font-semibold text-[#14211d]">
+                        {product.ratingAverage || product.rating || 4.8}
+                      </span>
+                      <span className="text-[#8a9c94] text-[10px]">
+                        ({product.ratingCount || product.reviewsCount || product.reviews || 84})
+                      </span>
                     </div>
 
                     {/* Color Swatch Dots */}

@@ -120,12 +120,17 @@ export const cartSlice = createSlice({
       }
     },
     toggleWishlist: (state, action) => {
-      const product = action.payload;
-      const existsIndex = state.wishlist.findIndex((id) => id === product.id);
+      const payload = action.payload;
+      const targetId =
+        typeof payload === 'object' && payload !== null
+          ? payload._id || payload.id
+          : payload;
+      if (!targetId) return;
+      const existsIndex = state.wishlist.findIndex((id) => id === targetId);
       if (existsIndex >= 0) {
         state.wishlist.splice(existsIndex, 1);
       } else {
-        state.wishlist.push(product.id);
+        state.wishlist.push(targetId);
       }
       try {
         localStorage.setItem(wishKey(), JSON.stringify(state.wishlist));

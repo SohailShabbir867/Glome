@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { ChevronLeft, ChevronRight, Heart, Star, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, Star, ArrowRight, Flame } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
@@ -14,12 +14,36 @@ export default function TrendingNowSection() {
   const wishlist = useSelector(selectWishlist);
   const scrollRef = useRef(null);
 
+  // Fetch real database products marked as trending by admin, supplemented with top-rated items
   const { data: resData } = useQuery({
     queryKey: ['trending-now-home'],
-    queryFn: () => get('/products', { params: { limit: 6, sort: 'rating' } }),
+    queryFn: async () => {
+      try {
+        const trendingRes = await get('/products', { params: { limit: 12, trending: true } });
+        const trendingItems = trendingRes?.data || [];
+        if (trendingItems.length >= 6) {
+          return trendingItems;
+        }
+
+        const fallbackRes = await get('/products', { params: { limit: 12, sort: 'rating' } });
+        const fallbackItems = fallbackRes?.data || [];
+        const combined = [...trendingItems];
+        const seen = new Set(trendingItems.map((p) => p._id || p.id));
+        for (const item of fallbackItems) {
+          if (!seen.has(item._id || item.id)) {
+            seen.add(item._id || item.id);
+            combined.push(item);
+          }
+          if (combined.length >= 12) break;
+        }
+        return combined;
+      } catch {
+        return [];
+      }
+    },
   });
 
-  const products = resData?.data && resData.data.length > 0 ? resData.data : popularProducts;
+  const products = resData && resData.length > 0 ? resData : popularProducts;
 
   const handleScroll = (direction) => {
     if (scrollRef.current) {
@@ -34,14 +58,15 @@ export default function TrendingNowSection() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-12">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#cf7a3a]">
-              TRENDING NOW
-            </span>
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#cf7a3a]">
+              <Flame className="h-3.5 w-3.5 text-[#cf7a3a]" />
+              <span>TRENDING NOW</span>
+            </div>
             <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#14211d] mt-1">
               Popular Right Now
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-[#708077]">
-              The styles everyone&apos;s loving.
+              The styles everyone&apos;s loving. Curated by our stylists.
             </p>
           </div>
 
@@ -49,7 +74,7 @@ export default function TrendingNowSection() {
             to="/shop"
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#14211d] hover:text-[#0b3b2c] transition-colors group cursor-pointer"
           >
-            <span>View All</span>
+            <span>View All Products</span>
             <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
           </Link>
         </div>
@@ -82,8 +107,13 @@ export default function TrendingNowSection() {
             {products.map((product) => {
               const prodKey = product._id || product.id;
               const isLiked = wishlist?.includes(prodKey);
-              const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
+              const imgSrc =
+                product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
               const productUrl = `/product/${product.slug || product.id}`;
+              const currentPrice = product.finalPrice || product.salePrice || product.price;
+              const hasDiscount =
+                product.discountPercent > 0 ||
+                (product.salePrice && product.salePrice < product.price);
 
               return (
                 <motion.div
@@ -108,6 +138,13 @@ export default function TrendingNowSection() {
                         }}
                       />
                     </Link>
+
+                    {/* Trending Badge */}
+                    {(product.isTrending || product.isFeatured) && (
+                      <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-[#cf7a3a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
+                        {product.isTrending ? 'Trending' : 'Featured'}
+                      </span>
+                    )}
 
                     {/* Hover "View Details" pill */}
                     <Link
@@ -135,22 +172,36 @@ export default function TrendingNowSection() {
                   </div>
 
                   {/* Info */}
-                  <div className="mt-3 flex flex-col flex-1">
-                    <Link
-                      to={productUrl}
-                      className="block hover:text-[#0b3b2c] transition-colors cursor-pointer"
-                    >
-                      <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1 hover:underline">
-                        {product.name}
-                      </h3>
-                    </Link>
-                    <div className="mt-1 font-serif text-sm sm:text-base font-bold text-[#14211d]">
-                      {money(product.salePrice || product.price)}
-                    </div>
+                  <div className="mt-3 flex flex-col flex-1 justify-between">
+                    <div>
+                      <Link
+                        to={productUrl}
+                        className="block hover:text-[#0b3b2c] transition-colors cursor-pointer"
+                      >
+                        <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1 hover:underline">
+                          {product.name}
+                        </h3>
+                      </Link>
+                      <div className="mt-1 flex items-baseline gap-1.5 font-serif text-sm sm:text-base font-bold text-[#14211d]">
+                        <span>{money(currentPrice)}</span>
+                        {hasDiscount && (
+                          <span className="text-[11px] text-gray-400 line-through font-normal">
+                            {money(product.price)}
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-500">
-                      <Star className="h-3 w-3 fill-amber-400" />
-                      <span className="font-semibold text-[#14211d]">{product.rating || 4.7}</span>
+                      <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-500">
+                        <Star className="h-3 w-3 fill-amber-400" />
+                        <span className="font-semibold text-[#14211d]">
+                          {product.ratingAverage || product.rating || 4.7}
+                        </span>
+                        {(product.ratingCount || product.reviewsCount) && (
+                          <span className="text-[#8a9c94] text-[10px]">
+                            ({product.ratingCount || product.reviewsCount})
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </motion.div>

@@ -66,6 +66,7 @@ const productSchema = new mongoose.Schema(
     soldCount: { type: Number, default: 0, min: 0 },
 
     isFeatured: { type: Boolean, default: false },
+    isTrending: { type: Boolean, default: false, index: true },
     isActive: { type: Boolean, default: true },
     lowStockThreshold: { type: Number, default: 5 },
 

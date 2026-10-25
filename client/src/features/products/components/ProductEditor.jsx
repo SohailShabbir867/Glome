@@ -6,7 +6,7 @@ import { Button, Drawer, Input, Select, Spinner, Textarea, Toggle } from '@/comp
 import { api, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api';
 import { money } from '@/lib/format';
 
-const blank = { name: '', description: '', brand: '', category: '', audience: 'unisex', price: '', costPrice: '', discountPercent: 0, lowStockThreshold: 8, isFeatured: false, isActive: true, images: [], variants: [] };
+const blank = { name: '', description: '', brand: '', category: '', audience: 'unisex', price: '', costPrice: '', discountPercent: 0, lowStockThreshold: 8, isFeatured: false, isTrending: false, isActive: true, images: [], variants: [] };
 
 const skuPart = (s) => s.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
 
@@ -33,7 +33,7 @@ export default function ProductEditor({ productId, onClose }) {
     if (!p) return;
     setForm({
       name: p.name, description: p.description, brand: p.brand || '', category: p.category?._id || '', audience: p.audience, price: p.price, costPrice: p.costPrice ?? '',
-      discountPercent: p.discountPercent, lowStockThreshold: p.lowStockThreshold, isFeatured: p.isFeatured, isActive: p.isActive,
+      discountPercent: p.discountPercent, lowStockThreshold: p.lowStockThreshold, isFeatured: p.isFeatured, isTrending: Boolean(p.isTrending), isActive: p.isActive,
       images: p.images.map((i) => ({ url: i.url, alt: i.alt })),
       variants: p.variants.map((v) => ({ _id: v._id, sku: v.sku, size: v.size, color: v.color, stock: v.stock, priceOverride: v.priceOverride ?? '' })),
     });
@@ -80,7 +80,7 @@ export default function ProductEditor({ productId, onClose }) {
   const payload = () => ({
     name: form.name.trim(), description: form.description.trim(), brand: form.brand.trim() || undefined, category: form.category, audience: form.audience,
     price: Number(form.price), costPrice: form.costPrice === '' ? undefined : Number(form.costPrice), discountPercent: Number(form.discountPercent) || 0,
-    lowStockThreshold: Number(form.lowStockThreshold) || 0, isFeatured: form.isFeatured, isActive: form.isActive, images: form.images,
+    lowStockThreshold: Number(form.lowStockThreshold) || 0, isFeatured: form.isFeatured, isTrending: form.isTrending, isActive: form.isActive, images: form.images,
     variants: form.variants.map((v) => ({
       ...(v._id && { _id: v._id }), sku: v.sku, size: v.size, color: { name: v.color.name, hex: v.color.hex || undefined },
       stock: Number(v.stock) || 0, priceOverride: v.priceOverride === '' || v.priceOverride == null ? undefined : Number(v.priceOverride),
@@ -242,7 +242,8 @@ export default function ProductEditor({ productId, onClose }) {
 
           <section aria-label="Visibility" className="space-y-4 rounded-2xl border border-line p-5">
             <Toggle label="Show on the shop" description="Turn off to hide it without archiving." checked={form.isActive} onChange={(v) => setForm((f) => ({ ...f, isActive: v }))} />
-            <Toggle label="Feature on the homepage" checked={form.isFeatured} onChange={(v) => setForm((f) => ({ ...f, isFeatured: v }))} />
+            <Toggle label="Mark as Trending" description="Display in the 'Trending Now' / 'Popular Right Now' carousel on the homepage." checked={form.isTrending} onChange={(v) => setForm((f) => ({ ...f, isTrending: v }))} />
+            <Toggle label="Feature on the homepage" description="Feature in curated store collection banners." checked={form.isFeatured} onChange={(v) => setForm((f) => ({ ...f, isFeatured: v }))} />
           </section>
         </form>
       )}

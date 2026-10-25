@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { User } from './models/User.model.js';
+import { Product } from './models/Product.model.js';
 import { Coupon } from './models/Coupon.model.js';
 import { getSettings } from './services/settings.service.js';
 import { resumeSendingCampaigns } from './services/campaign.service.js';
@@ -58,6 +59,27 @@ export const ensureDefaults = async () => {
         logger.info(`Initial Super Admin account provisioned from environment: ${emailLower}`);
       }
     }
+  }
+
+  // Ensure initial products have isTrending flag set if none exist yet
+  try {
+    const trendingCount = await Product.countDocuments({ isTrending: true });
+    if (trendingCount === 0) {
+      const candidates = await Product.find({ isActive: true })
+        .sort({ soldCount: -1, ratingAverage: -1 })
+        .limit(6)
+        .select('_id')
+        .lean();
+      if (candidates.length > 0) {
+        await Product.updateMany(
+          { _id: { $in: candidates.map((c) => c._id) } },
+          { $set: { isTrending: true } }
+        );
+        logger.info(`Initialized ${candidates.length} trending products for homepage`);
+      }
+    }
+  } catch (err) {
+    logger.warn(`Could not verify trending products on startup: ${err.message}`);
   }
 
   logger.info('Store defaults ready');

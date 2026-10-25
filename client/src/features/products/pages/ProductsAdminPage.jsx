@@ -63,7 +63,17 @@ export default function ProductsAdminPage() {
                 { key: 'price', header: 'Price', align: 'right', render: (p) => <span><strong className="text-forest">{money(p.finalPrice)}</strong>{p.discountPercent > 0 && <span className="block text-xs text-ink-light line-through">{money(p.price)}</span>}</span> },
                 { key: 'stock', header: 'Stock', align: 'right', render: (p) => <strong className={p.totalStock === 0 ? 'text-danger' : p.totalStock <= p.lowStockThreshold ? 'text-warning' : 'text-forest'}>{p.totalStock}</strong> },
                 { key: 'sold', header: 'Sold', align: 'right', render: (p) => p.soldCount },
-                { key: 'state', header: 'Status', render: (p) => (p.isActive ? <Badge tone="success">Active</Badge> : <Badge>Archived</Badge>) },
+                {
+                  key: 'state',
+                  header: 'Status',
+                  render: (p) => (
+                    <span className="flex flex-wrap items-center gap-1">
+                      {p.isActive ? <Badge tone="success">Active</Badge> : <Badge>Archived</Badge>}
+                      {p.isTrending && <Badge tone="warning">Trending</Badge>}
+                      {p.isFeatured && <Badge tone="info">Featured</Badge>}
+                    </span>
+                  ),
+                },
                 { key: 'actions', header: '', align: 'right', render: (p) => (
                   <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                     <Button size="sm" variant="ghost" onClick={() => setEditing(p._id)} aria-label={`Edit ${p.name}`}><Pencil className="h-4 w-4" aria-hidden /></Button>

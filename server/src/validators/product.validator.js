@@ -27,6 +27,7 @@ export const listQuery = z.object({
   inStock: flag,
   onSale: flag,
   featured: flag,
+  trending: flag,
   sort: z.enum(['newest', 'popular', 'rating', 'price_asc', 'price_desc', 'name']).optional(),
 });
 
@@ -41,6 +42,8 @@ export const adminListQuery = z.object({
   category: objectId.optional(),
   status: z.enum(['active', 'archived']).optional(),
   lowStock: flag,
+  trending: flag,
+  featured: flag,
 });
 
 export const inventoryQuery = z.object({
@@ -97,6 +100,7 @@ export const productBody = z.object({
   specifications: z.record(z.string(), z.string()).optional(),
   tags: z.array(z.string().trim().toLowerCase()).max(20).optional(),
   isFeatured: z.boolean().optional(),
+  isTrending: z.boolean().optional(),
   isActive: z.boolean().optional(),
   lowStockThreshold: z.coerce.number().int().min(0).optional(),
 });

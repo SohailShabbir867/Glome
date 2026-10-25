@@ -76,6 +76,7 @@ export const listProducts = async (q) => {
   if (q.audience) match.audience = { $in: [q.audience, 'unisex'] };
   if (q.brand?.length) match.brand = { $in: q.brand };
   if (q.featured) match.isFeatured = true;
+  if (q.trending) match.isTrending = true;
   if (q.size?.length) match['variants.size'] = { $in: q.size };
   if (q.color?.length) match['variants.color.name'] = { $in: q.color };
   if (q.onSale) match.discountPercent = { $gt: 0 };
@@ -187,6 +188,8 @@ export const adminListProducts = async (q) => {
   if (q.category) filter.category = q.category;
   if (q.status === 'active') filter.isActive = true;
   if (q.status === 'archived') filter.isActive = false;
+  if (q.featured) filter.isFeatured = true;
+  if (q.trending) filter.isTrending = true;
 
   const [items, total] = await Promise.all([
     Product.find(filter)
