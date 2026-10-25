@@ -24,6 +24,7 @@ import {
   selectIsWishlisted,
 } from '@/features/cart/cartSlice';
 import { money } from '@/lib/format';
+import { bestSellers, popularProducts } from '@/features/landing/data/storeData';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -42,18 +43,73 @@ export default function ProductDetailPage() {
     enabled: Boolean(slug),
   });
 
-  // Find product from server API
+  // Fallback to store data if not found on the backend
+  const fallbackProduct = useMemo(() => {
+    if (!slug) return null;
+    const allFallback = [...bestSellers, ...popularProducts];
+    const cleanSlug = slug.toLowerCase();
+    return (
+      allFallback.find(
+        (p) =>
+          p.slug?.toLowerCase() === cleanSlug ||
+          p.id?.toLowerCase() === cleanSlug ||
+          p.name?.toLowerCase().replace(/\s+/g, '-') === cleanSlug
+      ) || null
+    );
+  }, [slug]);
+
+  // Find product from server API or fallback data
   const product = useMemo(() => {
-    if (!serverProduct) return null;
+    const raw = serverProduct || fallbackProduct;
+    if (!raw) return null;
+
+    const rawImages = Array.isArray(raw.images) && raw.images.length > 0
+      ? raw.images.map((img) => (typeof img === 'string' ? img : img.url || '/images/hero-fashion-rack.jpg'))
+      : [raw.image || '/images/hero-fashion-rack.jpg'];
+
+    const primaryImg = raw.images?.[0]?.url || raw.image || rawImages[0] || '/images/hero-fashion-rack.jpg';
+
+    // Normalize colors
+    const colors = Array.isArray(raw.colors) && raw.colors.length > 0
+      ? raw.colors.map((c) => {
+          if (typeof c === 'string') {
+            const isHex = c.startsWith('#');
+            return { name: isHex ? 'Selected' : c, hex: isHex ? c : '#14211d' };
+          }
+          return { name: c.name || 'Standard', hex: c.hex || '#14211d' };
+        })
+      : [{ name: 'Standard', hex: '#14211d' }];
+
+    // Normalize sizes
+    const sizes = Array.isArray(raw.sizes) && raw.sizes.length > 0
+      ? raw.sizes
+      : raw.variants?.map((v) => v.size) || ['Standard'];
+
+    const catName = typeof raw.category === 'object' ? raw.category?.name : (raw.category || 'Apparel');
+    const catSlug = typeof raw.category === 'object' ? raw.category?.slug : (typeof raw.category === 'string' ? raw.category.toLowerCase() : 'shop');
+
     return {
-      ...serverProduct,
-      id: serverProduct._id || serverProduct.id,
-      image: serverProduct.images?.[0]?.url || serverProduct.image || '/images/hero-fashion-rack.jpg',
-      images: serverProduct.images?.map((img) => img.url || img) || [serverProduct.image || '/images/hero-fashion-rack.jpg'],
-      sizes: serverProduct.sizes || serverProduct.variants?.map((v) => v.size) || ['Standard'],
-      colors: serverProduct.colors?.map((c) => (typeof c === 'string' ? { name: c, hex: '#14211d' } : c)) || [{ name: 'Standard', hex: '#14211d' }],
+      ...raw,
+      id: raw._id || raw.id,
+      _id: raw._id || raw.id,
+      slug: raw.slug || slug,
+      name: raw.name,
+      price: raw.salePrice || raw.finalPrice || raw.price,
+      originalPrice: raw.price && raw.salePrice ? raw.price : raw.originalPrice,
+      rating: raw.rating || 4.8,
+      reviewsCount: raw.reviewsCount || raw.reviews || 84,
+      image: primaryImg,
+      images: rawImages.length > 1 ? rawImages : [primaryImg, raw.secondaryImage || primaryImg].filter(Boolean),
+      sizes,
+      colors,
+      category: catName,
+      categoryLabel: catName,
+      categorySlug: catSlug,
+      description: raw.description || 'Premium craftsmanship meets timeless style. Made with sustainably sourced materials and engineered for everyday comfort and lasting durability.',
+      inStock: raw.totalStock > 0 || raw.inStock !== false,
+      sku: raw.sku || `GLM-${(raw.slug || 'PRD').toUpperCase().slice(0, 8)}`,
     };
-  }, [serverProduct]);
+  }, [serverProduct, fallbackProduct, slug]);
 
   const isWishlisted = useSelector(selectIsWishlisted(product?.id));
 
@@ -108,37 +164,62 @@ export default function ProductDetailPage() {
     }
   }, [product]);
 
-  // Related products from API
+  // Related products from API or fallback data
   const { data: rawRelated } = useQuery({
     queryKey: ['relatedProducts', product?.category],
     queryFn: async () => {
-      const res = await get('/products?limit=8');
-      return res?.data || [];
+      try {
+        const res = await get('/products', { params: { limit: 8 } });
+        return res?.data || [];
+      } catch {
+        return [];
+      }
     },
     enabled: Boolean(product),
   });
 
   const relatedProducts = useMemo(() => {
-    if (!product || !rawRelated) return [];
-    return rawRelated
-      .filter((p) => p.slug !== slug && (p._id || p.id) !== product.id)
+    if (!product) return [];
+    if (rawRelated && rawRelated.length > 0) {
+      return rawRelated
+        .filter((p) => p.slug !== slug && (p._id || p.id) !== product.id)
+        .slice(0, 4)
+        .map((p) => ({
+          id: p._id || p.id,
+          _id: p._id,
+          slug: p.slug,
+          name: p.name,
+          price: p.salePrice || p.finalPrice || p.price,
+          image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+          images: p.images || [],
+          rating: p.rating || 4.8,
+          reviewsCount: p.reviewsCount || 12,
+          badge: p.isFeatured ? 'FEATURED' : undefined,
+          inStock: p.totalStock > 0 || p.inStock,
+        }));
+    }
+
+    // Fallback related products from storeData
+    const allFallback = [...bestSellers, ...popularProducts];
+    return allFallback
+      .filter((p) => p.slug !== slug && p.id !== product.id)
       .slice(0, 4)
       .map((p) => ({
-        id: p._id || p.id,
-        _id: p._id,
+        id: p.id,
+        _id: p.id,
         slug: p.slug,
         name: p.name,
-        price: p.salePrice || p.finalPrice || p.price,
-        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
-        images: p.images || [],
+        price: p.price,
+        image: p.image,
+        images: [p.image],
         rating: p.rating || 4.8,
-        reviewsCount: p.reviewsCount || 12,
-        badge: p.isFeatured ? 'FEATURED' : undefined,
-        inStock: p.totalStock > 0 || p.inStock,
+        reviewsCount: p.reviews || 24,
+        badge: p.badge,
+        inStock: true,
       }));
   }, [product, rawRelated, slug]);
 
-  if (isLoading) {
+  if (isLoading && !fallbackProduct) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
         <div className="flex flex-col items-center gap-3">
@@ -165,7 +246,7 @@ export default function ProductDetailPage() {
     );
   }
 
-  const galleryImages = [product.image, product.secondaryImage].filter(Boolean);
+  const galleryImages = (product.images && product.images.length > 0 ? product.images : [product.image, product.secondaryImage]).filter(Boolean);
 
   const handleAddToCart = () => {
     dispatch(
@@ -199,10 +280,10 @@ export default function ProductDetailPage() {
             </Link>
             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
             <Link
-              to={`/${product.category}`}
+              to={product.categorySlug ? `/shop?category=${product.categorySlug}` : '/shop'}
               className="hover:text-[#0b3b2c] transition-colors"
             >
-              {product.categoryLabel}
+              {product.categoryLabel || product.category || 'Collection'}
             </Link>
             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
             <span className="font-semibold text-[#0b3b2c] truncate">{product.name}</span>
@@ -624,10 +705,10 @@ export default function ProductDetailPage() {
                 </h2>
               </div>
               <Link
-                to={`/${product.category}`}
+                to={product.categorySlug ? `/shop?category=${product.categorySlug}` : '/shop'}
                 className="text-xs font-bold text-[#0b3b2c] hover:underline"
               >
-                View all in {product.categoryLabel} &rarr;
+                View all in {product.categoryLabel || product.category || 'Collection'} &rarr;
               </Link>
             </div>
 

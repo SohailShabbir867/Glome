@@ -17,8 +17,15 @@ export default function ReviewsSection({ slug, productName }) {
 
   const reviews = useQuery({
     queryKey: ['reviews', slug, page],
-    queryFn: () => get(`/products/${slug}/reviews`, { page, limit: 5 }),
+    queryFn: async () => {
+      try {
+        return await get(`/products/${slug}/reviews`, { params: { page, limit: 5 } });
+      } catch {
+        return { data: { summary: null, items: [] } };
+      }
+    },
     placeholderData: (prev) => prev,
+    enabled: Boolean(slug),
   });
 
   const summary = reviews.data?.data?.summary;

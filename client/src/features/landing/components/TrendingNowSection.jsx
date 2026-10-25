@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { ChevronLeft, ChevronRight, Heart, Star, ArrowRight } from 'lucide-react';
@@ -11,13 +12,21 @@ import { popularProducts } from '../data/storeData';
 export default function TrendingNowSection() {
   const dispatch = useDispatch();
   const wishlist = useSelector(selectWishlist);
+  const scrollRef = useRef(null);
 
   const { data: resData } = useQuery({
     queryKey: ['trending-now-home'],
-    queryFn: () => get('/products', { limit: 6, sort: '-rating' }),
+    queryFn: () => get('/products', { params: { limit: 6, sort: 'rating' } }),
   });
 
   const products = resData?.data && resData.data.length > 0 ? resData.data : popularProducts;
+
+  const handleScroll = (direction) => {
+    if (scrollRef.current) {
+      const scrollAmount = direction === 'left' ? -320 : 320;
+      scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    }
+  };
 
   return (
     <section className="bg-white py-16 sm:py-20 border-b border-gray-100">
@@ -38,7 +47,7 @@ export default function TrendingNowSection() {
 
           <Link
             to="/shop"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#14211d] hover:text-[#0b3b2c] transition-colors group"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#14211d] hover:text-[#0b3b2c] transition-colors group cursor-pointer"
           >
             <span>View All</span>
             <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
@@ -50,25 +59,31 @@ export default function TrendingNowSection() {
           {/* Side arrow controls */}
           <button
             type="button"
+            onClick={() => handleScroll('left')}
             aria-label="Previous"
-            className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 hidden lg:flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md border border-gray-200 text-[#14211d] hover:bg-gray-50 hover:scale-105 active:scale-95 transition-all"
+            className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 hidden lg:flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md border border-gray-200 text-[#14211d] hover:bg-gray-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
+            onClick={() => handleScroll('right')}
             aria-label="Next"
-            className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 hidden lg:flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md border border-gray-200 text-[#14211d] hover:bg-gray-50 hover:scale-105 active:scale-95 transition-all"
+            className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 hidden lg:flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md border border-gray-200 text-[#14211d] hover:bg-gray-50 hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
 
           {/* Product Cards Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+          <div
+            ref={scrollRef}
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 sm:pb-0"
+          >
             {products.map((product) => {
               const prodKey = product._id || product.id;
               const isLiked = wishlist?.includes(prodKey);
               const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
+              const productUrl = `/product/${product.slug || product.id}`;
 
               return (
                 <motion.div
@@ -79,12 +94,28 @@ export default function TrendingNowSection() {
                 >
                   {/* Image */}
                   <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#faf7f2] p-3 flex items-center justify-center">
-                    <img
-                      src={imgSrc}
-                      alt={product.name}
-                      className="h-full w-full object-contain object-center group-hover:scale-108 transition-transform duration-500"
-                      loading="lazy"
-                    />
+                    <Link
+                      to={productUrl}
+                      className="block w-full h-full flex items-center justify-center cursor-pointer"
+                    >
+                      <img
+                        src={imgSrc}
+                        alt={product.name}
+                        className="h-full w-full object-contain object-center group-hover:scale-108 transition-transform duration-500"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+                        }}
+                      />
+                    </Link>
+
+                    {/* Hover "View Details" pill */}
+                    <Link
+                      to={productUrl}
+                      className="absolute inset-x-3 bottom-2.5 z-10 hidden sm:flex items-center justify-center rounded-lg bg-white/95 backdrop-blur-xs py-1.5 px-2 text-[10px] font-bold text-[#14211d] shadow-sm opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 hover:bg-[#0b3b2c] hover:text-white transition-all cursor-pointer"
+                    >
+                      View Details
+                    </Link>
 
                     {/* Wishlist */}
                     <button
@@ -95,7 +126,7 @@ export default function TrendingNowSection() {
                         dispatch(toggleWishlist(prodKey));
                       }}
                       aria-label="Wishlist"
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors cursor-pointer z-10"
                     >
                       <Heart
                         className={`h-3.5 w-3.5 ${isLiked ? 'fill-rose-500 text-rose-500' : ''}`}
@@ -106,10 +137,10 @@ export default function TrendingNowSection() {
                   {/* Info */}
                   <div className="mt-3 flex flex-col flex-1">
                     <Link
-                      to={`/product/${product.slug || product.id}`}
-                      className="hover:text-[#0b3b2c] transition-colors"
+                      to={productUrl}
+                      className="block hover:text-[#0b3b2c] transition-colors cursor-pointer"
                     >
-                      <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1">
+                      <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1 hover:underline">
                         {product.name}
                       </h3>
                     </Link>

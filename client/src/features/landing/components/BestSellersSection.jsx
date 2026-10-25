@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
@@ -12,13 +13,21 @@ import { bestSellers } from '../data/storeData';
 export default function BestSellersSection() {
   const dispatch = useDispatch();
   const wishlist = useSelector(selectWishlist);
+  const scrollRef = useRef(null);
 
   const { data: resData } = useQuery({
     queryKey: ['best-sellers-home'],
-    queryFn: () => get('/products', { limit: 6, sort: '-salesCount' }),
+    queryFn: () => get('/products', { params: { limit: 6, sort: 'popular' } }),
   });
 
   const products = resData?.data && resData.data.length > 0 ? resData.data : bestSellers;
+
+  const handleScroll = (direction) => {
+    if (scrollRef.current) {
+      const scrollAmount = direction === 'left' ? -320 : 320;
+      scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    }
+  };
 
   const handleAddToCart = (product) => {
     dispatch(
@@ -56,15 +65,17 @@ export default function BestSellersSection() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => handleScroll('left')}
               aria-label="Previous products"
-              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all"
+              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
+              onClick={() => handleScroll('right')}
               aria-label="Next products"
-              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all"
+              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -72,12 +83,16 @@ export default function BestSellersSection() {
         </div>
 
         {/* 6 Products Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+        <div
+          ref={scrollRef}
+          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 sm:pb-0"
+        >
           {products.map((product) => {
             const prodKey = product._id || product.id;
             const isLiked = wishlist?.includes(prodKey);
             const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
             const colorsList = product.colors || [];
+            const productUrl = `/product/${product.slug || product.id}`;
 
             return (
               <motion.div
@@ -88,16 +103,32 @@ export default function BestSellersSection() {
               >
                 {/* Product Image Box */}
                 <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f8f6f0] p-3 flex items-center justify-center">
-                  <img
-                    src={imgSrc}
-                    alt={product.name}
-                    className="h-full w-full object-contain object-center group-hover:scale-108 transition-transform duration-500"
-                    loading="lazy"
-                  />
+                  <Link
+                    to={productUrl}
+                    className="block w-full h-full flex items-center justify-center cursor-pointer"
+                  >
+                    <img
+                      src={imgSrc}
+                      alt={product.name}
+                      className="h-full w-full object-contain object-center group-hover:scale-108 transition-transform duration-500"
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = '/images/hero-fashion-rack.jpg';
+                      }}
+                    />
+                  </Link>
+
+                  {/* Hover "View Details" pill */}
+                  <Link
+                    to={productUrl}
+                    className="absolute inset-x-3 bottom-2.5 z-10 hidden sm:flex items-center justify-center rounded-lg bg-white/95 backdrop-blur-xs py-1.5 px-2 text-[10px] font-bold text-[#14211d] shadow-sm opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 hover:bg-[#0b3b2c] hover:text-white transition-all cursor-pointer"
+                  >
+                    View Details
+                  </Link>
 
                   {/* Badge */}
                   {(product.badge || product.isBestSeller) && (
-                    <span className="absolute top-2.5 left-2.5 rounded-full bg-[#0b3b2c] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
+                    <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-[#0b3b2c] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
                       {product.badge || 'Best Seller'}
                     </span>
                   )}
@@ -111,7 +142,7 @@ export default function BestSellersSection() {
                       dispatch(toggleWishlist(prodKey));
                     }}
                     aria-label="Add to wishlist"
-                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors"
+                    className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors cursor-pointer z-10"
                   >
                     <Heart
                       className={`h-3.5 w-3.5 ${isLiked ? 'fill-rose-500 text-rose-500' : ''}`}
@@ -123,10 +154,10 @@ export default function BestSellersSection() {
                 <div className="mt-3 flex flex-col flex-1 justify-between">
                   <div>
                     <Link
-                      to={`/product/${product.slug || product.id}`}
-                      className="hover:text-[#0b3b2c] transition-colors"
+                      to={productUrl}
+                      className="block hover:text-[#0b3b2c] transition-colors cursor-pointer"
                     >
-                      <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1">
+                      <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] line-clamp-1 hover:underline">
                         {product.name}
                       </h3>
                     </Link>
@@ -163,7 +194,7 @@ export default function BestSellersSection() {
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => handleAddToCart(product)}
-                    className="mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all bg-[#0b3b2c] text-white hover:bg-[#124e3b]"
+                    className="mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all bg-[#0b3b2c] text-white hover:bg-[#124e3b] cursor-pointer"
                   >
                     Add to Cart
                   </motion.button>
