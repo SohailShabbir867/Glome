@@ -20,6 +20,10 @@ export default function RoleRoute({ allowedRoles }) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
+  if (user.mustChangePassword && location.pathname !== '/first-login' && location.pathname !== '/force-change-password') {
+    return <Navigate to="/first-login" replace />;
+  }
+
   if (allowedRoles) {
     const isRoleAllowed = allowedRoles.includes(user.role);
     // Also allow access if staff member has custom assigned permissions for that portal

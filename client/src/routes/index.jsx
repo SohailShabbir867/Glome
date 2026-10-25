@@ -13,6 +13,7 @@ import CartPage from '@/features/cart/pages/CartPage';
 import WishlistPage from '@/features/cart/pages/WishlistPage';
 import LoginPage from '@/features/auth/pages/LoginPage';
 import RegisterPage from '@/features/auth/pages/RegisterPage';
+import FirstLoginPage from '@/features/auth/pages/FirstLoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/pages/RecoveryPages';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import UnsubscribePage from '@/features/auth/pages/UnsubscribePage';
@@ -111,6 +112,8 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password/:token', element: <ResetPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/first-login', element: <FirstLoginPage /> },
+  { path: '/force-change-password', element: <FirstLoginPage /> },
 
   // Sales dashboard: sales, admin, super admin
   {

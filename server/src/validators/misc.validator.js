@@ -65,7 +65,7 @@ export const customerStatusBody = z.object({ status: z.enum(['active', 'blocked'
 export const staffCreateBody = z.object({
   name: z.string().trim().min(2).max(80),
   email,
-  password,
+  password: password.optional(),
   role: z.enum(STAFF_ROLES),
   phone: phone.optional(),
   title: z.string().trim().max(80).optional(),
@@ -81,7 +81,7 @@ export const staffUpdateBody = z.object({
   permissions: z.array(z.string()).optional(),
 });
 
-export const staffPasswordBody = z.object({ password });
+export const staffPasswordBody = z.object({ password: password.optional() });
 
 export const logQuery = z.object({
   ...pageQuery,

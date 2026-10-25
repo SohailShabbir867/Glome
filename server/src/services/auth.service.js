@@ -282,6 +282,7 @@ export const resetPassword = async ({ token, password }) => {
   if (!user) throw ApiError.badRequest('This reset link is invalid or has expired');
 
   user.password = password;
+  user.mustChangePassword = false;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
   user.refreshTokens = []; // sign out everywhere
@@ -294,6 +295,19 @@ export const changePassword = async (userId, { currentPassword, newPassword }) =
     throw ApiError.badRequest('Your current password is incorrect');
   }
   user.password = newPassword;
+  user.mustChangePassword = false;
   user.refreshTokens = [];
   return startSession(user); // keep this device signed in
+};
+
+export const firstLoginPassword = async (userId, { password }) => {
+  const user = await User.findById(userId).select('+password +refreshTokens');
+  if (!user) throw ApiError.notFound('User not found');
+
+  user.password = password;
+  user.mustChangePassword = false;
+  user.refreshTokens = [];
+  await user.save();
+
+  return startSession(user);
 };

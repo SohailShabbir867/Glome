@@ -18,6 +18,26 @@ export const ROLES = Object.freeze({
 
 export const ROLE_LIST = Object.values(ROLES);
 
+export const ROLE_LABELS = Object.freeze({
+  [ROLES.CUSTOMER]: 'Customer',
+  [ROLES.SALES]: 'Sales Representative',
+  [ROLES.SALES_MANAGER]: 'Sales Manager',
+  [ROLES.INVENTORY_MANAGER]: 'Inventory Controller',
+  [ROLES.SECURITY]: 'Chief Security Officer',
+  [ROLES.ADMIN]: 'Store Administrator',
+  [ROLES.SUPER_ADMIN]: 'Super Administrator',
+});
+
+export const ROLE_DESCRIPTIONS = Object.freeze({
+  [ROLES.SUPER_ADMIN]: 'Ultimate platform owner with supreme authority over all modules, staff management, and system configurations.',
+  [ROLES.ADMIN]: 'Store administrator responsible for products, warehouse stock, orders, reports, discounts, and customer support.',
+  [ROLES.SALES_MANAGER]: 'Leads sales team, manages customer orders, packing fulfillment, courier deliveries, and returns.',
+  [ROLES.INVENTORY_MANAGER]: 'Controls warehouse inventory, restock alerts, suppliers, catalog items, and fulfillment packing.',
+  [ROLES.SECURITY]: 'Monitors multi-zone live CCTV camera systems, configures IP streams, investigates security alerts, and inspects video recordings.',
+  [ROLES.SALES]: 'Customer-facing sales representative handling daily order verification, dispatching, and customer exchange requests.',
+  [ROLES.CUSTOMER]: 'Registered customer with shopping cart, orders history, and wishlist privileges.',
+});
+
 // Roles that can enter the staff dashboards.
 export const STAFF_ROLES = [
   ROLES.SALES,

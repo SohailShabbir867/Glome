@@ -75,6 +75,9 @@ const userSchema = new mongoose.Schema(
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
 
+    // Force password update upon first login for invited staff
+    mustChangePassword: { type: Boolean, default: false },
+
     // Used to invalidate old tokens after a password change.
     passwordChangedAt: Date,
     lastLoginAt: Date,

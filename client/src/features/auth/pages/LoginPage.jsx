@@ -52,6 +52,10 @@ export default function LoginPage() {
       // ✅ FIX: Switch cart scope to this user's ID immediately after login
       // so their cart is isolated from any other user on this browser.
       dispatch(setCartUser(user._id || user.id));
+      if (user.mustChangePassword) {
+        navigate('/first-login', { replace: true });
+        return;
+      }
       const destination = HOME_BY_ROLE[user.role] || '/';
       navigate(destination);
     } catch (err) {

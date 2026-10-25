@@ -72,6 +72,18 @@ export const sendPasswordResetEmail = async (user, resetUrl) => {
   return sendMail({ to: user.email, ...mail, type: 'password_reset', user: user._id });
 };
 
+export const sendStaffInviteEmail = async (user, { tempPassword, roleName, roleDescription, loginUrl }) => {
+  const mail = tpl.staffInviteEmail({
+    name: user.name,
+    email: user.email,
+    tempPassword,
+    roleName,
+    roleDescription,
+    loginUrl,
+  });
+  return sendMail({ to: user.email, ...mail, type: 'staff_invite', user: user._id });
+};
+
 export const sendContactReply = async ({ to, name, reply, original }) => {
   const mail = tpl.contactReplyEmail({ name, reply, original });
   await sendMail({ to, ...mail, type: 'contact_reply' });

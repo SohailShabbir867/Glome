@@ -1,12 +1,21 @@
+import crypto from 'crypto';
 import { User } from '../models/User.model.js';
 import { Order } from '../models/Order.model.js';
 import { AuditLog } from '../models/AuditLog.model.js';
 import { EmailLog } from '../models/EmailLog.model.js';
 import { Subscriber } from '../models/Subscriber.model.js';
-import { ROLES, USER_STATUS, STAFF_ROLES } from '../constants/roles.js';
+import { ROLES, USER_STATUS, STAFF_ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS } from '../constants/roles.js';
 import { REVENUE_STATUSES } from '../constants/orderStatus.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
+import { sendStaffInviteEmail } from './email/email.service.js';
+import { env } from '../config/env.js';
+import { logger } from '../utils/logger.js';
+
+const generateTempPassword = () => {
+  const randomHex = crypto.randomBytes(4).toString('hex');
+  return `Glome-${randomHex}9Aa`;
+};
 
 const paged = (page, limit, total) => ({ page, limit, total, pages: Math.ceil(total / limit) });
 
@@ -86,18 +95,38 @@ export const createStaff = async ({ name, email, password, role, phone, title, p
     throw ApiError.forbidden('Only super administrators can assign admin or super admin roles');
   }
   if (await User.exists({ email })) throw ApiError.conflict('An account with this email already exists');
+
+  const tempPassword = password && password.trim() ? password.trim() : generateTempPassword();
+
   const user = await User.create({
     name,
     email,
-    password,
+    password: tempPassword,
     role,
     phone,
     title,
     permissions: permissions || [],
     isEmailVerified: true,
+    mustChangePassword: true,
     marketingOptIn: false,
   });
-  return user;
+
+  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+    .split(',')[0]
+    .trim()
+    .replace(/\/$/, '');
+  const loginUrl = `${baseUrl}/login`;
+
+  sendStaffInviteEmail(user, {
+    tempPassword,
+    roleName: ROLE_LABELS[role] || role,
+    roleDescription: ROLE_DESCRIPTIONS[role] || 'Manage store operations according to your assigned duties.',
+    loginUrl,
+  }).catch((err) => {
+    logger.warn(`[admin:createStaff] Failed to send staff invite email to ${user.email}: ${err.message}`);
+  });
+
+  return { user, tempPassword };
 };
 
 export const updateStaff = async (id, data, actor) => {
@@ -157,9 +186,29 @@ export const resetStaffPassword = async (id, password, actor) => {
     throw ApiError.forbidden('Only super administrators can reset admin passwords');
   }
 
-  user.password = password;
+  const tempPassword = password && password.trim() ? password.trim() : generateTempPassword();
+
+  user.password = tempPassword;
+  user.mustChangePassword = true;
   user.refreshTokens = [];
   await user.save();
+
+  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+    .split(',')[0]
+    .trim()
+    .replace(/\/$/, '');
+  const loginUrl = `${baseUrl}/login`;
+
+  sendStaffInviteEmail(user, {
+    tempPassword,
+    roleName: ROLE_LABELS[user.role] || user.role,
+    roleDescription: 'Your password has been reset by an administrator. Please log in with this temporary password and set a new personal password.',
+    loginUrl,
+  }).catch((err) => {
+    logger.warn(`[admin:resetStaffPassword] Failed to send reset email to ${user.email}: ${err.message}`);
+  });
+
+  return { user, tempPassword };
 };
 
 // ---- Logs ------------------------------------------------------------------------------------------

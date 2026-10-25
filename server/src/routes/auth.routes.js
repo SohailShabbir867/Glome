@@ -40,6 +40,12 @@ router.post(
   validate({ body: v.changePasswordBody }),
   ctrl.changePassword,
 );
+router.post(
+  '/first-login-password',
+  protect,
+  validate({ body: v.firstLoginPasswordBody }),
+  ctrl.firstLoginPassword,
+);
 router.get('/me', protect, ctrl.me);
 
 export default router;

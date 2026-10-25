@@ -33,4 +33,8 @@ export const profileBody = z.object({
   marketingOptIn: z.boolean().optional(),
 });
 
+export const firstLoginPasswordBody = z.object({
+  password,
+});
+
 export { addressBody };

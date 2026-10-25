@@ -231,3 +231,37 @@ test('account locks after 5 consecutive failed login attempts', async () => {
   assert.equal(resetUser.loginAttempts, 0);
   assert.equal(resetUser.lockUntil, null);
 });
+
+test('staff created with mustChangePassword must change password via /first-login-password', async () => {
+  const staff = await makeUser('sales', { email: 'firstlogin@test.com', mustChangePassword: true });
+  const loginRes = await api('/auth/login', {
+    method: 'POST',
+    body: { email: staff.email, password: 'Passw0rd1' },
+  });
+  assert.equal(loginRes.status, 200);
+  assert.equal(loginRes.data.user.mustChangePassword, true);
+
+  // Set permanent password
+  const changeRes = await api('/auth/first-login-password', {
+    method: 'POST',
+    token: loginRes.data.accessToken,
+    body: { password: 'NewPermPassword99' },
+  });
+  assert.equal(changeRes.status, 200);
+  assert.equal(changeRes.data.user.mustChangePassword, false);
+
+  // Logging in again with old password fails
+  const oldLogin = await api('/auth/login', {
+    method: 'POST',
+    body: { email: staff.email, password: 'Passw0rd1' },
+  });
+  assert.equal(oldLogin.status, 401);
+
+  // Logging in with new password succeeds and mustChangePassword is false
+  const newLogin = await api('/auth/login', {
+    method: 'POST',
+    body: { email: staff.email, password: 'NewPermPassword99' },
+  });
+  assert.equal(newLogin.status, 200);
+  assert.equal(newLogin.data.user.mustChangePassword, false);
+});

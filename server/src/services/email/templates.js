@@ -282,3 +282,40 @@ export const campaignEmail = ({ campaign, unsubscribeUrl }) => ({
     ].join(''),
   }),
 });
+
+export const staffInviteEmail = ({ name, email, tempPassword, roleName, roleDescription, loginUrl }) => ({
+  subject: `Welcome to the Glome Team - Your Account Credentials`,
+  html: layout({
+    preheader: `You have been added to the Glome team as ${escapeHtml(roleName)}. Your login details are inside.`,
+    content: [
+      heading(`Welcome to the Team, ${escapeHtml(name.split(' ')[0])}!`),
+      paragraph(
+        `You have been invited to join the <strong>Glome Management Team</strong> as <strong>${escapeHtml(roleName)}</strong>.`
+      ),
+      roleDescription
+        ? `<div style="margin:12px 0 20px;padding:12px 16px;background:${C.cream};border-left:4px solid #8E4E14;border-radius:6px;font-size:14px;color:${C.forest};line-height:1.5;">
+            <strong>Your Core Responsibilities:</strong><br>${escapeHtml(roleDescription)}
+          </div>`
+        : '',
+      paragraph('Here are your initial credentials to sign in:'),
+      `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0 24px;border:1px solid ${C.line};border-radius:12px;background:#ffffff;overflow:hidden;">
+        <tr>
+          <td style="padding:14px 18px;border-bottom:1px solid ${C.line};font-size:14px;color:${C.muted};width:140px;">Email / Username</td>
+          <td style="padding:14px 18px;border-bottom:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.forest};">${escapeHtml(email)}</td>
+        </tr>
+        <tr>
+          <td style="padding:14px 18px;font-size:14px;color:${C.muted};">Temporary Password</td>
+          <td style="padding:14px 18px;font-size:15px;font-family:monospace;font-weight:700;color:#012D1D;"><span style="background:${C.cream};padding:4px 10px;border-radius:6px;border:1px dashed #8E4E14;">${escapeHtml(tempPassword)}</span></td>
+        </tr>
+      </table>`,
+      paragraph(
+        '<strong>Security Note:</strong> For your protection, you will be prompted to create your new permanent password immediately upon your first sign in.'
+      ),
+      button('Sign In & Set Up Password', loginUrl),
+      paragraph(
+        `<span style="color:${C.muted};font-size:12px;">Or navigate directly to: <a href="${escapeHtml(loginUrl)}" style="color:${C.forest};word-break:break-all;">${escapeHtml(loginUrl)}</a></span>`
+      ),
+    ].join(''),
+  }),
+});
+
