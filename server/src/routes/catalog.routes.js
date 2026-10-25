@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES, SALES_ROLES, OWNER_ROLES } from '../constants/roles.js';
+import { ROLES, SALES_ROLES, OWNER_ROLES, INVENTORY_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams, slugParams } from '../validators/common.js';
 import * as v from '../validators/product.validator.js';
 import * as ctrl from '../controllers/catalog.controller.js';
 
 const router = Router();
 const staff = [protect, authorize(SALES_ROLES, 'products', 'inventory')];
-const owner = [protect, authorize(OWNER_ROLES, 'products')];
+const owner = [protect, authorize(OWNER_ROLES, PERMISSIONS.PRODUCTS_MANAGE)];
 
 // ---- Public ---------------------------------------------------------
 router.get('/products', validate({ query: v.listQuery }), ctrl.listProducts);
@@ -36,7 +36,8 @@ router.post('/staff/products/:id/archive', ...owner, validate({ params: idParams
 router.post('/staff/products/:id/restore', ...owner, validate({ params: idParams }), ctrl.restoreProduct);
 router.post(
   '/staff/products/:id/stock',
-  ...owner,
+  protect,
+  authorize(INVENTORY_ROLES, PERMISSIONS.INVENTORY_ADJUST),
   validate({ params: idParams, body: v.stockBody }),
   ctrl.adjustStock,
 );

@@ -58,6 +58,10 @@ export const PERMISSIONS = Object.freeze({
   CUSTOMERS_BLOCK: 'customers.block',
   REVIEWS_DELETE: 'reviews.delete',
   LOGS_VIEW: 'logs.view',
+  REPORTS_VIEW: 'reports.view',
+  EXPORTS_MANAGE: 'exports.manage',
+  PRODUCTS_MANAGE: 'products.manage',
+  INVENTORY_ADJUST: 'inventory.adjust',
 });
 
 // Roles allowed to access the sales portal
@@ -83,6 +87,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'payments', 'discounts', 'automations', 'staff', 'settings',
     'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
     'coupons.manage', 'orders.assign', 'customers.block', 'reviews.delete', 'logs.view',
+    'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
   ],
   [ROLES.ADMIN]: [
     'dashboard', 'security', 'orders', 'packing', 'deliveries', 'exchanges',
@@ -90,6 +95,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'payments', 'discounts', 'automations', 'settings',
     'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
     'coupons.manage', 'orders.assign', 'customers.block', 'reviews.delete', 'logs.view',
+    'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
   ],
   [ROLES.SECURITY]: [
     'dashboard', 'security', 'messages',
@@ -101,7 +107,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
   ],
   [ROLES.INVENTORY_MANAGER]: [
     'dashboard', 'products', 'inventory', 'packing', 'deliveries',
-    'orders', 'reports',
+    'orders', 'reports', 'inventory.adjust',
   ],
   [ROLES.SALES]: [
     'dashboard', 'orders', 'packing', 'deliveries', 'exchanges',

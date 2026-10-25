@@ -212,6 +212,12 @@ test('extended roles (sales_manager, inventory_manager, security) and custom per
     ['GET', '/staff/coupons'],
     ['GET', '/staff/reviews'],
     ['GET', '/staff/marketing/campaigns'],
+    ['GET', '/staff/analytics/admin'],
+    ['GET', '/staff/export/orders'],
+    ['GET', '/staff/export/customers'],
+    ['GET', '/staff/export/products'],
+    ['POST', '/staff/products'],
+    ['POST', '/staff/categories'],
   ];
 
   for (const [method, route] of ownerRoutes) {
