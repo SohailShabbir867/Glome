@@ -34,8 +34,8 @@ export default function CartPage() {
     staleTime: 60000,
   });
 
-  const freeShippingThreshold = Number(settings?.shipping?.freeShippingThreshold ?? 50);
-  const standardRate = Number(settings?.shipping?.standardRate ?? 5.99);
+  const freeShippingThreshold = Number(settings?.shipping?.freeShippingThreshold ?? 75);
+  const standardRate = Number(settings?.shipping?.flatFee ?? 5);
 
   const [promoCode, setPromoCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -351,11 +351,10 @@ export default function CartPage() {
                 <div className="space-y-3 pt-2 text-center">
                   <div className="flex items-center justify-center gap-2 text-[11px] text-[#708077]">
                     <ShieldCheck className="h-4 w-4 text-[#0b3b2c]" />
-                    <span>256-Bit SSL Encrypted Checkout</span>
+                    <span>Secure TLS Encrypted Checkout</span>
                   </div>
                   <div className="flex items-center justify-center gap-2 text-[10px] text-gray-400">
-                    <span>VISA</span> • <span>MASTERCARD</span> • <span>APPLE PAY</span> •{' '}
-                    <span>PAYPAL</span>
+                    <span>CASH ON DELIVERY</span> • <span>BANK TRANSFER</span> • <span>RAAST</span>
                   </div>
                 </div>
               </div>

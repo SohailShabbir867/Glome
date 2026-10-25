@@ -595,13 +595,13 @@ export default function ProductDetailPage() {
                   <div className="px-4 pb-4 pt-1 text-xs text-[#596b63] space-y-1.5 border-t border-gray-100">
                     <p>
                       <strong>Standard Shipping:</strong> 2-4 business days. Free on all orders
-                      above $50.
+                      above $75.
                     </p>
                     <p>
                       <strong>Express Delivery:</strong> 1-2 business days available at checkout.
                     </p>
                     <p>
-                      <strong>Easy Returns:</strong> Return within 30 days of receiving your item for
+                      <strong>Easy Returns:</strong> Return within 14 days of receiving your item for
                       a full refund or exchange.
                     </p>
                   </div>

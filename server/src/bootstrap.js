@@ -2,12 +2,18 @@ import bcrypt from 'bcryptjs';
 import { User } from './models/User.model.js';
 import { Coupon } from './models/Coupon.model.js';
 import { getSettings } from './services/settings.service.js';
+import { resumeSendingCampaigns } from './services/campaign.service.js';
 import { logger } from './utils/logger.js';
 import { ROLES } from './constants/roles.js';
 
 // Things the store needs in order to work, created once if they are missing.
 export const ensureDefaults = async () => {
   await getSettings();
+
+  // Resume any campaigns that were interrupted mid-send on server restart
+  await resumeSendingCampaigns().catch((err) => {
+    logger.warn(`Could not resume sending campaigns: ${err.message}`);
+  });
 
   // The welcome email promises this code, so it must always exist.
   await Coupon.updateOne(

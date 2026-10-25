@@ -19,7 +19,13 @@ const campaignShape = z.object({
   headline: z.string().trim().max(160).optional(),
   body: z.string().trim().min(10, 'Write at least a sentence').max(10000),
   ctaLabel: z.string().trim().max(40).optional(),
-  ctaUrl: z.string().trim().url().optional().or(z.literal('')),
+  ctaUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((u) => /^https?:\/\//i.test(u), { message: 'Only http and https links are allowed' })
+    .optional()
+    .or(z.literal('')),
   couponCode: z.string().trim().max(30).optional().or(z.literal('')),
   segment,
   scheduledAt: z.coerce.date().nullable().optional(),

@@ -24,6 +24,14 @@ const formLimiter = rateLimit({
   message: { success: false, message: 'Too many submissions, please try again later' },
 });
 
+const reviewLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many reviews submitted, please try again later' },
+});
+
 // ---- Public -------------------------------------------------------------------------------------
 router.get('/settings/public', ctrl.publicSettings);
 router.get('/products/:slug/reviews', validate({ params: slugParams, query: v.reviewListQuery }), ctrl.productReviews);
@@ -32,7 +40,7 @@ router.post('/newsletter/subscribe', formLimiter, validate({ body: v.subscribeBo
 router.post('/newsletter/unsubscribe/:token', validate({ params: v.unsubscribeParams }), ctrl.unsubscribe);
 
 // ---- Customer -------------------------------------------------------------------------------------
-router.post('/products/:slug/reviews', protect, validate({ params: slugParams, body: v.reviewBody }), ctrl.createReview);
+router.post('/products/:slug/reviews', reviewLimiter, protect, validate({ params: slugParams, body: v.reviewBody }), ctrl.createReview);
 router.get('/exchanges/mine', protect, ctrl.myExchanges);
 router.post('/exchanges', protect, validate({ body: v.exchangeBody }), ctrl.requestExchange);
 router.get('/messages/mine', protect, ctrl.customerChatHistory);

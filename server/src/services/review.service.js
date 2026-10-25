@@ -66,6 +66,9 @@ export const createReview = async (user, slug, { rating, title, body }) => {
     status: ORDER_STATUS.DELIVERED,
     'items.product': product._id,
   });
+  if (!bought) {
+    throw ApiError.forbidden('You can only review products that you have purchased and received');
+  }
 
   try {
     const review = await Review.create({
@@ -74,7 +77,7 @@ export const createReview = async (user, slug, { rating, title, body }) => {
       rating,
       title,
       body,
-      verifiedPurchase: Boolean(bought),
+      verifiedPurchase: true,
     });
     await recalc(product._id);
     return review;

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { ContactMessage } from '../models/ContactMessage.model.js';
 import { Subscriber } from '../models/Subscriber.model.js';
 import { User } from '../models/User.model.js';
@@ -5,7 +6,7 @@ import { Exchange } from '../models/Exchange.model.js';
 import { Order } from '../models/Order.model.js';
 import { Product } from '../models/Product.model.js';
 import { StockMovement } from '../models/StockMovement.model.js';
-import { MESSAGE_STATUS, EXCHANGE_STATUS } from '../constants/index.js';
+import { MESSAGE_STATUS, EXCHANGE_STATUS, PAYMENT_STATUS } from '../constants/index.js';
 import { ORDER_STATUS } from '../constants/orderStatus.js';
 import { ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -193,15 +194,26 @@ export const requestExchange = async (user, { orderId, type, items, reason, desi
   });
   if (open) throw ApiError.conflict('You already have an open request for this order');
 
-  const ticket = await Exchange.create({
-    ticketNumber: makeTicket(),
-    order: order._id,
-    user: user._id,
-    type,
-    items: lines,
-    reason,
-    desiredSize,
-  });
+  let ticket;
+  let attempts = 0;
+  while (!ticket && attempts < 5) {
+    attempts += 1;
+    const ticketNumber = `EX-${crypto.randomInt(100000, 999999)}`;
+    try {
+      ticket = await Exchange.create({
+        ticketNumber,
+        order: order._id,
+        user: user._id,
+        type,
+        items: lines,
+        reason,
+        desiredSize,
+      });
+    } catch (err) {
+      if (err.code === 11000 && attempts < 5) continue;
+      throw err;
+    }
+  }
   notify({
     role: ROLES.SALES,
     type: 'exchange',
@@ -285,6 +297,26 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
         }
       }
       if (orderModified) await order.save();
+    }
+  }
+
+  // If a return request is completed, execute the real refund on the paid order
+  if (status === EXCHANGE_STATUS.COMPLETED && ticket.type === 'return') {
+    const order = await Order.findById(ticket.order);
+    if (order && order.payment.status === PAYMENT_STATUS.PAID) {
+      const refundAmount = ticket.items.reduce((sum, item) => {
+        const line = order.items.id(item.orderItemId);
+        return sum + (line ? line.price * item.quantity : 0);
+      }, 0);
+      order.payment.status = PAYMENT_STATUS.REFUNDED;
+      order.payment.refund = {
+        amount: Math.min(order.total, refundAmount > 0 ? refundAmount : order.total),
+        reason: ticket.reason || 'Returned merchandise',
+        reference: ticket.ticketNumber,
+        refundedAt: new Date(),
+        by: staff._id,
+      };
+      await order.save();
     }
   }
 

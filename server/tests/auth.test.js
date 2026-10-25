@@ -197,11 +197,27 @@ test('account locks after 5 consecutive failed login attempts', async () => {
   });
   assert.equal(fifthFail.status, 401);
 
-  // Subsequent login attempt (even with correct password) returns 403 forbidden
+  // Subsequent login attempt (even with correct password) returns generic 401 without revealing lockout
   const lockedRes = await api('/auth/login', {
     method: 'POST',
     body: { email: user.email, password: 'Passw0rd1' },
   });
-  assert.equal(lockedRes.status, 403);
-  assert.match(lockedRes.message, /Account is temporarily locked/i);
+  assert.equal(lockedRes.status, 401);
+  assert.match(lockedRes.message, /Incorrect email or password/i);
+
+  const lockedUser = await User.findById(user._id).select('+lockUntil +loginAttempts');
+  assert.ok(lockedUser.lockUntil > new Date(), 'User must have lockUntil set in future');
+  assert.equal(lockedUser.loginAttempts, 5);
+
+  // When lockout expires, next login resets login attempts and lockUntil
+  await User.updateOne({ _id: user._id }, { lockUntil: new Date(Date.now() - 1000) });
+  const unlockedRes = await api('/auth/login', {
+    method: 'POST',
+    body: { email: user.email, password: 'Passw0rd1' },
+  });
+  assert.equal(unlockedRes.status, 200);
+
+  const resetUser = await User.findById(user._id).select('+lockUntil +loginAttempts');
+  assert.equal(resetUser.loginAttempts, 0);
+  assert.equal(resetUser.lockUntil, null);
 });

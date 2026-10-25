@@ -65,6 +65,12 @@ export const noteBody = z.object({ internalNote: z.string().trim().max(1000) });
 
 export const paidBody = z.object({ reference: z.string().trim().max(80).optional() });
 
+export const refundBody = z.object({
+  amount: z.coerce.number().positive().optional(),
+  reason: z.string().trim().max(300).optional(),
+  reference: z.string().trim().max(80).optional(),
+});
+
 export const couponValidateBody = z.object({
   code: z.string().trim().min(1).max(30),
   items: z.array(cartLine).min(1).max(50),

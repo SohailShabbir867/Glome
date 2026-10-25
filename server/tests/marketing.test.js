@@ -1,5 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { startApp, stopApp, api, makeUser, loginAs, User } from './helpers.js';
 import { Subscriber } from '../src/models/Subscriber.model.js';
 import { Campaign } from '../src/models/Campaign.model.js';
@@ -180,6 +182,87 @@ test('customer can chat with assigned sales rep/support and view replies in real
     updatedRes.data.messages[0].replies[0].body,
     'Hi Chat Shopper! Delivery to Lahore usually takes 1-2 business days.',
   );
+});
+
+test('resumable campaign resumes sending and skips already sent recipients on restart', async () => {
+  await Subscriber.deleteMany({});
+  await Subscriber.create({ email: 'resume1@test.com' });
+  await Subscriber.create({ email: 'resume2@test.com' });
+  await Subscriber.create({ email: 'resume3@test.com' });
+
+  const c = await Campaign.create({
+    name: 'Interrupted Campaign',
+    subject: 'Interrupted Subject',
+    body: 'Test body for restart test.',
+    segment: 'subscribers',
+    status: 'sending',
+    sentEmails: ['resume1@test.com'], // recipient 1 was already emailed before restart
+    stats: { recipients: 3, sent: 1, failed: 0 },
+  });
+
+  const { resumeSendingCampaigns } = await import('../src/services/campaign.service.js');
+  await resumeSendingCampaigns();
+
+  for (let i = 0; i < 30; i += 1) {
+    const updated = await Campaign.findById(c._id);
+    if (updated.status === 'sent') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+
+  const finished = await Campaign.findById(c._id);
+  assert.equal(finished.status, 'sent');
+  assert.equal(finished.stats.sent, 3);
+  assert.ok(finished.sentEmails.includes('resume1@test.com'));
+  assert.ok(finished.sentEmails.includes('resume2@test.com'));
+  assert.ok(finished.sentEmails.includes('resume3@test.com'));
+});
+
+test('notifications target roles with $in and models define proper TTL indexes', async () => {
+  const { Notification } = await import('../src/models/Notification.model.js');
+  const { notify } = await import('../src/services/notification.service.js');
+  const { ROLES } = await import('../src/constants/roles.js');
+
+  await notify({
+    role: ROLES.SUPER_ADMIN,
+    type: 'system',
+    title: 'Super Admin Alert',
+    body: 'Notice for super admin only',
+  });
+
+  const note = await Notification.findOne({ title: 'Super Admin Alert' });
+  assert.ok(note);
+  assert.equal(note.role, ROLES.SUPER_ADMIN);
+
+  // Schema TTL check
+  const notifIndexes = Notification.schema.indexes();
+  const notifTtl = notifIndexes.find(([f, o]) => f.createdAt === 1 && o?.expireAfterSeconds === 60 * 24 * 60 * 60);
+  assert.ok(notifTtl, 'Notification schema must have 60-day TTL');
+
+  const { AutomationRun } = await import('../src/models/AutomationRun.model.js');
+  const autoTtl = AutomationRun.schema.indexes().find(([f, o]) => f.createdAt === 1 && o?.expireAfterSeconds === 30 * 24 * 60 * 60);
+  assert.ok(autoTtl, 'AutomationRun schema must have 30-day TTL');
+});
+
+test('deploy scripts and docker compose enforce secure configuration', async () => {
+  const deployScript = await fs.promises.readFile(path.resolve('..', 'deploy.sh'), 'utf8');
+  assert.ok(deployScript.includes('JWT_ACCESS_SECRET='), 'deploy.sh must generate JWT secrets');
+
+  const dockerCompose = await fs.promises.readFile(path.resolve('..', 'docker-compose.yml'), 'utf8');
+  assert.ok(
+    dockerCompose.includes('127.0.0.1:${SERVER_HOST_PORT:-5007}:5000') || dockerCompose.includes('127.0.0.1:5007:5000'),
+    'docker-compose.yml must publish server to 127.0.0.1:5007:5000',
+  );
+
+  const dockerComposeDb = await fs.promises.readFile(path.resolve('..', 'docker-compose.db.yml'), 'utf8');
+  assert.ok(
+    dockerComposeDb.includes('127.0.0.1:${MONGO_HOST_PORT:-27019}:27017') ||
+      dockerComposeDb.includes('127.0.0.1:27019:27017'),
+    'docker-compose.db.yml must bind mongo to 127.0.0.1',
+  );
+  assert.ok(dockerComposeDb.includes('MONGO_INITDB_ROOT_USERNAME'), 'docker-compose.db.yml must configure root auth');
+
+  const dockerDeploy = await fs.promises.readFile(path.resolve('..', 'deploy-docker.sh'), 'utf8');
+  assert.ok(dockerDeploy.includes('MONGO_ROOT_PASSWORD='), 'deploy-docker.sh must generate MONGO_ROOT_PASSWORD');
 });
 
 

@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import * as analytics from '../services/analytics.service.js';
 import { Event } from '../models/Event.model.js';
+import { OWNER_ROLES } from '../constants/roles.js';
 
 export const rangeQuery = z.object({ range: z.enum(['7d', '30d', '90d', '12m']).default('30d') });
 
@@ -20,9 +21,13 @@ export const salesDashboard = asyncHandler(async (req, res) =>
   sendSuccess(res, { data: await analytics.getSalesDashboard(req.user, req.validated.query.range) }),
 );
 
-export const overview = asyncHandler(async (req, res) =>
-  sendSuccess(res, { data: await analytics.getOverview(req.validated.query.range) }),
-);
+export const overview = asyncHandler(async (req, res) => {
+  const data = await analytics.getOverview(req.validated.query.range);
+  if (!OWNER_ROLES.includes(req.user?.role)) {
+    if (data.kpis?.profit) delete data.kpis.profit;
+  }
+  return sendSuccess(res, { data });
+});
 
 // Fire-and-forget from the storefront. A tracking failure must never be visible to shoppers.
 export const track = asyncHandler(async (req, res) => {

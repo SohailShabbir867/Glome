@@ -13,5 +13,6 @@ const automationRunSchema = new mongoose.Schema(
 );
 
 automationRunSchema.index({ createdAt: -1 });
+automationRunSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
 
 export const AutomationRun = mongoose.model('AutomationRun', automationRunSchema);

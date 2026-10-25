@@ -88,7 +88,7 @@ const router = Router();
 router.post(
   '/staff/uploads',
   protect,
-  authorize(INVENTORY_ROLES, 'products', 'inventory'),
+  authorize(INVENTORY_ROLES, 'products'),
   upload.array('images', 8),
   asyncHandler(async (req, res) => {
     if (!req.files?.length) throw ApiError.badRequest('Choose at least one image');
@@ -122,8 +122,11 @@ router.post(
             size: uploadResult.bytes || f.size,
           });
         } catch (cloudErr) {
-          // Fallback to local storage if Cloudinary upload fails
-          data.push({ url: `/uploads/${f.filename}`, size: f.size });
+          // Clean up all disk files to prevent orphan files on Cloudinary failure
+          for (const fileToClean of req.files) {
+            try { await fs.promises.unlink(fileToClean.path); } catch {}
+          }
+          throw ApiError.badGateway(`Failed to upload image to cloud storage: ${cloudErr.message}`);
         }
       } else {
         data.push({ url: `/uploads/${f.filename}`, size: f.size });

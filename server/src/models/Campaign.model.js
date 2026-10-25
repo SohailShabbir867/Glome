@@ -29,6 +29,7 @@ const campaignSchema = new mongoose.Schema(
       sent: { type: Number, default: 0 },
       failed: { type: Number, default: 0 },
     },
+    sentEmails: [{ type: String }],
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

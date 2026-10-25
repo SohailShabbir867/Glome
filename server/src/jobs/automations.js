@@ -238,6 +238,13 @@ export const runJob = async (name) => {
     return run;
   } catch (err) {
     logger.error(`Job ${name} failed:`, err);
+    notify({
+      role: ROLES.SUPER_ADMIN,
+      type: 'system',
+      title: `Automation job failed: ${job.label || name}`,
+      body: err.message,
+      link: '/admin/automations',
+    }).catch(() => {});
     return AutomationRun.create({
       job: name,
       status: 'error',

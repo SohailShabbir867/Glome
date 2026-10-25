@@ -8,8 +8,14 @@ import { getSettings } from '../settings.service.js';
 // ---- Unsubscribe links ------------------------------------------------
 // Customers: "u.<userId>.<signature>" (no extra storage needed, cannot be forged).
 // Newsletter subscribers: "s.<token>" (token stored on the subscriber).
+// Dedicated key derived specifically for unsubscribe tokens so JWT_ACCESS_SECRET is never reused.
+const UNSUBSCRIBE_SECRET = crypto
+  .createHmac('sha256', env.JWT_ACCESS_SECRET)
+  .update('glome-unsubscribe-token-secret-salt-v1')
+  .digest('hex');
+
 const sign = (value) =>
-  crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(`unsub:${value}`).digest('hex').slice(0, 32);
+  crypto.createHmac('sha256', UNSUBSCRIBE_SECRET).update(`unsub:${value}`).digest('hex').slice(0, 32);
 
 export const userUnsubscribeToken = (userId) => `u.${userId}.${sign(userId.toString())}`;
 export const subscriberUnsubscribeToken = (token) => `s.${token}`;
@@ -63,7 +69,7 @@ export const sendOrderStatusEmail = async (order, user) => {
 
 export const sendPasswordResetEmail = async (user, resetUrl) => {
   const mail = tpl.passwordResetEmail({ name: user.name, resetUrl });
-  await sendMail({ to: user.email, ...mail, type: 'password_reset', user: user._id });
+  return sendMail({ to: user.email, ...mail, type: 'password_reset', user: user._id });
 };
 
 export const sendContactReply = async ({ to, name, reply, original }) => {

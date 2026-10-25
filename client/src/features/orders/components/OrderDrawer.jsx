@@ -121,7 +121,7 @@ export default function OrderDrawer({ orderId, onClose }) {
             <div className="mt-3 flex flex-wrap items-end gap-3">
               <p className="text-sm text-ink-muted">Handled by <strong className="text-forest">{o.assignedTo?.name || 'nobody yet'}</strong></p>
               {!o.assignedTo && <Button size="sm" variant="outline" onClick={() => claim.mutate()} loading={claim.isPending}><UserCheck className="h-4 w-4" aria-hidden /> Take this order</Button>}
-              {OWNER_ROLES.includes(user.role) && staff.data && (
+              {(OWNER_ROLES.includes(user.role) || user.role === 'sales_manager') && staff.data && (
                 <Select aria-label="Assign to" value={o.assignedTo?._id || ''} onChange={(e) => assign.mutate(e.target.value)} className="h-10 min-w-48" wrapperClassName="ml-auto">
                   <option value="">Unassigned</option>
                   {staff.data.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}

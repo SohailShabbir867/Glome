@@ -54,6 +54,12 @@ router.post(
   validate({ params: idParams, body: v.paidBody }),
   ctrl.markPaid,
 );
+router.post(
+  '/staff/orders/:id/refund',
+  ...staff,
+  validate({ params: idParams, body: v.refundBody }),
+  ctrl.refund,
+);
 
 // ---- Reassignment & Coupons --------------------------------------------------------------------
 router.post(

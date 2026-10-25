@@ -543,3 +543,38 @@ export const markPaid = async (id, reference) => {
   await order.save();
   return order;
 };
+
+export const refundOrder = async (id, { amount, reason, reference } = {}, actor) => {
+  const order = await Order.findById(id);
+  if (!order) throw ApiError.notFound('Order not found');
+
+  if (order.payment.status !== PAYMENT_STATUS.PAID) {
+    throw ApiError.badRequest('Only paid orders can be refunded');
+  }
+
+  const refundAmount = amount ? Math.min(Number(amount), order.total) : order.total;
+  if (refundAmount <= 0) {
+    throw ApiError.badRequest('Refund amount must be greater than zero');
+  }
+
+  order.payment.status = PAYMENT_STATUS.REFUNDED;
+  order.payment.refund = {
+    amount: refundAmount,
+    reason: reason || 'Customer return / refund',
+    reference: reference || `REF-${Date.now()}`,
+    refundedAt: new Date(),
+    by: actor?._id,
+  };
+
+  await order.save();
+
+  notify({
+    user: order.user,
+    type: 'order',
+    title: `Refund processed for order ${order.orderNumber}`,
+    body: `A refund of ${order.payment.refund.amount} has been processed.`,
+    link: `/account/orders/${order._id}`,
+  });
+
+  return order;
+};

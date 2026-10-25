@@ -517,6 +517,26 @@ test('sales_manager and super_admin can claim orders and be assigned orders', as
   assert.equal(reassignRes.data.assignedTo, sm._id.toString());
 });
 
+test('parallel orders by same user with couponCode cannot exceed per-user limit in a race', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct({
+    price: 100,
+    variants: [{ sku: 'CPN-RACE', size: '42', color: { name: 'Black' }, stock: 20 }],
+  });
+
+  const [res1, res2] = await Promise.all([
+    api('/orders', { token, method: 'POST', body: { items: [line(product)], couponCode: 'WELCOME10', address } }),
+    api('/orders', { token, method: 'POST', body: { items: [line(product)], couponCode: 'WELCOME10', address } }),
+  ]);
+
+  const successCount = [res1, res2].filter((r) => r.status === 201).length;
+  const failCount = [res1, res2].filter((r) => r.status === 400 || r.status === 409).length;
+
+  assert.equal(successCount, 1, 'Only one order can claim the coupon in parallel race');
+  assert.equal(failCount, 1, 'Second parallel order is rejected for exceeding per-user limit');
+});
+
 
 
 

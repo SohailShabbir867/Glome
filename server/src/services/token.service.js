@@ -25,13 +25,18 @@ export const hashToken = (token) => crypto.createHash('sha256').update(token).di
 export const randomToken = () => crypto.randomBytes(32).toString('hex');
 
 const sevenDays = 7 * 24 * 60 * 60 * 1000;
+const thirtyDays = 30 * 24 * 60 * 60 * 1000;
 
-export const refreshCookieOptions = {
+export const getRefreshCookieOptions = (rememberMe = false) => ({
   httpOnly: true,
   secure: isProduction,
   sameSite: 'lax',
   path: '/api/v1/auth',
-  maxAge: sevenDays,
-};
+  maxAge: rememberMe ? thirtyDays : sevenDays,
+});
 
-export const refreshExpiryDate = () => new Date(Date.now() + sevenDays);
+export const refreshCookieOptions = getRefreshCookieOptions(false);
+
+export const refreshExpiryDate = (rememberMe = false) =>
+  new Date(Date.now() + (rememberMe ? thirtyDays : sevenDays));
+

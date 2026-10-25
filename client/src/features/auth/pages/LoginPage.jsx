@@ -46,7 +46,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await post('/auth/login', { email: trimmedEmail, password });
+      const res = await post('/auth/login', { email: trimmedEmail, password, rememberMe });
       const { accessToken, user } = res.data;
       dispatch(setCredentials({ accessToken, user }));
       // ✅ FIX: Switch cart scope to this user's ID immediately after login
@@ -242,7 +242,7 @@ export default function LoginPage() {
 
         {/* Footer info */}
         <div className="pt-4 text-center text-[11px] text-[#708077]">
-          Protected by 256-bit SSL encryption. By signing in, you agree to Glome&apos;s{' '}
+          Protected by TLS encryption. By signing in, you agree to Glome&apos;s{' '}
           <Link to="/terms" className="underline hover:text-[#012D1D]">
             Terms of Service
           </Link>{' '}

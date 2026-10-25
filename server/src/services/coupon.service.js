@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { Coupon } from '../models/Coupon.model.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -37,19 +39,54 @@ export const evaluateCoupon = async (rawCode, { userId, subtotal }) => {
 };
 
 /**
- * Records one use of the coupon. The condition lives inside the update so two
- * simultaneous checkouts cannot both take the last remaining use.
+ * Records one use of the coupon. Both total usageLimit and perUserLimit are checked
+ * atomically inside the update condition so simultaneous checkouts cannot bypass limits.
  */
 export const redeemCoupon = async (couponId, userId) => {
+  const query = {
+    _id: couponId,
+    $and: [
+      {
+        $or: [
+          { usageLimit: null },
+          { usageLimit: { $exists: false } },
+          { $expr: { $lt: ['$usedCount', '$usageLimit'] } },
+        ],
+      },
+    ],
+  };
+
+  if (userId) {
+    const userObjectId = new mongoose.Types.ObjectId(userId);
+    query.$and.push({
+      $expr: {
+        $or: [
+          { $eq: [{ $ifNull: ['$perUserLimit', null] }, null] },
+          {
+            $lt: [
+              {
+                $size: {
+                  $filter: {
+                    input: { $ifNull: ['$usedBy', []] },
+                    as: 'u',
+                    cond: { $eq: ['$$u.user', userObjectId] },
+                  },
+                },
+              },
+              '$perUserLimit',
+            ],
+          },
+        ],
+      },
+    });
+  }
+
   const updated = await Coupon.findOneAndUpdate(
-    {
-      _id: couponId,
-      $or: [{ usageLimit: null }, { usageLimit: { $exists: false } }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }],
-    },
+    query,
     { $inc: { usedCount: 1 }, $push: { usedBy: { user: userId, at: new Date() } } },
     { returnDocument: 'after' },
   );
-  if (!updated) throw ApiError.conflict('This code has just reached its usage limit');
+  if (!updated) throw ApiError.conflict('This code has reached its usage limit or has already been used');
   return updated;
 };
 
@@ -113,7 +150,7 @@ export const deleteCoupon = async (id) => {
 
 // Creates a one-off personal coupon for automations (win-back, abandoned cart, welcome).
 export const createPersonalCoupon = async ({ prefix, percent, days, userId }) => {
-  const code = `${prefix}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const code = `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   return Coupon.create({
     code,
     description: `Automated ${prefix.toLowerCase()} offer`,

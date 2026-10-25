@@ -41,7 +41,8 @@ export const toBagLine = (product, variant, quantity = 1) => ({
   colorHex: variant.color.hex,
   price: unitPrice(product, variant),
   originalPrice: variant.priceOverride ?? product.price,
-  stock: variant.stock,
+  stock: variant.stock ?? (variant.inStock ? 99 : 0),
+  inStock: variant.inStock !== undefined ? variant.inStock : variant.stock > 0,
   quantity,
 });
 
@@ -49,7 +50,8 @@ export const useAddToBag = () => {
   const dispatch = useDispatch();
   return useCallback(
     (product, variant, quantity = 1) => {
-      if (!variant || variant.stock < 1) {
+      const isAvailable = variant?.inStock !== undefined ? variant.inStock : variant?.stock > 0;
+      if (!variant || !isAvailable) {
         toast.error('That option is sold out');
         return false;
       }

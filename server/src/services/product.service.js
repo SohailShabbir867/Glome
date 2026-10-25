@@ -32,12 +32,33 @@ const SORTS = {
   name: { name: 1 },
 };
 
-const decorate = (p) => ({
-  ...p,
-  inStock: p.totalStock > 0,
-  isNew: Date.now() - new Date(p.createdAt).getTime() < NEW_PRODUCT_DAYS * 86400000,
-  onSale: p.discountPercent > 0,
-});
+const sanitizePublicProduct = (p) => {
+  const clean = { ...p };
+  delete clean.costPrice;
+  delete clean.createdBy;
+  const inStock = clean.totalStock > 0 || clean.inStock || false;
+  clean.inStock = inStock;
+  delete clean.totalStock;
+
+  if (Array.isArray(clean.variants)) {
+    clean.variants = clean.variants.map((v) => {
+      const vObj = typeof v?.toObject === 'function' ? v.toObject() : { ...v };
+      const variantInStock = vObj.stock !== undefined ? vObj.stock > 0 : Boolean(vObj.inStock);
+      delete vObj.stock;
+      delete vObj.sku;
+      return {
+        ...vObj,
+        inStock: variantInStock,
+      };
+    });
+  }
+
+  return {
+    ...clean,
+    isNew: Date.now() - new Date(clean.createdAt).getTime() < NEW_PRODUCT_DAYS * 86400000,
+    onSale: clean.discountPercent > 0,
+  };
+};
 
 /**
  * Storefront listing with search, filters, sorting and pagination.
@@ -84,7 +105,7 @@ export const listProducts = async (q) => {
           { $limit: q.limit },
           { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'category' } },
           { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } },
-          { $project: { 'category.image': 0, 'category.__v': 0, description: 0, costPrice: 0, __v: 0, score: 0 } },
+          { $project: { 'category.image': 0, 'category.__v': 0, description: 0, costPrice: 0, createdBy: 0, __v: 0, score: 0 } },
         ],
         total: [{ $count: 'n' }],
       },
@@ -93,7 +114,7 @@ export const listProducts = async (q) => {
 
   const total = result.total[0]?.n || 0;
   return {
-    items: result.items.map(decorate),
+    items: result.items.map(sanitizePublicProduct),
     meta: { page: q.page, limit: q.limit, total, pages: Math.ceil(total / q.limit) },
   };
 };
@@ -136,10 +157,10 @@ export const getFacets = async ({ category, audience } = {}) => {
 export const getProductBySlug = async (slug) => {
   const product = await Product.findOne({ slug, isActive: true })
     .populate('category', 'name slug parent')
-    .select('-costPrice')
+    .select('-costPrice -createdBy')
     .lean({ virtuals: true });
   if (!product) throw ApiError.notFound('Product not found');
-  return decorate(product);
+  return sanitizePublicProduct(product);
 };
 
 export const getRelated = async (slug, limit = 4) => {
@@ -152,10 +173,10 @@ export const getRelated = async (slug, limit = 4) => {
   })
     .sort({ soldCount: -1 })
     .limit(limit)
-    .select('-costPrice -description')
+    .select('-costPrice -description -createdBy')
     .populate('category', 'name slug')
     .lean({ virtuals: true });
-  return items.map(decorate);
+  return items.map(sanitizePublicProduct);
 };
 
 // ---- Admin / staff ----------------------------------------------------------------------
@@ -188,8 +209,20 @@ export const getProductById = async (id) => {
 };
 
 
+const assertUniqueSkus = async (variants = [], excludeProductId = null) => {
+  const skus = variants.map((v) => v.sku.toUpperCase());
+  if (new Set(skus).size !== skus.length) throw ApiError.badRequest('Each variant needs a unique SKU');
+  const query = { 'variants.sku': { $in: skus } };
+  if (excludeProductId) query._id = { $ne: excludeProductId };
+  const conflict = await Product.findOne(query).select('name variants.sku').lean();
+  if (conflict) {
+    const conflictSku = conflict.variants.find((v) => skus.includes(v.sku.toUpperCase()))?.sku;
+    throw ApiError.badRequest(`SKU '${conflictSku}' is already in use by another product`);
+  }
+};
+
 export const createProduct = async (data, userId) => {
-  assertUniqueSkus(data.variants);
+  await assertUniqueSkus(data.variants);
   const category = await Category.exists({ _id: data.category });
   if (!category) throw ApiError.badRequest('Category does not exist');
 
@@ -208,30 +241,59 @@ export const createProduct = async (data, userId) => {
   return product;
 };
 
-const assertUniqueSkus = (variants = []) => {
-  const skus = variants.map((v) => v.sku.toUpperCase());
-  if (new Set(skus).size !== skus.length) throw ApiError.badRequest('Each variant needs a unique SKU');
-};
-
-export const updateProduct = async (id, data) => {
+export const updateProduct = async (id, data, userId) => {
   const product = await Product.findById(id);
   if (!product) throw ApiError.notFound('Product not found');
 
+  const newVariants = [];
   if (data.variants) {
-    assertUniqueSkus(data.variants);
-    // Keep the ids of variants that already exist, so orders and carts that point at them stay valid.
+    await assertUniqueSkus(data.variants, id);
+    // Keep the ids of variants that already exist, and preserve existing variants missing from the payload
     const existing = new Map(product.variants.map((v) => [v._id.toString(), v]));
-    data.variants = data.variants.map((v) => {
-      if (v._id && existing.has(v._id)) {
-        const old = existing.get(v._id);
+    const updatedIds = new Set();
+    const merged = data.variants.map((v) => {
+      const vId = v._id ? v._id.toString() : null;
+      if (vId && existing.has(vId)) {
+        updatedIds.add(vId);
+        const old = existing.get(vId);
         return { ...v, stock: old.stock }; // stock is changed through the stock endpoint, so it is always logged
       }
+      newVariants.push(v);
       return v;
     });
+
+    for (const [idStr, oldVar] of existing.entries()) {
+      if (!updatedIds.has(idStr)) {
+        merged.push(oldVar);
+      }
+    }
+    data.variants = merged;
   }
 
   product.set(data);
   await product.save();
+
+  if (newVariants.length > 0) {
+    const movements = [];
+    for (const nv of newVariants) {
+      const saved = product.variants.find((v) => v.sku.toUpperCase() === nv.sku.toUpperCase());
+      if (saved && (saved.stock || 0) > 0) {
+        movements.push({
+          product: product._id,
+          variantId: saved._id,
+          sku: saved.sku,
+          delta: saved.stock,
+          stockAfter: saved.stock,
+          reason: 'initial',
+          by: userId,
+        });
+      }
+    }
+    if (movements.length > 0) {
+      await StockMovement.insertMany(movements);
+    }
+  }
+
   return product;
 };
 

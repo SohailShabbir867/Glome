@@ -102,5 +102,6 @@ productSchema.index({ isActive: 1, category: 1, price: 1 });
 productSchema.index({ isActive: 1, createdAt: -1 });
 productSchema.index({ isActive: 1, soldCount: -1 });
 productSchema.index({ isActive: 1, ratingAverage: -1 });
+productSchema.index({ 'variants.sku': 1 }, { unique: true, sparse: true });
 
 export const Product = mongoose.model('Product', productSchema);

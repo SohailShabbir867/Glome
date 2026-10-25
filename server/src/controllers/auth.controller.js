@@ -1,13 +1,13 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import * as authService from '../services/auth.service.js';
-import { REFRESH_COOKIE, refreshCookieOptions } from '../services/token.service.js';
+import { REFRESH_COOKIE, refreshCookieOptions, getRefreshCookieOptions } from '../services/token.service.js';
 
 // Sends the access token in the body and the refresh token in an httpOnly cookie
 // (JavaScript on the page can never read it, which protects against XSS theft).
-const respondWithSession = (res, { accessToken, refreshToken, user }, message, statusCode = 200) => {
+const respondWithSession = (res, { accessToken, refreshToken, user, rememberMe }, message, statusCode = 200) => {
   if (refreshToken) {
-    res.cookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions);
+    res.cookie(REFRESH_COOKIE, refreshToken, getRefreshCookieOptions(rememberMe));
   }
   return sendSuccess(res, { statusCode, message, data: { accessToken, user } });
 };

@@ -69,6 +69,13 @@ const orderSchema = new mongoose.Schema(
       },
       paidAt: Date,
       reference: String,
+      refund: {
+        amount: Number,
+        reason: String,
+        reference: String,
+        refundedAt: Date,
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      },
     },
 
     subtotal: { type: Number, required: true, min: 0 },

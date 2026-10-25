@@ -141,45 +141,90 @@ const BATCH = 10;
 
 /**
  * Claims the campaign (so two servers cannot send it twice), then sends it.
- * Returns right away; the sending continues in the background.
+ * Recovers and resumes if a previous run was interrupted or failed halfway through,
+ * ensuring no recipient receives the email twice.
  */
 export const dispatchCampaign = async (id) => {
-  const campaign = await Campaign.findOneAndUpdate(
+  let campaign = await Campaign.findOneAndUpdate(
     { _id: id, status: { $in: [CAMPAIGN_STATUS.DRAFT, CAMPAIGN_STATUS.SCHEDULED, CAMPAIGN_STATUS.FAILED] } },
     { status: CAMPAIGN_STATUS.SENDING },
     { returnDocument: 'after' },
   );
+
+  // If already in SENDING status (e.g. recovery on server boot), retrieve it
+  if (!campaign) {
+    campaign = await Campaign.findOne({ _id: id, status: CAMPAIGN_STATUS.SENDING });
+  }
   if (!campaign) throw ApiError.conflict('This campaign was already sent or is sending');
 
-  const audience = await resolveAudience(campaign.segment);
-  if (audience.length === 0) {
+  const fullAudience = await resolveAudience(campaign.segment);
+  if (fullAudience.length === 0) {
     campaign.status = CAMPAIGN_STATUS.FAILED;
     await campaign.save();
     throw ApiError.badRequest('No one is in this audience yet');
   }
 
-  campaign.stats = { recipients: audience.length, sent: 0, failed: 0 };
+  const alreadySent = new Set(campaign.sentEmails || []);
+  const remainingAudience = fullAudience.filter((r) => !alreadySent.has(r.email));
+
+  campaign.stats = {
+    recipients: fullAudience.length,
+    sent: alreadySent.size,
+    failed: campaign.stats?.failed || 0,
+  };
   await campaign.save();
 
-  runSend(campaign, audience).catch((err) => logger.error('Campaign send crashed', err));
+  if (remainingAudience.length === 0) {
+    campaign.status = CAMPAIGN_STATUS.SENT;
+    campaign.sentAt = campaign.sentAt || new Date();
+    await campaign.save();
+    return campaign;
+  }
+
+  runSend(campaign, remainingAudience).catch((err) => logger.error('Campaign send crashed', err));
   return campaign;
 };
 
 const runSend = async (campaign, audience) => {
-  let sent = 0;
-  let failed = 0;
+  let sent = campaign.stats?.sent || 0;
+  let failed = campaign.stats?.failed || 0;
   for (let i = 0; i < audience.length; i += BATCH) {
     const batch = audience.slice(i, i + BATCH);
     const results = await Promise.all(
       batch.map((r) => sendCampaignEmail({ campaign, to: r.email, token: r.token, userId: r.userId })),
     );
-    results.forEach((r) => (r.ok ? (sent += 1) : (failed += 1)));
-    await Campaign.updateOne({ _id: campaign._id }, { 'stats.sent': sent, 'stats.failed': failed });
+    const newlySent = [];
+    results.forEach((r, idx) => {
+      if (r.ok) {
+        sent += 1;
+        newlySent.push(batch[idx].email);
+      } else {
+        failed += 1;
+      }
+    });
+
+    await Campaign.updateOne(
+      { _id: campaign._id },
+      {
+        $set: { 'stats.sent': sent, 'stats.failed': failed },
+        $addToSet: { sentEmails: { $each: newlySent } },
+      },
+    );
   }
+
   await Campaign.updateOne(
     { _id: campaign._id },
-    { status: sent === 0 ? CAMPAIGN_STATUS.FAILED : CAMPAIGN_STATUS.SENT, sentAt: new Date() },
+    { status: sent === 0 && failed > 0 ? CAMPAIGN_STATUS.FAILED : CAMPAIGN_STATUS.SENT, sentAt: new Date() },
   );
+};
+
+// Resumes any campaigns interrupted in 'sending' status on server boot
+export const resumeSendingCampaigns = async () => {
+  const stuck = await Campaign.find({ status: CAMPAIGN_STATUS.SENDING }).select('_id');
+  for (const c of stuck) {
+    logger.info(`Resuming interrupted campaign sending for ${c._id}`);
+    dispatchCampaign(c._id).catch((err) => logger.error(`Failed to resume campaign ${c._id}: ${err.message}`));
+  }
 };
 
 // Called every minute by the scheduler.

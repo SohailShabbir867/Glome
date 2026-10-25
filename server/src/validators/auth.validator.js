@@ -12,6 +12,7 @@ export const registerBody = z.object({
 export const loginBody = z.object({
   email,
   password: z.string().min(1, 'Enter your password'),
+  rememberMe: z.boolean().optional().default(false),
 });
 
 export const forgotBody = z.object({ email });

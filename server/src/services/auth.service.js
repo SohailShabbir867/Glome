@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { User } from '../models/User.model.js';
 import { ROLES, USER_STATUS } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -12,19 +13,23 @@ import {
 } from './token.service.js';
 import { sendPasswordResetEmail, sendWelcomeEmail, sendVerificationEmail } from './email/email.service.js';
 import { Subscriber } from '../models/Subscriber.model.js';
+import { logger } from '../utils/logger.js';
 
 const MAX_SESSIONS = 5; // signed-in devices per account
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout
 
+// Precomputed cost-12 bcrypt hash to preserve constant response time when an email does not exist
+const DUMMY_HASH = '$2b$12$5CGrBY.BBlL3VfAiDUyINuiTkHGB6XJv8UjHkyOrjM5U08J/x6rd2';
+
 // Creates a session: access token for the response body, refresh token for the cookie.
-const startSession = async (user, meta = {}) => {
+const startSession = async (user, meta = {}, rememberMe = false) => {
   const refreshToken = signRefreshToken(user);
   const now = new Date();
   const sessions = (user.refreshTokens || []).filter((t) => t.expiresAt > now);
   sessions.push({
     hash: hashToken(refreshToken),
-    expiresAt: refreshExpiryDate(),
+    expiresAt: refreshExpiryDate(rememberMe),
     replacesHash: meta.replacesHash,
     rotatedAt: meta.rotatedAt,
   });
@@ -33,7 +38,7 @@ const startSession = async (user, meta = {}) => {
   user.lastLoginAt = now;
   await user.save();
 
-  return { accessToken: signAccessToken(user), refreshToken, user };
+  return { accessToken: signAccessToken(user), refreshToken, user, rememberMe };
 };
 
 export const registerCustomer = async ({ name, email, password, phone, marketingOptIn }) => {
@@ -69,24 +74,35 @@ export const registerCustomer = async ({ name, email, password, phone, marketing
   return startSession(fresh);
 };
 
-export const login = async ({ email, password }) => {
+export const login = async ({ email, password, rememberMe = false }) => {
   const user = await User.findOne({ email }).select('+password +refreshTokens +loginAttempts +lockUntil');
 
-  if (user?.lockUntil && user.lockUntil > new Date()) {
-    const minutesLeft = Math.ceil((user.lockUntil.getTime() - Date.now()) / (60 * 1000));
-    throw ApiError.forbidden(`Account is temporarily locked due to too many failed attempts. Try again in ${minutesLeft} minute(s).`);
+  if (!user) {
+    // Constant-time execution to prevent email enumeration
+    await bcrypt.compare(password, DUMMY_HASH);
+    throw ApiError.unauthorized('Incorrect email or password');
   }
 
-  // Same message for "no such user" and "wrong password" so emails cannot be probed.
-  if (!user || !(await user.comparePassword(password))) {
-    if (user) {
-      const attempts = (user.loginAttempts || 0) + 1;
-      const updates = { loginAttempts: attempts };
-      if (attempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
-        updates.lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
-      }
-      await User.updateOne({ _id: user._id }, { $set: updates });
+  // Reset login attempts if lockout expired so next single failure doesn't immediately re-lock
+  if (user.lockUntil && user.lockUntil <= new Date()) {
+    user.loginAttempts = 0;
+    user.lockUntil = null;
+  }
+
+  // If currently locked out, execute compare to keep uniform timing and return generic error
+  if (user.lockUntil && user.lockUntil > new Date()) {
+    await bcrypt.compare(password, user.password || DUMMY_HASH);
+    throw ApiError.unauthorized('Incorrect email or password');
+  }
+
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) {
+    const attempts = (user.loginAttempts || 0) + 1;
+    const updates = { loginAttempts: attempts };
+    if (attempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+      updates.lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
     }
+    await User.updateOne({ _id: user._id }, { $set: updates });
     throw ApiError.unauthorized('Incorrect email or password');
   }
 
@@ -95,10 +111,11 @@ export const login = async ({ email, password }) => {
   }
 
   if (user.loginAttempts > 0 || user.lockUntil) {
-    await User.updateOne({ _id: user._id }, { $set: { loginAttempts: 0, lockUntil: null } });
+    user.loginAttempts = 0;
+    user.lockUntil = null;
   }
 
-  return startSession(user);
+  return startSession(user, {}, rememberMe);
 };
 
 // Grace window for concurrent refresh requests (e.g. multiple tabs or bootstrapSession race)
@@ -202,7 +219,10 @@ export const forgotPassword = async (email) => {
   await user.save({ validateBeforeSave: false });
 
   const resetUrl = `${env.APP_URL.replace(/\/$/, '')}/reset-password/${raw}`;
-  await sendPasswordResetEmail(user, resetUrl);
+  const sendRes = await sendPasswordResetEmail(user, resetUrl);
+  if (sendRes && !sendRes.ok) {
+    logger.error(`[auth:forgotPassword] Failed to send reset email to ${user.email}: ${sendRes.error}`);
+  }
 };
 
 export const checkVerificationToken = async (token) => {
@@ -259,6 +279,5 @@ export const changePassword = async (userId, { currentPassword, newPassword }) =
   }
   user.password = newPassword;
   user.refreshTokens = [];
-  await user.save();
   return startSession(user); // keep this device signed in
 };

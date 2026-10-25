@@ -4,6 +4,7 @@ import * as products from '../services/product.service.js';
 import * as categories from '../services/category.service.js';
 import { audit } from '../services/audit.service.js';
 import { notifyIfLowStock } from '../services/stockAlert.service.js';
+import { OWNER_ROLES } from '../constants/roles.js';
 
 // ---- Public storefront -------------------------------------------------
 export const listProducts = asyncHandler(async (req, res) => {
@@ -30,12 +31,21 @@ export const listCategories = asyncHandler(async (req, res) =>
 // ---- Staff: products ---------------------------------------------------
 export const adminList = asyncHandler(async (req, res) => {
   const { items, meta } = await products.adminListProducts(req.validated.query);
+  if (!OWNER_ROLES.includes(req.user?.role)) {
+    items.forEach((p) => {
+      delete p.costPrice;
+    });
+  }
   return sendSuccess(res, { data: items, meta });
 });
 
-export const adminGet = asyncHandler(async (req, res) =>
-  sendSuccess(res, { data: await products.getProductById(req.params.id) }),
-);
+export const adminGet = asyncHandler(async (req, res) => {
+  const product = await products.getProductById(req.params.id);
+  if (!OWNER_ROLES.includes(req.user?.role)) {
+    delete product.costPrice;
+  }
+  return sendSuccess(res, { data: product });
+});
 
 export const createProduct = asyncHandler(async (req, res) => {
   const product = await products.createProduct(req.validated.body, req.user._id);
@@ -44,7 +54,7 @@ export const createProduct = asyncHandler(async (req, res) => {
 });
 
 export const updateProduct = asyncHandler(async (req, res) => {
-  const product = await products.updateProduct(req.params.id, req.validated.body);
+  const product = await products.updateProduct(req.params.id, req.validated.body, req.user?._id);
   await audit(req, { action: 'product.update', entity: 'Product', entityId: product._id, summary: product.name });
   return sendSuccess(res, { message: 'Product updated', data: product });
 });

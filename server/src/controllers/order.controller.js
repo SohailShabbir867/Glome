@@ -104,6 +104,17 @@ export const markPaid = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Payment recorded', data: order });
 });
 
+export const refund = asyncHandler(async (req, res) => {
+  const order = await orders.refundOrder(req.params.id, req.validated.body, req.user);
+  await audit(req, {
+    action: 'order.refund',
+    entity: 'Order',
+    entityId: order._id,
+    summary: `${order.orderNumber} ($${order.payment?.refund?.amount})`,
+  });
+  return sendSuccess(res, { message: 'Refund recorded', data: order });
+});
+
 // ---- Owner: coupons ---------------------------------------------------------------------------
 export const listCoupons = asyncHandler(async (req, res) =>
   sendSuccess(res, { data: await coupons.listCoupons() }),
