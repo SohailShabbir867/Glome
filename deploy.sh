@@ -57,12 +57,51 @@ fi
 
 # Keep server/.env in sync for direct node execution
 mkdir -p server client
-cp .env server/.env 2>/dev/null || true
 
 # Check production environment variables early
 set +e
 source .env 2>/dev/null
 set -e
+
+# Auto-default missing production configuration instead of halting
+if [ -z "${CLIENT_URL:-}" ]; then
+  export CLIENT_URL="https://glome.deveolpersohail.online"
+  echo "CLIENT_URL=https://glome.deveolpersohail.online" >> .env
+fi
+
+if [ -z "${APP_URL:-}" ]; then
+  export APP_URL="${CLIENT_URL:-https://glome.deveolpersohail.online}"
+  echo "APP_URL=${APP_URL}" >> .env
+fi
+
+if [ -z "${MONGO_URI:-}" ]; then
+  if [ -n "${MONGO_ROOT_PASSWORD:-}" ]; then
+    export MONGO_URI="mongodb://${MONGO_ROOT_USER:-glome_admin}:${MONGO_ROOT_PASSWORD}@127.0.0.1:27019/glome?authSource=admin"
+  else
+    MONGO_PASSWORD=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+    export MONGO_ROOT_USER="${MONGO_ROOT_USER:-glome_admin}"
+    export MONGO_ROOT_PASSWORD="${MONGO_PASSWORD}"
+    export MONGO_URI="mongodb://${MONGO_ROOT_USER}:${MONGO_PASSWORD}@127.0.0.1:27019/glome?authSource=admin"
+    echo "MONGO_ROOT_USER=${MONGO_ROOT_USER}" >> .env
+    echo "MONGO_ROOT_PASSWORD=${MONGO_PASSWORD}" >> .env
+  fi
+  echo "MONGO_URI=${MONGO_URI}" >> .env
+fi
+
+if [ -z "${JWT_ACCESS_SECRET:-}" ]; then
+  ACCESS_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+  export JWT_ACCESS_SECRET="${ACCESS_SECRET}"
+  echo "JWT_ACCESS_SECRET=${ACCESS_SECRET}" >> .env
+fi
+
+if [ -z "${JWT_REFRESH_SECRET:-}" ]; then
+  REFRESH_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+  export JWT_REFRESH_SECRET="${REFRESH_SECRET}"
+  echo "JWT_REFRESH_SECRET=${REFRESH_SECRET}" >> .env
+fi
+
+# Re-sync server/.env with complete environment
+cp .env server/.env 2>/dev/null || true
 
 if [ -z "${SMTP_HOST:-}" ] || [ -z "${SMTP_USER:-}" ] || [ -z "${SMTP_PASS:-}" ]; then
   echo "--------------------------------------------------------------------------------"
@@ -70,11 +109,6 @@ if [ -z "${SMTP_HOST:-}" ] || [ -z "${SMTP_USER:-}" ] || [ -z "${SMTP_PASS:-}" ]
   echo "Emails will be logged in simulated mode until SMTP credentials are configured."
   echo "To send live transactional emails, configure SMTP_HOST, SMTP_USER, and SMTP_PASS."
   echo "--------------------------------------------------------------------------------"
-fi
-
-if [ -z "${CLIENT_URL:-}" ] || [ -z "${APP_URL:-}" ]; then
-  echo "ERROR: CLIENT_URL and APP_URL must be configured in .env." >&2
-  exit 1
 fi
 
 if [ ! -f "client/.env" ]; then

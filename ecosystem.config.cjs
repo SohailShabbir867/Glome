@@ -1,5 +1,13 @@
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '.env') });
+const fs = require('fs');
+
+// Load environment from root and/or server directory
+const envFiles = [path.join(__dirname, '.env'), path.join(__dirname, 'server', '.env')];
+for (const file of envFiles) {
+  if (fs.existsSync(file)) {
+    require('dotenv').config({ path: file });
+  }
+}
 
 module.exports = {
   apps: [
@@ -13,6 +21,7 @@ module.exports = {
       watch: false,
       max_memory_restart: '600M',
       env: {
+        ...process.env,
         NODE_ENV: process.env.NODE_ENV || 'production',
         PORT: process.env.PORT || 5007,
         MONGO_URI: process.env.MONGO_URI,

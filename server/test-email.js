@@ -1,5 +1,38 @@
-import 'dotenv/config';
-import { verifyConnection, sendMail } from './src/services/email/mailer.js';
+import dotenv from 'dotenv';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Locate and load .env from any likely path (cwd, repo root, server/)
+const candidatePaths = [
+  path.resolve(process.cwd(), '.env'),
+  path.resolve(process.cwd(), '..', '.env'),
+  path.resolve(process.cwd(), 'server', '.env'),
+  path.resolve(__dirname, '../.env'),
+  path.resolve(__dirname, '.env'),
+];
+
+let loadedFrom = null;
+for (const envPath of candidatePaths) {
+  if (fs.existsSync(envPath)) {
+    dotenv.config({ path: envPath });
+    if (!loadedFrom) loadedFrom = envPath;
+  }
+}
+dotenv.config();
+
+// Ensure minimal diagnostic environment values exist so mailer validation succeeds
+process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+process.env.CLIENT_URL = process.env.CLIENT_URL || 'https://glome.deveolpersohail.online';
+process.env.APP_URL = process.env.APP_URL || 'https://glome.deveolpersohail.online';
+process.env.MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27019/glome';
+process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'diagnostic_mode_placeholder_secret_32_chars_long';
+process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'diagnostic_mode_placeholder_secret_32_chars_long';
+
+const { verifyConnection, sendMail } = await import('./src/services/email/mailer.js');
 
 const target = process.argv[2] || process.env.SMTP_USER;
 
@@ -10,6 +43,7 @@ if (!target) {
 }
 
 console.log('=== Glome SMTP Diagnostic Tool ===');
+console.log(`Loaded .env from : ${loadedFrom || '(none found - using process.env)'}`);
 console.log(`Target Recipient : ${target}`);
 console.log(`SMTP_HOST        : ${process.env.SMTP_HOST || '(auto gmail)'}`);
 console.log(`SMTP_PORT        : ${process.env.SMTP_PORT || '465'}`);

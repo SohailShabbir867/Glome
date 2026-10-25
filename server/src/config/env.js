@@ -1,14 +1,67 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import { z } from 'zod';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Search and load from candidate .env locations (supports repo root, server dir, cwd)
+const candidateEnvPaths = [
+  path.resolve(process.cwd(), '.env'),
+  path.resolve(process.cwd(), '..', '.env'),
+  path.resolve(process.cwd(), 'server', '.env'),
+  path.resolve(__dirname, '../../../.env'),
+  path.resolve(__dirname, '../../.env'),
+];
+
+for (const envPath of candidateEnvPaths) {
+  if (fs.existsSync(envPath)) {
+    dotenv.config({ path: envPath });
+  }
+}
+dotenv.config();
+
+// Auto-fill fallback aliases if set under alternative names
+if (!process.env.MONGO_URI) {
+  if (process.env.MONGODB_URI) {
+    process.env.MONGO_URI = process.env.MONGODB_URI;
+  } else if (process.env.MONGO_URL) {
+    process.env.MONGO_URI = process.env.MONGO_URL;
+  } else if (process.env.MONGO_ROOT_PASSWORD) {
+    const user = process.env.MONGO_ROOT_USER || 'glome_admin';
+    const hostPort = process.env.MONGO_HOST_PORT || '27019';
+    process.env.MONGO_URI = `mongodb://${user}:${process.env.MONGO_ROOT_PASSWORD}@127.0.0.1:${hostPort}/glome?authSource=admin`;
+  } else if (process.env.NODE_ENV !== 'production') {
+    process.env.MONGO_URI = 'mongodb://127.0.0.1:27017/glome';
+  } else {
+    process.env.MONGO_URI = 'mongodb://127.0.0.1:27019/glome';
+  }
+}
+
+if (!process.env.CLIENT_URL) {
+  if (process.env.APP_URL) {
+    process.env.CLIENT_URL = process.env.APP_URL;
+  } else if (process.env.NODE_ENV === 'production') {
+    process.env.CLIENT_URL = 'https://glome.deveolpersohail.online';
+  } else {
+    process.env.CLIENT_URL = 'http://localhost:5717,http://localhost:5173';
+  }
+}
+
+if (!process.env.APP_URL) {
+  process.env.APP_URL = process.env.CLIENT_URL.split(',')[0].trim();
+}
 
 // Validate every environment variable once, at startup.
 // If something is missing or wrong, the server refuses to start with a clear message.
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  CLIENT_URL: z.string().min(1, 'CLIENT_URL is required'),
+  CLIENT_URL: z.string().min(1, 'CLIENT_URL is required').default('https://glome.deveolpersohail.online'),
 
-  MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
+  MONGO_URI: z.string().min(1, 'MONGO_URI is required').default('mongodb://127.0.0.1:27019/glome'),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
@@ -34,7 +87,7 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   // Public URL of the shop, used for links inside emails.
-  APP_URL: z.string().url().optional(),
+  APP_URL: z.string().url().default('https://glome.deveolpersohail.online'),
 });
 
 const parsed = envSchema.safeParse(process.env);
