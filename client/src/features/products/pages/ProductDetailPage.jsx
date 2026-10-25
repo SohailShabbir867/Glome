@@ -15,6 +15,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';

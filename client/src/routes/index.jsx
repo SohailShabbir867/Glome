@@ -24,6 +24,7 @@ import TrackOrderPage from '@/pages/TrackOrderPage';
 import CheckoutPage from '@/features/checkout/pages/CheckoutPage';
 import OrderSuccessPage from '@/features/checkout/pages/OrderSuccessPage';
 import NotFoundPage from '@/components/common/NotFoundPage';
+import ErrorBoundaryPage from '@/components/common/ErrorBoundaryPage';
 
 import AccountLayout from '@/features/account/components/AccountLayout';
 import OrdersPage from '@/features/account/pages/OrdersPage';
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
   // Public storefront customer pages
   {
     element: <StoreLayout />,
+    errorElement: <ErrorBoundaryPage />,
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/shop', element: <ShopPage /> },

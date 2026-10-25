@@ -14,7 +14,7 @@ const flag = z
 
 export const listQuery = z.object({
   ...pageQuery,
-  limit: z.coerce.number().int().min(1).max(60).default(12),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
   q: z.string().trim().max(100).optional(),
   category: z.string().trim().optional(),
   audience: z.enum(['men', 'women', 'kids', 'unisex']).optional(),
