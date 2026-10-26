@@ -81,9 +81,11 @@ export const selectIsAuthReady = (state) => state.auth.isAuthReady;
  * Restores user session and access token into memory via httpOnly refresh cookie.
  */
 export const bootstrapSession = () => async (dispatch) => {
+  const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 5000));
   try {
     const { requestRefresh } = await import('@/lib/api');
-    const result = await requestRefresh();
+    const refreshPromise = requestRefresh();
+    const result = await Promise.race([refreshPromise, timeoutPromise]);
     const { accessToken, user } = result || {};
     if (accessToken && user) {
       dispatch(setCredentials({ accessToken, user }));

@@ -1,5 +1,6 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 
+import RootLayout from '@/app/RootLayout';
 import StoreLayout from '@/layouts/StoreLayout';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import RoleRoute from '@/routes/RoleRoute';
@@ -54,128 +55,134 @@ import SalesOverviewPage from '@/features/sales/pages/SalesOverviewPage';
 import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
 
 export const router = createBrowserRouter([
-  // Public storefront customer pages
   {
-    element: <StoreLayout />,
+    element: <RootLayout />,
     errorElement: <ErrorBoundaryPage />,
     children: [
-      { path: '/', element: <LandingPage /> },
-      { path: '/shop', element: <ShopPage /> },
-      { path: '/sale', element: <SalePage /> },
-      { path: '/sales-deals', element: <SalePage /> },
-      { path: '/explore', element: <ShopPage /> },
-      { path: '/men', element: <ShopPage /> },
-      { path: '/women', element: <ShopPage /> },
-      { path: '/shoes', element: <ShopPage /> },
-      { path: '/accessories', element: <ShopPage /> },
-      { path: '/product/:slug', element: <ProductDetailPage /> },
-      { path: '/products/:slug', element: <ProductDetailPage /> },
-      { path: '/cart', element: <CartPage /> },
-      { path: '/wishlist', element: <WishlistPage /> },
-      { path: '/about', element: <AboutPage /> },
-      { path: '/contact', element: <ContactPage /> },
-      { path: '/track-order', element: <TrackOrderPage /> },
-      { path: '/shipping', element: <InfoPage /> },
-      { path: '/returns', element: <InfoPage /> },
-      { path: '/faqs', element: <InfoPage /> },
-      { path: '/privacy', element: <InfoPage /> },
-      { path: '/terms', element: <InfoPage /> },
-      { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
-      { path: '/unsubscribe', element: <UnsubscribePage /> },
-      { path: '/verify-email/:token', element: <VerifyEmailPage /> },
-      { path: '/orders', element: <Navigate to="/account/orders" replace /> },
-      { path: '/profile', element: <Navigate to="/account/profile" replace /> },
+      // Public storefront customer pages
       {
-        element: <RoleRoute />,
+        element: <StoreLayout />,
+        errorElement: <ErrorBoundaryPage />,
         children: [
+          { path: '/', element: <LandingPage /> },
+          { path: '/shop', element: <ShopPage /> },
+          { path: '/sale', element: <SalePage /> },
+          { path: '/sales-deals', element: <SalePage /> },
+          { path: '/explore', element: <ShopPage /> },
+          { path: '/men', element: <ShopPage /> },
+          { path: '/women', element: <ShopPage /> },
+          { path: '/shoes', element: <ShopPage /> },
+          { path: '/accessories', element: <ShopPage /> },
+          { path: '/product/:slug', element: <ProductDetailPage /> },
+          { path: '/products/:slug', element: <ProductDetailPage /> },
+          { path: '/cart', element: <CartPage /> },
+          { path: '/wishlist', element: <WishlistPage /> },
+          { path: '/about', element: <AboutPage /> },
+          { path: '/contact', element: <ContactPage /> },
+          { path: '/track-order', element: <TrackOrderPage /> },
+          { path: '/shipping', element: <InfoPage /> },
+          { path: '/returns', element: <InfoPage /> },
+          { path: '/faqs', element: <InfoPage /> },
+          { path: '/privacy', element: <InfoPage /> },
+          { path: '/terms', element: <InfoPage /> },
+          { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
+          { path: '/unsubscribe', element: <UnsubscribePage /> },
+          { path: '/verify-email/:token', element: <VerifyEmailPage /> },
+          { path: '/orders', element: <Navigate to="/account/orders" replace /> },
+          { path: '/profile', element: <Navigate to="/account/profile" replace /> },
           {
-            path: '/account',
-            element: <AccountLayout />,
+            element: <RoleRoute />,
             children: [
-              { index: true, element: <Navigate to="/account/orders" replace /> },
-              { path: 'orders', element: <OrdersPage /> },
-              { path: 'orders/:id', element: <OrderDetailPage /> },
-              { path: 'addresses', element: <AddressesPage /> },
-              { path: 'profile', element: <ProfilePage /> },
-              { path: 'wishlist', element: <AccountWishlistPage /> },
+              {
+                path: '/account',
+                element: <AccountLayout />,
+                children: [
+                  { index: true, element: <Navigate to="/account/orders" replace /> },
+                  { path: 'orders', element: <OrdersPage /> },
+                  { path: 'orders/:id', element: <OrderDetailPage /> },
+                  { path: 'addresses', element: <AddressesPage /> },
+                  { path: 'profile', element: <ProfilePage /> },
+                  { path: 'wishlist', element: <AccountWishlistPage /> },
+                ],
+              },
+              { path: '/order/success/:id', element: <OrderSuccessPage /> },
+              { path: '/checkout/success/:id', element: <OrderSuccessPage /> },
             ],
           },
-          { path: '/order/success/:id', element: <OrderSuccessPage /> },
-          { path: '/checkout/success/:id', element: <OrderSuccessPage /> },
         ],
       },
-    ],
-  },
-  { path: '/checkout', element: <CheckoutPage /> },
-  { path: '/payment', element: <CheckoutPage /> },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/register', element: <RegisterPage /> },
-  { path: '/signup', element: <RegisterPage /> },
-  { path: '/forgot-password', element: <ForgotPasswordPage /> },
-  { path: '/reset-password/:token', element: <ResetPasswordPage /> },
-  { path: '/reset-password', element: <ResetPasswordPage /> },
-  { path: '/first-login', element: <FirstLoginPage /> },
-  { path: '/force-change-password', element: <FirstLoginPage /> },
+      { path: '/checkout', element: <CheckoutPage /> },
+      { path: '/payment', element: <CheckoutPage /> },
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/signup', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password/:token', element: <ResetPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/first-login', element: <FirstLoginPage /> },
+      { path: '/force-change-password', element: <FirstLoginPage /> },
 
-  // Sales dashboard: sales, admin, super admin
-  {
-    element: <RoleRoute allowedRoles={SALES_ROLES} />,
-    children: [
+      // Sales dashboard: sales, admin, super admin
       {
-        path: '/sales',
-        element: <DashboardLayout title="Sales" />,
+        element: <RoleRoute allowedRoles={SALES_ROLES} />,
         children: [
-          { index: true, element: <SalesOverviewPage /> },
-          { path: 'orders', element: <StaffOrdersPage /> },
-          { path: 'exchanges', element: <ExchangesPage /> },
-          { path: 'customers', element: <CustomersPage /> },
-          { path: 'messages', element: <MessagesPage /> },
-          { path: 'inventory', element: <InventoryPage /> },
-          { path: 'settings', element: <SettingsPage /> },
+          {
+            path: '/sales',
+            element: <DashboardLayout title="Sales" />,
+            children: [
+              { index: true, element: <SalesOverviewPage /> },
+              { path: 'orders', element: <StaffOrdersPage /> },
+              { path: 'exchanges', element: <ExchangesPage /> },
+              { path: 'customers', element: <CustomersPage /> },
+              { path: 'messages', element: <MessagesPage /> },
+              { path: 'inventory', element: <InventoryPage /> },
+              { path: 'settings', element: <SettingsPage /> },
+            ],
+          },
         ],
       },
-    ],
-  },
 
-  // Admin dashboard: admin, super admin
-  {
-    element: <RoleRoute allowedRoles={ADMIN_ROLES} />,
-    children: [
+      // Admin dashboard: admin, super admin
       {
-        path: '/admin',
-        element: <DashboardLayout title="Admin" />,
+        element: <RoleRoute allowedRoles={ADMIN_ROLES} />,
         children: [
-          { index: true, element: <AdminOverviewPage /> },
-          { path: 'orders', element: <StaffOrdersPage /> },
-          { path: 'exchanges', element: <ExchangesPage /> },
-          { path: 'products', element: <ProductsAdminPage /> },
-          { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reviews', element: <ReviewsAdminPage /> },
-          { path: 'customers', element: <CustomersPage /> },
-          { path: 'messages', element: <MessagesPage /> },
-          { path: 'campaigns', element: <CampaignsPage /> },
-          { path: 'automations', element: <AutomationsPage /> },
-          { path: 'coupons', element: <CouponsPage /> },
-          { path: 'reports', element: <ReportsPage /> },
-          { path: 'team', element: <TeamPage /> },
-          { path: 'activity', element: <ActivityPage /> },
-          { path: 'settings', element: <SettingsPage /> },
+          {
+            path: '/admin',
+            element: <DashboardLayout title="Admin" />,
+            children: [
+              { index: true, element: <AdminOverviewPage /> },
+              { path: 'orders', element: <StaffOrdersPage /> },
+              { path: 'exchanges', element: <ExchangesPage /> },
+              { path: 'products', element: <ProductsAdminPage /> },
+              { path: 'inventory', element: <InventoryPage /> },
+              { path: 'reviews', element: <ReviewsAdminPage /> },
+              { path: 'customers', element: <CustomersPage /> },
+              { path: 'messages', element: <MessagesPage /> },
+              { path: 'campaigns', element: <CampaignsPage /> },
+              { path: 'automations', element: <AutomationsPage /> },
+              { path: 'coupons', element: <CouponsPage /> },
+              { path: 'reports', element: <ReportsPage /> },
+              { path: 'team', element: <TeamPage /> },
+              { path: 'activity', element: <ActivityPage /> },
+              { path: 'settings', element: <SettingsPage /> },
+            ],
+          },
         ],
       },
-    ],
-  },
 
-  // Security Surveillance dashboard: security, admin, super admin
-  {
-    element: <RoleRoute allowedRoles={SECURITY_ROLES} />,
-    children: [
+      // Security Surveillance dashboard: security, admin, super admin
       {
-        path: '/security',
-        element: <DashboardLayout title="Security" />,
-        children: [{ index: true, element: <SecurityDashboardPage /> }],
+        element: <RoleRoute allowedRoles={SECURITY_ROLES} />,
+        children: [
+          {
+            path: '/security',
+            element: <DashboardLayout title="Security" />,
+            children: [{ index: true, element: <SecurityDashboardPage /> }],
+          },
+        ],
       },
+
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-
-  { path: '*', element: <NotFoundPage /> },
 ]);

@@ -13,7 +13,14 @@ export default function RoleRoute({ allowedRoles }) {
   const location = useLocation();
 
   if (!isAuthReady) {
-    return <div className="grid min-h-screen place-items-center text-muted">Loading...</div>;
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#faf7f2]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0b3b2c] border-t-transparent" />
+          <span className="text-xs font-semibold text-[#596b63]">Verifying session...</span>
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
