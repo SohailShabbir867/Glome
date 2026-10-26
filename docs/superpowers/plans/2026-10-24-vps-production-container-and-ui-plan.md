@@ -40,8 +40,7 @@ graph TD
 - Frontend Host Port: `5717` (internal Nginx: `80`).
 - Backend Host Port: `5007` (internal Express: `5000`).
 - MongoDB Host Port: `27019` (internal Mongo: `27017`).
-- Brand colors: Primary Forest (`#012D1D`), Button/Leather (`#8E4E14`), Accent Peach (`#FFAB69`), Cream (`#F7F4EF`), Border (`#E8E2D9`).
-- Super Admin: `shabbirsohail33@gmail.com` with role `super_admin`.
+- Super Admin: configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`.
 - Every task must be committed to git individually.
 
 ---

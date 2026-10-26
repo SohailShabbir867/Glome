@@ -99,11 +99,11 @@ docker compose ps
 
 ### Step 3: Seed Demo Catalog & Store Data
 
-On initial container boot, the database automatically creates:
-- The Super Administrator account (`shabbirsohail33@gmail.com`).
+On initial container boot, the database automatically initializes:
+- The initial Super Administrator account (configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`).
 - Default store settings and promotional coupons (`WELCOME10`).
 
-To seed the full catalog of 24 products, color swatches, stock movements, and customer history:
+To seed the development catalog of 24 products, color swatches, stock movements, and customer history:
 ```bash
 npm run docker:seed
 ```
@@ -135,16 +135,18 @@ SSL certificates can be easily provisioned with `certbot --nginx -d store.yourdo
 
 ---
 
-## 👥 Default Accounts & Roles
+## 👥 Roles & Access Control
 
-| Role | Email | Password | Access Rights |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `shabbirsohail33@gmail.com` | `sohail123#` | Unrestricted full store ownership, admin, settings, CCTV surveillance |
-| **Security Officer** | `security@glome.com` | `Security@123` | CCTV camera matrix, live feeds, PTZ controls (`/security`) |
-| **Sales Team** | `sales@glome.com` | `Sales@12345` | Sales dashboard, order confirmation, customer dispatch (`/sales`) |
-| **Customer** | `customer@glome.com` | `Customer@123` | Storefront, cart drawer, checkout, account portal (`/account`) |
+GLOME enforces strict role-based access control (RBAC) across storefront and operational portals:
 
-> **Security Guardrail:** Sales personnel are explicitly denied access to surveillance feeds and camera recordings. CCTV access is strictly restricted to `super_admin`, `admin`, and `security`.
+| Role | Portal / Access Scope | Provisioning Method |
+| :--- | :--- | :--- |
+| **Super Admin** | Unrestricted store administration, settings, financial reports, team management (`/admin`) | Configured via `ADMIN_EMAIL` & `ADMIN_PASSWORD` in `.env`, or via `npm run create-admin` |
+| **Security Officer** | CCTV camera matrix, live surveillance feeds, facility alerts (`/security`) | Created by Super Admin via `/admin/team` |
+| **Sales Team** | Order management, quote processing, customer communications (`/sales`) | Created by Super Admin via `/admin/team` |
+| **Customer** | Storefront, cart drawer, checkout, order tracking, address book (`/account`) | Self-registration via storefront `/register` |
+
+> **Security Guardrail:** Production passwords and credentials must never be committed to documentation or source code. Initial Super Administrator provisioning requires setting `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` in your production `.env` file before initial deployment. Sales personnel are explicitly denied access to surveillance feeds and camera recordings. CCTV access is strictly restricted to `super_admin`, `admin`, and `security`.
 
 ---
 

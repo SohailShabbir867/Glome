@@ -1,7 +1,7 @@
 # Specification: Production Upgrade, Role-Based Access & Security Surveillance Architecture
 
 ## Executive Summary
-This document specifies the transition of the Glome E-Commerce platform from mock-assisted development to production-grade architecture. The update synchronizes role-based access control (RBAC) across server and client, designates `shabbirsohail33@gmail.com` as the primary Super Administrator, establishes hardened JWT and HTTP-only cookie session handling with automatic refresh token rotation, completely removes surveillance access from sales representatives, provides a dedicated high-end CCTV Security Dashboard accessible directly from the Super Admin sidebar, and wires real API analytics and interactive controls into the Admin Dashboard.
+This document specifies the transition of the Glome E-Commerce platform from mock-assisted development to production-grade architecture. The update synchronizes role-based access control (RBAC) across server and client, designates the initial Super Administrator (configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`), establishes hardened JWT and HTTP-only cookie session handling with automatic refresh token rotation, completely removes surveillance access from sales representatives, provides a dedicated high-end CCTV Security Dashboard accessible directly from the Super Admin sidebar, and wires real API analytics and interactive controls into the Admin Dashboard.
 
 ## Key Design Principles & Color Palette
 The project design tokens are strictly preserved:
@@ -33,10 +33,9 @@ Update `STAFF_ROLES` to include:
 - Add `permissions` array field `[String]` to `User.model.js` so custom granular permissions persist in MongoDB.
 
 ### 1.3 Super Admin Seeding & Bootstrap
-- Configure `shabbirsohail33@gmail.com` (password: `sohail123#`) as the Super Administrator in:
+- Configure Super Administrator provisioning via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`:
   - `server/src/bootstrap.js`: create on startup if missing.
-  - `server/src/seed/seed.js`: demo admin account.
-  - `client/src/features/auth/authSlice.js`: default initial state user.
+  - `server/src/scripts/create-admin.js`: CLI admin provisioning script.
 
 ---
 
@@ -59,7 +58,7 @@ Update `STAFF_ROLES` to include:
 - In `client/src/features/auth/pages/LoginPage.jsx`:
   - Remove `setTimeout` mock login.
   - Execute real `post('/auth/login', { email, password })`.
-  - Update quick demo login to use real credentials for Super Admin (`shabbirsohail33@gmail.com`), Sales, Security, and Customer.
+  - Update quick demo login to use real credentials configured in `.env`.
 - In `client/src/features/auth/pages/RegisterPage.jsx`:
   - Remove `setTimeout` mock register.
   - Execute real `post('/auth/register', { name, email, password })`.

@@ -115,6 +115,10 @@ export const login = async ({ email, password, rememberMe = false }) => {
     user.lockUntil = null;
   }
 
+  if (user.role === ROLES.SUPER_ADMIN) {
+    logger.warn(`[SECURITY ALERT] Super Admin session authenticated: ${user.email}`);
+  }
+
   return startSession(user, {}, rememberMe);
 };
 

@@ -13,8 +13,7 @@ The user intends to deploy Glome to a multi-tenant VPS that already hosts other 
 1. **Containerization & Custom VPS Port Mapping:**
    - **Frontend (Client):** Containerized via Nginx Alpine, exposed on host port **`5717`** (mapped internally to 80).
    - **Backend (Server):** Node.js 20/22 production container, exposed on host port **`5007`** (mapped internally to 5000).
-   - **Database (MongoDB):** Containerized MongoDB 7.0 with persistent volume, exposed on host port **`27019`** (mapped internally to 27017).
-   - **Automatic Seeding:** Container startup triggers `bootstrap.js` and `seed.js` if the database is uninitialized, guaranteeing `shabbirsohail33@gmail.com` Super Administrator account, sample product catalog, categories, and demo staff exist immediately.
+   - **Automatic Seeding:** Container startup triggers `bootstrap.js` if the database is uninitialized, guaranteeing the Super Administrator account (via `ADMIN_EMAIL`/`ADMIN_PASSWORD`), sample product catalog, categories, and initial settings exist immediately.
 2. **Missing Routes & Customer Account Portal Integration:**
    - Wire customer account pages into the router (`/account/orders`, `/account/orders/:id`, `/account/addresses`, `/account/profile`, `/account/wishlist`).
    - Wire `/order/success/:id` and `/unsubscribe`.

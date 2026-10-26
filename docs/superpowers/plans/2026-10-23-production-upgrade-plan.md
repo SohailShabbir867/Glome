@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Transform Glome into a fully production-ready e-commerce platform with `shabbirsohail33@gmail.com` as Super Administrator, real JWT/cookie session handling with automatic 401 token refresh, strict separation of CCTV surveillance away from salesmen into a dedicated Security Dashboard accessible from the Super Admin sidebar, and fully functional analytics and interactive controls on the Admin Dashboard.
+**Goal:** Transform Glome into a fully production-ready e-commerce platform with initial Super Administrator provisioning via `ADMIN_EMAIL` and `ADMIN_PASSWORD`, real JWT/cookie session handling with automatic 401 token refresh, strict separation of CCTV surveillance away from salesmen into a dedicated Security Dashboard accessible from the Super Admin sidebar, and fully functional analytics and interactive controls on the Admin Dashboard.
 
 **Architecture:** 
 1. Harmonize RBAC across server and client with roles `[super_admin, admin, security, sales, sales_manager, inventory_manager, customer]`.
@@ -15,7 +15,7 @@
 ```mermaid
 graph TD
     subgraph "Authentication & RBAC"
-        AdminUser["Super Admin (shabbirsohail33@gmail.com)"]
+        AdminUser["Super Admin (Configured via ADMIN_EMAIL)"]
         SecUser["Security Officer"]
         SalesUser["Sales Representative"]
         AuthMid["auth.middleware.js (protect + authorize)"]
@@ -48,7 +48,7 @@ graph TD
 
 ## Global Constraints
 - Color palette tokens: DK (`#012D1D`), BTN (`#8E4E14`), ACC (`#FFAB69`), CR (`#F7F4EF`), BORDER (`#E8E2D9`).
-- Super Admin email: `shabbirsohail33@gmail.com`.
+- Super Admin credentials configured strictly via environment variables.
 - Camera / CCTV feeds MUST NOT be visible to Sales personnel anywhere.
 - Every logical change must be committed to git individually.
 
@@ -85,17 +85,17 @@ git commit -m "feat(roles): synchronize staff and security roles in backend and 
 
 ---
 
-### Task 2: Configure & Seed `shabbirsohail33@gmail.com` as Super Administrator
-
+### Task 2: Configure Super Administrator Bootstrap
+ 
 **Files:**
 - Modify: `server/src/bootstrap.js`
 - Modify: `server/src/seed/seed.js`
 
 - [x] **Step 1: Update `server/src/bootstrap.js`**
-Ensure `ensureDefaults()` creates `shabbirsohail33@gmail.com` as `ROLES.SUPER_ADMIN` with password hash `sohail123#`, title `'Super Administrator & Owner'`, and active verified status.
+Ensure `ensureDefaults()` supports provisioning `ROLES.SUPER_ADMIN` from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables with active verified status.
 
 - [x] **Step 2: Update `server/src/seed/seed.js`**
-Update `DEMO.admin` to `email: 'shabbirsohail33@gmail.com'`, password `'sohail123#'`, role `ROLES.SUPER_ADMIN`.
+Ensure `DEMO.admin` respects `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables.
 
 - [x] **Step 3: Run bootstrap/seed verification check**
 Verify the script parses without error.
@@ -103,7 +103,7 @@ Verify the script parses without error.
 - [x] **Step 4: Commit**
 ```bash
 git add server/src/bootstrap.js server/src/seed/seed.js
-git commit -m "feat(auth): seed shabbirsohail33@gmail.com super admin and bootstrap credentials"
+git commit -m "feat(auth): support super admin bootstrap from environment credentials"
 ```
 
 ---

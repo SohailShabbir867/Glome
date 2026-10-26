@@ -28,3 +28,7 @@ Thumbs.db
 
 # Local dev database files
 .data/
+
+# Security audit artifacts and client deliverables
+audit/
+*.pdf
