@@ -5,7 +5,6 @@ import {
   Search,
   Loader2,
   Inbox,
-  Truck,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { get, post } from '@/lib/api';
