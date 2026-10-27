@@ -10,7 +10,7 @@ import {
   selectCurrentUser,
   selectIsAuthReady,
   setCredentials,
-  clearCredentials,
+  logoutSession,
 } from '../authSlice';
 import AuthLayout from '../components/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
@@ -92,14 +92,8 @@ export default function FirstLoginPage() {
   };
 
   const handleLogout = async () => {
-    try {
-      await post('/auth/logout');
-    } catch {
-      // ignore
-    } finally {
-      dispatch(clearCredentials());
-      navigate('/login', { replace: true });
-    }
+    await dispatch(logoutSession());
+    navigate('/login', { replace: true });
   };
 
   return (

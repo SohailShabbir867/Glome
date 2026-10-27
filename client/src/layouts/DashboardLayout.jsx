@@ -29,6 +29,7 @@ import {
   Server,
   Workflow,
   ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -36,6 +37,7 @@ import {
   selectOriginalUser,
   selectIsImpersonating,
   stopImpersonation,
+  logoutSession,
 } from '@/features/auth/authSlice';
 import {
   ROLES,
@@ -320,6 +322,19 @@ export default function DashboardLayout({ title: _title }) {
                 </p>
               </div>
             )}
+            {isSidebarHovered && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await dispatch(logoutSession());
+                  navigate('/login', { replace: true });
+                }}
+                title="Sign Out"
+                className="p-1.5 rounded-lg text-white/60 hover:text-rose-400 hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -562,6 +577,21 @@ export default function DashboardLayout({ title: _title }) {
                     >
                       Customer Storefront
                     </Link>
+
+                    <div className="my-1 border-t" style={{ borderColor: BORDER }}></div>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUserMenuOpen(false);
+                        await dispatch(logoutSession());
+                        navigate('/login', { replace: true });
+                      }}
+                      className="w-full text-left px-4 py-2 text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-semibold transition-colors cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Sign Out</span>
+                    </button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -689,7 +719,7 @@ export default function DashboardLayout({ title: _title }) {
                 })}
               </div>
 
-              <div className="p-4 border-t border-white/10">
+              <div className="p-4 border-t border-white/10 space-y-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -701,6 +731,19 @@ export default function DashboardLayout({ title: _title }) {
                 >
                   <ArrowRightLeft className="h-4 w-4" />
                   <span>{isAdmin ? 'Switch to Sales Portal' : 'Switch to Admin Portal'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMobileSidebarOpen(false);
+                    await dispatch(logoutSession());
+                    navigate('/login', { replace: true });
+                  }}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 min-h-[44px] text-xs font-bold text-rose-400 bg-white/5 hover:bg-rose-500/20 border border-rose-500/30 transition-all cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
                 </button>
               </div>
             </motion.div>

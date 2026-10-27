@@ -98,3 +98,19 @@ export const bootstrapSession = () => async (dispatch) => {
     dispatch(setAuthReady(true));
   }
 };
+
+/**
+ * logoutSession — called when user signs out from storefront or dashboard.
+ * Issues POST /api/v1/auth/logout to revoke server-side refresh token and clear cookie,
+ * then cleans up user cart and auth credentials.
+ */
+export const logoutSession = () => async (dispatch) => {
+  try {
+    const { post } = await import('@/lib/api');
+    await post('/auth/logout').catch(() => {});
+  } finally {
+    dispatch({ type: 'cart/clearCart' });
+    dispatch({ type: 'cart/setCartUser', payload: 'guest' });
+    dispatch(clearCredentials());
+  }
+};

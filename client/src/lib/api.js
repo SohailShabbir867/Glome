@@ -60,6 +60,11 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
+        try {
+          await api.post('/auth/logout');
+        } catch {
+          // ignore
+        }
         store.dispatch(clearCredentials());
         return Promise.reject(refreshError);
       }
