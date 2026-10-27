@@ -30,6 +30,8 @@ export const placeOrderBody = z
 export const myOrdersQuery = z.object({
   ...pageQuery,
   limit: z.coerce.number().int().min(1).max(50).default(10),
+  orderNumber: z.string().trim().max(60).optional(),
+  q: z.string().trim().max(80).optional(),
 });
 
 const date = z.coerce.date();

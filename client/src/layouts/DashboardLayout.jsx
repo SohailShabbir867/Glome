@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -64,6 +64,35 @@ export default function DashboardLayout({ title: _title }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        setSearchDropdownOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleSearchSubmit = (e, customTarget) => {
+    if (e) e.preventDefault();
+    const query = searchQuery.trim();
+    if (!query) return;
+    setSearchDropdownOpen(false);
+    searchInputRef.current?.blur();
+    if (customTarget) {
+      navigate(`${customTarget}?q=${encodeURIComponent(query)}`);
+    } else {
+      const basePath = location.pathname.startsWith('/sales') ? '/sales/orders' : '/admin/orders';
+      navigate(`${basePath}?q=${encodeURIComponent(query)}`);
+    }
+  };
 
   const { data: notifData, refetch: refetchNotifs } = useQuery({
     queryKey: ['staff-notifications'],
@@ -371,27 +400,92 @@ export default function DashboardLayout({ title: _title }) {
             <Menu className="h-5 w-5" />
           </button>
 
-          {/* Search Bar matching screenshot */}
+          {/* Search Bar with Ctrl+K shortcut & quick route dropdown */}
           <div className="relative flex-1 max-w-md hidden sm:block">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search orders, customers, products, or anything... (Ctrl + K)"
-              className="w-full rounded-xl border py-2 pl-9 pr-14 text-xs placeholder-gray-400 focus:bg-white focus:outline-none transition-all"
-              style={{
-                backgroundColor: `${CR}`,
-                borderColor: BORDER,
-                color: DK,
-              }}
-            />
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-            <span
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono px-1.5 py-0.5 rounded border text-gray-600"
-              style={{ backgroundColor: '#ffffff', borderColor: BORDER }}
-            >
-              ⌘K
-            </span>
+            <form onSubmit={handleSearchSubmit}>
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchDropdownOpen(true);
+                }}
+                onFocus={() => setSearchDropdownOpen(true)}
+                onBlur={() => setTimeout(() => setSearchDropdownOpen(false), 200)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setSearchDropdownOpen(false);
+                    searchInputRef.current?.blur();
+                  }
+                }}
+                placeholder="Search orders, customers, products... (Ctrl + K)"
+                className="w-full rounded-xl border py-2 pl-9 pr-14 text-xs placeholder-gray-400 focus:bg-white focus:outline-none transition-all"
+                style={{
+                  backgroundColor: `${CR}`,
+                  borderColor: BORDER,
+                  color: DK,
+                }}
+              />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <button
+                type="button"
+                onClick={() => {
+                  searchInputRef.current?.focus();
+                  setSearchDropdownOpen(true);
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono px-1.5 py-0.5 rounded border text-gray-600 hover:bg-gray-50 cursor-pointer"
+                style={{ backgroundColor: '#ffffff', borderColor: BORDER }}
+                title="Press Ctrl+K to search"
+              >
+                ⌘K
+              </button>
+            </form>
+
+            {/* Quick Search Results Dropdown */}
+            {searchDropdownOpen && searchQuery.trim().length > 0 && (
+              <div
+                className="absolute left-0 right-0 top-full mt-1.5 rounded-xl border bg-white p-2 shadow-xl z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                style={{ borderColor: BORDER }}
+              >
+                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  Quick Search For &ldquo;{searchQuery.trim()}&rdquo;
+                </div>
+                <button
+                  type="button"
+                  onMouseDown={() => handleSearchSubmit(null, '/admin/orders')}
+                  className="w-full text-left flex items-center justify-between px-3 py-2 text-xs rounded-lg hover:bg-gray-50 text-gray-700 font-medium cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShoppingBag className="h-3.5 w-3.5 text-[#8E4E14]" />
+                    <span>Search in <strong>Orders</strong></span>
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-mono">/admin/orders</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={() => handleSearchSubmit(null, '/admin/products')}
+                  className="w-full text-left flex items-center justify-between px-3 py-2 text-xs rounded-lg hover:bg-gray-50 text-gray-700 font-medium cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Package className="h-3.5 w-3.5 text-[#8E4E14]" />
+                    <span>Search in <strong>Products</strong></span>
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-mono">/admin/products</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={() => handleSearchSubmit(null, '/admin/customers')}
+                  className="w-full text-left flex items-center justify-between px-3 py-2 text-xs rounded-lg hover:bg-gray-50 text-gray-700 font-medium cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5 text-[#8E4E14]" />
+                    <span>Search in <strong>Customers</strong></span>
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-mono">/admin/customers</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right Header Badges & Actions */}

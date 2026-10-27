@@ -372,15 +372,24 @@ export const placeOrder = async (user, body) => {
 
 // ---- Reading ---------------------------------------------------------------------------
 
-export const listMyOrders = async (userId, { page, limit }) => {
+export const listMyOrders = async (userId, { page = 1, limit = 10, orderNumber, q } = {}) => {
+  const filter = { user: userId };
+  if (orderNumber) {
+    filter.orderNumber = { $regex: new RegExp(`^${orderNumber.trim()}$`, 'i') };
+  } else if (q) {
+    filter.$or = [
+      { orderNumber: new RegExp(q.trim(), 'i') },
+      { 'items.name': new RegExp(q.trim(), 'i') },
+    ];
+  }
   const [items, total] = await Promise.all([
-    Order.find({ user: userId })
+    Order.find(filter)
       .select('-internalNote -assignedTo -idempotencyKey')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    Order.countDocuments({ user: userId }),
+    Order.countDocuments(filter),
   ]);
   return { items: items.map(sanitizeCustomerOrder), meta: { page, limit, total, pages: Math.ceil(total / limit) } };
 };

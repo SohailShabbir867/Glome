@@ -22,18 +22,31 @@ export default function TrackOrderPage() {
 
     try {
       if (user) {
-        // Query user's orders
-        const res = await get('/orders/mine');
-        const orders = res?.data?.orders || res?.data || [];
-        const found = orders.find(
+        const queryTerm = orderQuery.trim();
+        // Query user's orders with targeted orderNumber filter (CL-015 fix)
+        const res = await get('/orders/mine', { params: { orderNumber: queryTerm, limit: 50 } });
+        let orders = Array.isArray(res?.data) ? res.data : res?.data?.orders || [];
+        let found = orders.find(
           (o) =>
-            o.orderNumber?.toLowerCase() === orderQuery.trim().toLowerCase() ||
-            o._id === orderQuery.trim(),
+            o.orderNumber?.toLowerCase() === queryTerm.toLowerCase() ||
+            o._id === queryTerm,
         );
+
+        // If not found by exact orderNumber, search by general q
+        if (!found) {
+          const searchRes = await get('/orders/mine', { params: { q: queryTerm, limit: 50 } });
+          orders = Array.isArray(searchRes?.data) ? searchRes.data : searchRes?.data?.orders || [];
+          found = orders.find(
+            (o) =>
+              o.orderNumber?.toLowerCase() === queryTerm.toLowerCase() ||
+              o._id === queryTerm,
+          );
+        }
+
         if (found) {
           setOrderResult(found);
         } else {
-          setError(`No order found matching "${orderQuery.trim()}". Check your order number and try again.`);
+          setError(`No order found matching "${queryTerm}". Check your order number and try again.`);
         }
       } else {
         setError('Please sign in to view detailed order tracking and real-time shipment updates.');
