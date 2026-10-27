@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -6,12 +6,8 @@ import {
   Lock,
   Truck,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   CheckCircle2,
   AlertCircle,
-  ShoppingBag,
-  CreditCard,
   Building2,
   Check,
   Copy,
@@ -75,7 +71,6 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('cod');
 
   // UI state
-  const [orderSummaryOpen, setOrderSummaryOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderConfirmed, setOrderConfirmed] = useState(false);
   const [confirmedOrderData, setConfirmedOrderData] = useState(null);
