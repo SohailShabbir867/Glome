@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   X,
   Plus,
@@ -31,7 +31,16 @@ export default function AddCameraModal({ isOpen, onClose, onAddCamera }) {
   });
 
   const [isPinging, setIsPinging] = useState(false);
-  const [pingResult, setPingResult] = useState(null); // { success: true, latency: '14ms' }
+  const [pingResult, setPingResult] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -44,22 +53,23 @@ export default function AddCameraModal({ isOpen, onClose, onAddCamera }) {
       if (formData.ip.length > 9) {
         setPingResult({
           success: true,
-          latency: `${Math.floor(Math.random() * 15) + 10}ms`,
-          message: 'IP Camera Handshake Verified. Bitrate and RTSP stream reachable.',
+          latency: 'Simulated',
+          message: 'Simulation: IP address format verified. Physical RTSP connection requires a hardware ONVIF gateway.',
         });
       } else {
         setPingResult({
           success: false,
-          message: 'Could not reach IP address. Check local subnet or gateway route.',
+          message: 'Please enter a valid IP address format.',
         });
       }
-    }, 900);
+    }, 400);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.name || !formData.ip) return;
 
+    const streamUrl = `rtsp://${formData.username}:${formData.password ? '****' : ''}@${formData.ip}:${formData.port}${formData.streamPath}`;
     const newCam = {
       id: `cam-${Date.now().toString().slice(-3)}`,
       name: formData.name,
@@ -67,19 +77,20 @@ export default function AddCameraModal({ isOpen, onClose, onAddCamera }) {
       ip: formData.ip,
       port: Number(formData.port),
       protocol: formData.protocol,
-      streamUrl: `rtsp://${formData.username}:${formData.password ? '****' : ''}@${formData.ip}:${formData.port}${formData.streamPath}`,
+      streamUrl,
+      videoUrl: streamUrl,
       resolution: formData.resolution,
       fps: Number(formData.fps),
       bitrate: formData.resolution.includes('4K') ? '8.6 Mbps' : '5.2 Mbps',
-      status: 'ONLINE',
+      status: 'SIMULATED',
       recording: true,
       nightVisionSupport: formData.nightVisionSupport,
       ptzSupport: formData.ptzSupport,
-      pingLatency: pingResult?.latency || '14ms',
+      pingLatency: 'Simulated',
       storageUsed: '0 GB',
       image: '/images/hero-fashion-rack.jpg',
       aiDetections: [{ label: 'Zone Monitoring', confidence: '96%', box: { top: '30%', left: '35%', width: '30%', height: '45%' } }],
-      lastActivity: 'Connected just now',
+      lastActivity: 'Connected just now (Simulated)',
     };
 
     onAddCamera(newCam);
@@ -87,7 +98,12 @@ export default function AddCameraModal({ isOpen, onClose, onAddCamera }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-camera-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto"
+    >
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -98,24 +114,22 @@ export default function AddCameraModal({ isOpen, onClose, onAddCamera }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b pb-4" style={{ borderColor: BORDER }}>
           <div className="flex items-center gap-3">
-            <div
-              className="h-11 w-11 rounded-2xl flex items-center justify-center font-bold text-sm shadow-xs"
-              style={{ backgroundColor: `${ACC}25`, color: DK }}
-            >
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-[#012D1D]">
               <Server className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-serif text-xl font-bold" style={{ color: DK }}>
-                Connect Live IP Surveillance Camera
-              </h3>
-              <p className="text-xs text-gray-500">
-                Direct RTSP / ONVIF / WebRTC hardware stream integration
+              <h2 id="add-camera-title" className="text-lg font-black text-[#012D1D]">
+                Register IP Surveillance Camera
+              </h2>
+              <p className="text-xs text-neutral-500">
+                Configure RTSP / ONVIF Profile S stream (Simulated Demo Mode)
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close dialog"
             className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-gray-400 hover:text-gray-900 rounded-xl"
           >
             <X className="h-5 w-5" />

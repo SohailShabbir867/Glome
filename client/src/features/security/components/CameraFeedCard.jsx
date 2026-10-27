@@ -158,9 +158,9 @@ export default function CameraFeedCard({
             filter: getFilterStyle(),
           }}
         >
-          {camera.videoUrl && !videoFailed ? (
+          {(camera.videoUrl || (camera.streamUrl && !camera.streamUrl.startsWith('rtsp://'))) && !videoFailed ? (
             <video
-              src={camera.videoUrl}
+              src={camera.videoUrl || camera.streamUrl}
               autoPlay
               loop
               muted={!isAudioActive}
@@ -219,9 +219,9 @@ export default function CameraFeedCard({
         <div className="absolute top-0 left-0 right-0 p-3 z-20 flex items-start justify-between bg-gradient-to-b from-black/80 via-black/40 to-transparent text-white font-mono text-[11px]">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1 bg-red-600/90 text-white font-bold px-1.5 py-0.5 rounded text-[10px] tracking-wider animate-pulse">
-                <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                LIVE
+              <span className="flex items-center gap-1 bg-amber-600/90 text-white font-bold px-1.5 py-0.5 rounded text-[10px] tracking-wider">
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                SIMULATED DEMO
               </span>
               <span className="font-bold text-white tracking-wide truncate max-w-[200px] sm:max-w-xs drop-shadow-md">
                 {camera.name}

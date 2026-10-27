@@ -226,6 +226,17 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
           </div>
         </div>
 
+        {/* CCTV Demonstration / Simulation Transparency Banner (CL-008) */}
+        <div className="mt-5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-950 flex items-start gap-3 shadow-xs">
+          <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="text-xs space-y-0.5">
+            <p className="font-bold">Demonstration & Simulated CCTV Environment</p>
+            <p className="text-amber-900/80">
+              Physical NVR hardware, live RTSP/ONVIF camera streams, and facility access controls are currently operating in offline simulation mode for UI testing. No active physical security hardware is linked to this terminal.
+            </p>
+          </div>
+        </div>
+
         {/* Tab Navigation Navigation Bar */}
         <div className="flex flex-wrap items-center gap-2 mt-6 pt-5 border-t border-neutral-200">
           <button
