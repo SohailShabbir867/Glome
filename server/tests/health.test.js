@@ -36,3 +36,39 @@ test('global rate limiter is applied to both /api/v1 and /v1 mounts (INF-016, SR
   assert.equal(rawV1Res.status, 200);
   assert.ok(rawV1Res.headers.get('ratelimit'), 'Rate limit header should be present on /v1');
 });
+
+test('malformed JSON body returns 400 Bad Request instead of 500 (LIVE-007)', async () => {
+  const rawApiRes = await api('/health', { raw: true });
+  const url = rawApiRes.url.replace('/api/v1/health', '/api/v1/contact');
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"name": "test", bad json syntax',
+  });
+  assert.equal(res.status, 400);
+  const data = await res.json();
+  assert.equal(data.success, false);
+  assert.match(data.message, /malformed json/i);
+});
+
+test('X-Request-Id header validates client input and falls back to UUID (LIVE-014)', async () => {
+  const rawApiRes = await api('/health', { raw: true });
+  const url = rawApiRes.url;
+
+  // Valid client-provided request ID
+  const validRes = await fetch(url, {
+    headers: { 'X-Request-Id': 'client-trace-12345' },
+  });
+  assert.equal(validRes.status, 200);
+  assert.equal(validRes.headers.get('x-request-id'), 'client-trace-12345');
+
+  // Invalid client-provided request ID with disallowed characters
+  const invalidRes = await fetch(url, {
+    headers: { 'X-Request-Id': 'bad<script>id$$' },
+  });
+  assert.equal(invalidRes.status, 200);
+  const resId = invalidRes.headers.get('x-request-id');
+  assert.notEqual(resId, 'bad<script>id$$');
+  assert.match(resId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+});
+

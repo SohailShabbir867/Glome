@@ -198,6 +198,7 @@ test('extended roles (sales_manager, inventory_manager, security) and custom per
   // security can access overview analytics but NOT orders
   assert.equal((await api('/staff/analytics/overview', { token: securityUser })).status, 200);
   assert.equal((await api('/staff/orders', { token: securityUser })).status, 403);
+  assert.equal((await api('/staff/messages', { token: securityUser })).status, 403);
 
   // user with custom 'orders' permission can access orders
   assert.equal((await api('/staff/orders', { token: customUser })).status, 200);

@@ -122,7 +122,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
   ],
   [ROLES.SECURITY]: [
-    'dashboard', 'security', 'messages',
+    'dashboard', 'security',
   ],
   [ROLES.SALES_MANAGER]: [
     'dashboard', 'orders', 'packing', 'deliveries', 'exchanges',

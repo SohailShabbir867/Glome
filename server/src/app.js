@@ -17,7 +17,9 @@ const app = express();
 
 // Assign or forward a unique request ID for distributed tracing and log correlation
 app.use((req, res, next) => {
-  const reqId = req.headers['x-request-id'] || crypto.randomUUID();
+  const rawId = req.headers['x-request-id'];
+  const isValid = typeof rawId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(rawId);
+  const reqId = isValid ? rawId : crypto.randomUUID();
   req.id = reqId;
   res.setHeader('X-Request-Id', reqId);
   next();

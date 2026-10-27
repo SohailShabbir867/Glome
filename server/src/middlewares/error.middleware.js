@@ -13,6 +13,10 @@ export const notFound = (req, res, next) => {
 const normalizeError = (err) => {
   if (err instanceof ApiError) return err;
 
+  if (err instanceof SyntaxError && (err.status === 400 || err.statusCode === 400) && 'body' in err) {
+    return ApiError.badRequest('Malformed JSON request body');
+  }
+
   if (err instanceof ZodError) {
     return ApiError.badRequest('Validation failed', err.flatten().fieldErrors);
   }

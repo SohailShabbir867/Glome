@@ -32,6 +32,14 @@ const reviewLimiter = rateLimit({
   message: { success: false, message: 'Too many reviews submitted, please try again later' },
 });
 
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many chat messages sent, please slow down' },
+});
+
 // ---- Public -------------------------------------------------------------------------------------
 router.get('/settings/public', ctrl.publicSettings);
 router.get('/products/:slug/reviews', validate({ params: slugParams, query: v.reviewListQuery }), ctrl.productReviews);
@@ -46,7 +54,7 @@ router.post('/products/:slug/reviews', reviewLimiter, protect, validate({ params
 router.get('/exchanges/mine', protect, ctrl.myExchanges);
 router.post('/exchanges', protect, validate({ body: v.exchangeBody }), ctrl.requestExchange);
 router.get('/messages/mine', protect, ctrl.customerChatHistory);
-router.post('/messages/chat', protect, validate({ body: v.chatMessageBody }), ctrl.sendCustomerChat);
+router.post('/messages/chat', chatLimiter, protect, validate({ body: v.chatMessageBody }), ctrl.sendCustomerChat);
 
 // ---- Staff -------------------------------------------------------------------------------------------
 router.get('/staff/messages', ...staff, validate({ query: v.listQuery }), ctrl.listMessages);
