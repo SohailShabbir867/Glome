@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
   Send,
-  Phone,
   Mail,
   Loader2,
   Inbox,
