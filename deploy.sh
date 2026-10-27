@@ -96,15 +96,21 @@ fi
 
 
 if [ -z "${MONGO_URI:-}" ]; then
-  if [ -n "${MONGO_ROOT_PASSWORD:-}" ]; then
+  if [ -n "${MONGO_APP_PASSWORD:-}" ]; then
+    export MONGO_URI="mongodb://${MONGO_APP_USER:-glome_app}:${MONGO_APP_PASSWORD}@127.0.0.1:27019/glome?authSource=glome"
+  elif [ -n "${MONGO_ROOT_PASSWORD:-}" ]; then
     export MONGO_URI="mongodb://${MONGO_ROOT_USER:-glome_admin}:${MONGO_ROOT_PASSWORD}@127.0.0.1:27019/glome?authSource=admin"
   else
     MONGO_PASSWORD=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
     export MONGO_ROOT_USER="${MONGO_ROOT_USER:-glome_admin}"
     export MONGO_ROOT_PASSWORD="${MONGO_PASSWORD}"
-    export MONGO_URI="mongodb://${MONGO_ROOT_USER}:${MONGO_PASSWORD}@127.0.0.1:27019/glome?authSource=admin"
+    export MONGO_APP_USER="${MONGO_APP_USER:-glome_app}"
+    export MONGO_APP_PASSWORD="${MONGO_PASSWORD}"
+    export MONGO_URI="mongodb://${MONGO_APP_USER}:${MONGO_PASSWORD}@127.0.0.1:27019/glome?authSource=glome"
     echo "MONGO_ROOT_USER=${MONGO_ROOT_USER}" >> .env
     echo "MONGO_ROOT_PASSWORD=${MONGO_PASSWORD}" >> .env
+    echo "MONGO_APP_USER=${MONGO_APP_USER}" >> .env
+    echo "MONGO_APP_PASSWORD=${MONGO_PASSWORD}" >> .env
   fi
   echo "MONGO_URI=${MONGO_URI}" >> .env
 fi
@@ -125,11 +131,17 @@ fi
 cp .env server/.env 2>/dev/null || true
 
 if [ -z "${SMTP_HOST:-}" ] || [ -z "${SMTP_USER:-}" ] || [ -z "${SMTP_PASS:-}" ]; then
-  echo "--------------------------------------------------------------------------------"
-  echo "WARNING: SMTP configuration is missing in .env."
-  echo "Emails will be logged in simulated mode until SMTP credentials are configured."
-  echo "To send live transactional emails, configure SMTP_HOST, SMTP_USER, and SMTP_PASS."
-  echo "--------------------------------------------------------------------------------"
+  if [ "${ALLOW_SIMULATED_EMAIL:-false}" = "true" ]; then
+    echo "--------------------------------------------------------------------------------"
+    echo "NOTICE: Running with ALLOW_SIMULATED_EMAIL=true. Outbound emails will be logged."
+    echo "--------------------------------------------------------------------------------"
+  else
+    echo "--------------------------------------------------------------------------------"
+    echo "WARNING [INF-015]: Production SMTP is unconfigured in .env."
+    echo "Transactional emails (password reset, order confirmation) will run in simulated mode."
+    echo "To send live transactional emails, configure SMTP_HOST, SMTP_USER, and SMTP_PASS."
+    echo "--------------------------------------------------------------------------------"
+  fi
 fi
 
 if [ ! -f "client/.env" ]; then
@@ -144,7 +156,7 @@ if ! docker ps --filter "name=glome-mongo" --filter "status=running" | grep -q g
   docker compose -f docker-compose.db.yml up -d mongo
 fi
 
-# Ensure glome_admin exists or is updated with current password
+# Ensure glome_admin exists and provision least-privilege glome_app user (INF-006)
 if docker ps --filter "name=glome-mongo" --filter "status=running" | grep -q glome-mongo; then
   docker exec glome-mongo mongosh admin --eval "
     try {
@@ -152,6 +164,14 @@ if docker ps --filter "name=glome-mongo" --filter "status=running" | grep -q glo
     } catch(e) {
       try {
         db.changeUserPassword('${MONGO_ROOT_USER:-glome_admin}', '${MONGO_ROOT_PASSWORD}');
+      } catch(err) {}
+    }
+    const glomeDb = db.getSiblingDB('glome');
+    try {
+      glomeDb.createUser({ user: '${MONGO_APP_USER:-glome_app}', pwd: '${MONGO_APP_PASSWORD:-${MONGO_ROOT_PASSWORD}}', roles: [{ role: 'readWrite', db: 'glome' }, { role: 'dbAdmin', db: 'glome' }] });
+    } catch(e) {
+      try {
+        glomeDb.changeUserPassword('${MONGO_APP_USER:-glome_app}', '${MONGO_APP_PASSWORD:-${MONGO_ROOT_PASSWORD}}');
       } catch(err) {}
     }
   " >/dev/null 2>&1 || true

@@ -24,9 +24,6 @@ server {
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    # Custom fallback port with SSL if 443 is shared
-    listen 5717 ssl http2;
-    listen [::]:5717 ssl http2;
     
     server_name glome.deveolpersohail.online;
 

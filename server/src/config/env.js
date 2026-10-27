@@ -29,6 +29,10 @@ if (!process.env.MONGO_URI) {
     process.env.MONGO_URI = process.env.MONGODB_URI;
   } else if (process.env.MONGO_URL) {
     process.env.MONGO_URI = process.env.MONGO_URL;
+  } else if (process.env.MONGO_APP_USER && process.env.MONGO_APP_PASSWORD) {
+    const user = process.env.MONGO_APP_USER;
+    const hostPort = process.env.MONGO_HOST_PORT || '27019';
+    process.env.MONGO_URI = `mongodb://${user}:${process.env.MONGO_APP_PASSWORD}@127.0.0.1:${hostPort}/glome?authSource=glome`;
   } else if (process.env.MONGO_ROOT_PASSWORD) {
     const user = process.env.MONGO_ROOT_USER || 'glome_admin';
     const hostPort = process.env.MONGO_HOST_PORT || '27019';
@@ -58,39 +62,52 @@ process.env.APP_URL = (process.env.APP_URL || process.env.CLIENT_URL || 'https:/
 
 // Validate every environment variable once, at startup.
 // If something is missing or wrong, the server refuses to start with a clear message.
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(5000),
-  CLIENT_URL: z.string().min(1, 'CLIENT_URL is required').default('https://glome.deveolpersohail.online'),
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(5000),
+    CLIENT_URL: z.string().min(1, 'CLIENT_URL is required').default('https://glome.deveolpersohail.online'),
 
-  MONGO_URI: z.string().min(1, 'MONGO_URI is required').default('mongodb://127.0.0.1:27019/glome'),
+    MONGO_URI: z.string().min(1, 'MONGO_URI is required').default('mongodb://127.0.0.1:27019/glome'),
 
-  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
-  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
-  JWT_ACCESS_EXPIRES: z.string().default('15m'),
-  JWT_REFRESH_EXPIRES: z.string().default('7d'),
+    JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+    JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
+    JWT_ACCESS_EXPIRES: z.string().default('15m'),
+    JWT_REFRESH_EXPIRES: z.string().default('7d'),
 
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().int().positive().optional(),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  EMAIL_FROM: z.string().optional(),
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().positive().optional(),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    EMAIL_FROM: z.string().optional(),
 
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
-  CLOUDINARY_API_KEY: z.string().optional(),
-  CLOUDINARY_API_SECRET: z.string().optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
 
-  STRIPE_SECRET_KEY: z.string().optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+    STRIPE_SECRET_KEY: z.string().optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().optional(),
 
-  // Background automations (abandoned carts, low stock, digests...). Turn off for tests / extra instances.
-  CRON_ENABLED: z
-    .enum(['true', 'false'])
-    .default('true')
-    .transform((v) => v === 'true'),
-  // Public URL of the shop, used for links inside emails.
-  APP_URL: z.string().url().default('https://glome.deveolpersohail.online'),
-});
+    // Background automations (abandoned carts, low stock, digests...). Turn off for tests / extra instances.
+    CRON_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    // Public URL of the shop, used for links inside emails.
+    APP_URL: z.string().url().default('https://glome.deveolpersohail.online'),
+  })
+  .superRefine((data, ctx) => {
+    // In production, validate mandatory SMTP configuration unless explicitly bypassed for staging (INF-015)
+    if (data.NODE_ENV === 'production' && process.env.ALLOW_SIMULATED_EMAIL !== 'true') {
+      if (!data.SMTP_HOST || !data.SMTP_USER || !data.SMTP_PASS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Production requires valid SMTP credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) in .env (INF-015)',
+          path: ['SMTP_HOST'],
+        });
+      }
+    }
+  });
 
 const parsed = envSchema.safeParse(process.env);
 
