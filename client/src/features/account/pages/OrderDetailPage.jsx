@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, Download, Package } from 'lucide-react';
+import { ArrowLeft, Check, Download, Package, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Card, ErrorState, Modal, OrderStatusBadge, PageLoader, PaymentBadge, Select, Textarea, useConfirm } from '@/components/ui';
+import { Badge, Button, Card, ErrorState, Modal, OrderStatusBadge, PageLoader, PaymentBadge, Select, Textarea, useConfirm } from '@/components/ui';
 import { api, get, post, getErrorMessage } from '@/lib/api';
 import { dateLong, dateTime, money } from '@/lib/format';
 
@@ -23,6 +23,22 @@ export default function OrderDetailPage() {
   const [exchangeOpen, setExchangeOpen] = useState(false);
 
   const order = useQuery({ queryKey: ['orders', id], queryFn: async () => (await get(`/orders/mine/${id}`)).data });
+
+  const exchangesQuery = useQuery({
+    queryKey: ['exchanges', 'mine'],
+    queryFn: async () => {
+      try {
+        const res = await get('/exchanges/mine');
+        return res?.data || [];
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  const orderExchanges = (exchangesQuery.data || []).filter(
+    (ex) => String(ex.order?._id || ex.order) === String(id)
+  );
 
   const cancel = useMutation({
     mutationFn: () => post(`/orders/mine/${id}/cancel`, {}),
@@ -123,6 +139,47 @@ export default function OrderDetailPage() {
         </dl>
       </Card>
 
+      {/* Customer Return & Exchange History (CL-022) */}
+      {orderExchanges.length > 0 && (
+        <Card>
+          <div className="flex items-center gap-2 mb-3">
+            <RotateCcw className="h-5 w-5 text-forest" aria-hidden />
+            <h3 className="font-serif text-lg font-bold text-forest">Returns & Exchanges</h3>
+          </div>
+          <div className="divide-y divide-line">
+            {orderExchanges.map((ex) => (
+              <div key={ex._id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-forest uppercase">{ex.ticketNumber}</span>
+                    <Badge variant={ex.type === 'return' ? 'warning' : 'default'} className="capitalize">
+                      {ex.type}
+                    </Badge>
+                    <Badge
+                      variant={
+                        ex.status === 'completed'
+                          ? 'success'
+                          : ex.status === 'rejected'
+                          ? 'danger'
+                          : 'warning'
+                      }
+                      className="capitalize"
+                    >
+                      {ex.status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-1">
+                    Requested on {dateLong(ex.createdAt)}
+                    {ex.desiredSize ? ` · Desired size: ${ex.desiredSize}` : ''}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">Reason: {ex.reason}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <div className="grid gap-5 sm:grid-cols-2">
         <Card>
           <h3 className="font-serif text-lg font-bold text-forest">Delivery address</h3>
@@ -152,6 +209,7 @@ export default function OrderDetailPage() {
 const Line = ({ label, value }) => <div className="flex justify-between"><dt className="text-ink-muted">{label}</dt><dd className="font-semibold tabular text-forest">{value}</dd></div>;
 
 function ExchangeModal({ open, onClose, order }) {
+  const queryClient = useQueryClient();
   const [type, setType] = useState('exchange');
   const [selected, setSelected] = useState({});
   const [reason, setReason] = useState('');
@@ -169,6 +227,7 @@ function ExchangeModal({ open, onClose, order }) {
       }),
     onSuccess: () => {
       toast.success('Request sent. We will reply within a day');
+      queryClient.invalidateQueries({ queryKey: ['exchanges', 'mine'] });
       onClose();
     },
     onError: (e) => setError(getErrorMessage(e)),
