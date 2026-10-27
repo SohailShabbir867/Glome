@@ -127,7 +127,7 @@ export const createStaff = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Staff account created and credentials sent to their email',
-    data: { ...user.toJSON(), tempPassword: result.tempPassword },
+    data: user.toJSON(),
   });
 });
 
@@ -138,11 +138,11 @@ export const updateStaff = asyncHandler(async (req, res) => {
 });
 
 export const resetStaffPassword = asyncHandler(async (req, res) => {
-  const result = await admin.resetStaffPassword(req.params.id, req.validated.body?.password, req.user);
+  await admin.resetStaffPassword(req.params.id, req.validated.body?.password, req.user);
   await audit(req, { action: 'staff.password', entity: 'User', entityId: req.params.id });
   return sendSuccess(res, {
     message: 'Password reset and temporary credentials sent to staff email',
-    data: { tempPassword: result?.tempPassword },
+    data: null,
   });
 });
 

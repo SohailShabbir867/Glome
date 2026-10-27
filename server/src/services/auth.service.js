@@ -190,8 +190,31 @@ export const refreshSession = async (token) => {
     };
   }
 
-  // Reuse detection: token reused outside grace window revokes all sessions
-  await User.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } });
+  // Reuse detection: token reused outside grace window revokes the compromised session lineage
+  const descendantHashes = new Set();
+  let currentTarget = hash;
+  while (currentTarget) {
+    const successor = fresh?.refreshTokens?.find((t) => t.replacesHash === currentTarget);
+    if (successor && !descendantHashes.has(successor.hash)) {
+      descendantHashes.add(successor.hash);
+      currentTarget = successor.hash;
+    } else {
+      break;
+    }
+  }
+
+  if (descendantHashes.size > 0) {
+    await User.updateOne(
+      { _id: user._id },
+      { $pull: { refreshTokens: { hash: { $in: Array.from(descendantHashes) } } } },
+    );
+  } else {
+    await User.updateOne(
+      { _id: user._id },
+      { $pull: { refreshTokens: { hash } } },
+    );
+  }
+
   throw ApiError.unauthorized('Session expired, please log in again');
 };
 

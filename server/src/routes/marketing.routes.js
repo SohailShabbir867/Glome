@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
 import { ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
@@ -8,6 +9,14 @@ import * as ctrl from '../controllers/marketing.controller.js';
 // Everything in here belongs to the store owner or authorized marketing managers.
 const router = Router();
 router.use(protect, authorize(OWNER_ROLES, PERMISSIONS.MARKETING_MANAGE));
+
+const automationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many automation runs requested, please wait before retrying' },
+});
 
 router.get('/campaigns', ctrl.list);
 router.get('/campaigns/audience', validate({ query: ctrl.audienceQuery }), ctrl.audience);
@@ -30,6 +39,6 @@ router.post(
 );
 
 router.get('/automations', ctrl.listAutomations);
-router.post('/automations/:job/run', ctrl.runAutomation);
+router.post('/automations/:job/run', automationLimiter, authorize(OWNER_ROLES), ctrl.runAutomation);
 
 export default router;

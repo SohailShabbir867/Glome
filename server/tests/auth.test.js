@@ -72,6 +72,36 @@ test('refresh rotates the token and reuse of an old token revokes every session'
   assert.equal(afterRevoke.status, 401);
 });
 
+test('token reuse detection revokes only compromised session family without logging out other devices (SRV-018)', async () => {
+  const user = await makeUser();
+  // Device A login
+  const loginA = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  const firstA = cookieOf(loginA);
+
+  // Device B login (separate device session)
+  const loginB = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
+  const cookieB = cookieOf(loginB);
+
+  // Rotate Device A's token
+  const rotatedA = await api('/auth/refresh', { method: 'POST', cookie: firstA });
+  assert.equal(rotatedA.status, 200);
+  const secondA = cookieOf(rotatedA);
+
+  // Replay old Device A token outside grace window
+  await new Promise((r) => setTimeout(r, 600));
+  const replayA = await api('/auth/refresh', { method: 'POST', cookie: firstA });
+  assert.equal(replayA.status, 401);
+
+  // Device A's rotated token is revoked
+  const checkA = await api('/auth/refresh', { method: 'POST', cookie: secondA });
+  assert.equal(checkA.status, 401);
+
+  // Device B's session remains active and valid (no logout DoS)
+  const checkB = await api('/auth/refresh', { method: 'POST', cookie: cookieB });
+  assert.equal(checkB.status, 200);
+  assert.ok(checkB.data.accessToken);
+});
+
 test('parallel refresh calls within grace window succeed without triggering reuse revocation', async () => {
   const user = await makeUser();
   const login = await api('/auth/login', { method: 'POST', body: { email: user.email, password: 'Passw0rd1' } });
