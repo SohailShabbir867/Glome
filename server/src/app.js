@@ -62,16 +62,15 @@ if (env.NODE_ENV !== 'test') {
   }
 }
 
-app.use(
-  '/api',
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 500,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many requests, please try again later' },
-  }),
-);
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.NODE_ENV === 'test' ? 10000 : 500,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many requests, please try again later' },
+});
+
+app.use(['/api', '/v1'], globalLimiter);
 
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use('/api/v1', routes);

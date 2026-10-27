@@ -23,3 +23,16 @@ test('invalid slug and cast errors are sanitized without echoing internal values
   assert.equal(badReviewSlugRes.status, 400);
   assert.equal(badReviewSlugRes.message.includes('$$'), false);
 });
+
+test('global rate limiter is applied to both /api/v1 and /v1 mounts (INF-016, SRV-008)', async () => {
+  // /api/v1/health via api helper
+  const rawApiRes = await api('/health', { raw: true });
+  assert.equal(rawApiRes.status, 200);
+  assert.ok(rawApiRes.headers.get('ratelimit'), 'Rate limit header should be present on /api/v1');
+
+  // /v1/health directly
+  const v1Url = rawApiRes.url.replace('/api/v1/health', '/v1/health');
+  const rawV1Res = await fetch(v1Url);
+  assert.equal(rawV1Res.status, 200);
+  assert.ok(rawV1Res.headers.get('ratelimit'), 'Rate limit header should be present on /v1');
+});
