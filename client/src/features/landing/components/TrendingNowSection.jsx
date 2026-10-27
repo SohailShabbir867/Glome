@@ -6,11 +6,11 @@ import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 import { money } from '@/lib/format';
-import { toggleWishlist, selectWishlist } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 
 export default function TrendingNowSection() {
   const dispatch = useDispatch();
-  const wishlist = useSelector(selectWishlist);
+  const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
   const scrollRef = useRef(null);
 
   // Fetch real database products marked as trending by admin, supplemented with top-rated items
@@ -123,7 +123,7 @@ export default function TrendingNowSection() {
               ))}
             {!isLoading && products.map((product) => {
               const prodKey = product._id || product.id;
-              const isLiked = wishlist?.includes(prodKey);
+              const isLiked = hasWishlist(prodKey);
               const imgSrc =
                 product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
               const productUrl = `/product/${product.slug || product.id}`;
@@ -177,7 +177,7 @@ export default function TrendingNowSection() {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        dispatch(toggleWishlist(prodKey));
+                        toggleWishlistAction(prodKey);
                       }}
                       aria-label="Wishlist"
                       className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors cursor-pointer z-10"

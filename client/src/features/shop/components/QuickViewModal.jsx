@@ -12,18 +12,15 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  addToCart,
-  toggleWishlist,
-  selectIsWishlisted,
-} from '@/features/cart/cartSlice';
+import { addToCart } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 import { money } from '@/lib/format';
 
 export default function QuickViewModal({ product, onClose }) {
   const dispatch = useDispatch();
-  const isWishlisted = useSelector(
-    product ? selectIsWishlisted(product.id) : () => false
-  );
+  const prodId = product?._id || product?.id;
+  const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
+  const isWishlisted = hasWishlist(prodId);
 
   const [selectedImage, setSelectedImage] = useState(product?.image || '');
   const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || '');
@@ -93,7 +90,7 @@ export default function QuickViewModal({ product, onClose }) {
   };
 
   const handleToggleWishlist = () => {
-    dispatch(toggleWishlist(product));
+    if (prodId) toggleWishlistAction(prodId);
   };
 
   return (

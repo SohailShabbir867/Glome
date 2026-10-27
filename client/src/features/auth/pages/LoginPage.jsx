@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
   Sparkles,
@@ -19,6 +19,7 @@ import { post, getErrorMessage } from '@/lib/api';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
 
   const [email, setEmail] = useState('');
@@ -28,6 +29,35 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const getSafeDestination = (user) => {
+    const searchParams = new URLSearchParams(location.search);
+    const redirectQuery = searchParams.get('redirect');
+
+    let candidate = null;
+    if (location.state?.from) {
+      if (typeof location.state.from === 'string') {
+        candidate = location.state.from;
+      } else if (location.state.from.pathname) {
+        candidate = `${location.state.from.pathname}${location.state.from.search || ''}`;
+      }
+    } else if (redirectQuery) {
+      candidate = redirectQuery;
+    }
+
+    // Security check: validate candidate is a relative path starting with a single '/'
+    // to strictly prohibit open redirects like '//evil.com' or 'javascript:' or protocols
+    if (
+      candidate &&
+      typeof candidate === 'string' &&
+      candidate.startsWith('/') &&
+      !candidate.startsWith('//') &&
+      !candidate.includes('\\')
+    ) {
+      return candidate;
+    }
+
+    return HOME_BY_ROLE[user.role] || '/';
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -49,15 +79,15 @@ export default function LoginPage() {
       const res = await post('/auth/login', { email: trimmedEmail, password, rememberMe });
       const { accessToken, user } = res.data;
       dispatch(setCredentials({ accessToken, user }));
-      // ✅ FIX: Switch cart scope to this user's ID immediately after login
+      // Switch cart scope to this user's ID immediately after login
       // so their cart is isolated from any other user on this browser.
       dispatch(setCartUser(user._id || user.id));
       if (user.mustChangePassword) {
         navigate('/first-login', { replace: true });
         return;
       }
-      const destination = HOME_BY_ROLE[user.role] || '/';
-      navigate(destination);
+      const destination = getSafeDestination(user);
+      navigate(destination, { replace: true });
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

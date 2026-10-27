@@ -19,11 +19,8 @@ import { motion } from 'framer-motion';
 import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';
-import {
-  addToCart,
-  toggleWishlist,
-  selectIsWishlisted,
-} from '@/features/cart/cartSlice';
+import { addToCart } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 import { money } from '@/lib/format';
 import { bestSellers, popularProducts } from '@/features/landing/data/storeData';
 
@@ -117,7 +114,9 @@ export default function ProductDetailPage() {
     };
   }, [serverProduct, fallbackProduct, slug]);
 
-  const isWishlisted = useSelector(selectIsWishlisted(product?.id));
+  const prodId = product?._id || product?.id;
+  const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
+  const isWishlisted = hasWishlist(prodId);
 
   // Local interaction states
   const [activeImage, setActiveImage] = useState(product?.image);
@@ -279,7 +278,7 @@ export default function ProductDetailPage() {
   };
 
   const handleToggleWishlist = () => {
-    dispatch(toggleWishlist(product));
+    if (prodId) toggleWishlistAction(prodId);
   };
 
   return (

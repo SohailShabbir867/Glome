@@ -19,7 +19,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { selectCurrentUser, logoutSession } from '@/features/auth/authSlice';
-import { selectCartCount, selectWishlist, openDrawer } from '@/features/cart/cartSlice';
+import { selectCartCount, openDrawer } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 import { ROLES } from '@/constants/roles';
 
 const NAV_ITEMS = [
@@ -41,7 +42,7 @@ export default function Header() {
   const dispatch = useDispatch();
   const user = useSelector(selectCurrentUser);
   const cartCount = useSelector(selectCartCount);
-  const wishlist = useSelector(selectWishlist);
+  const { count: wishlistCount } = useWishlist();
 
   // Track window scroll to switch button dynamically
   useEffect(() => {
@@ -141,9 +142,9 @@ export default function Header() {
             className="relative p-2 text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors hidden sm:flex"
           >
             <Heart className="h-5 w-5" />
-            {wishlist.length > 0 && (
+            {wishlistCount > 0 && (
               <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#cf7a3a] px-1 text-[9px] font-bold text-white shadow-xs">
-                {wishlist.length}
+                {wishlistCount}
               </span>
             )}
           </Link>
@@ -290,7 +291,7 @@ export default function Header() {
                       className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
                     >
                       <Heart className="h-4 w-4 text-gray-500" />
-                      <span>Saved Wishlist ({wishlist.length})</span>
+                      <span>Saved Wishlist ({wishlistCount})</span>
                     </Link>
 
                     <div className="my-1 border-t border-gray-100"></div>
@@ -537,7 +538,7 @@ export default function Header() {
                   className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-[#0b3b2c] px-2.5 py-1.5 rounded-lg"
                 >
                   <Heart className="h-4 w-4" />
-                  <span>Saved ({wishlist.length})</span>
+                  <span>Saved ({wishlistCount})</span>
                 </Link>
               </div>
             </div>

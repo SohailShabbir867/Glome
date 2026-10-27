@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from 'sonner';
 import { get, post, getErrorMessage } from '@/lib/api';
 import { selectCurrentUser } from '@/features/auth/authSlice';
-import { addItem } from '@/features/cart/cartSlice';
+import { addItem, toggleWishlist, selectWishlist } from '@/features/cart/cartSlice';
 
 export const useProducts = (params, options = {}) =>
   useQuery({
@@ -63,19 +63,21 @@ export const useAddToBag = () => {
   );
 };
 
-// ---- Wishlist (saved to the account, so it needs a sign-in) ---------------------------------------
+// ---- Wishlist (saved to the account if signed in, otherwise localStorage guest cache) ---
 
 export const useWishlist = () => {
   const user = useSelector(selectCurrentUser);
-  const navigate = useNavigate();
-  const location = useLocation();
+  const dispatch = useDispatch();
   const queryClient = useQueryClient();
+  const guestWishlist = useSelector(selectWishlist) || [];
 
-  const { data: ids = [] } = useQuery({
+  const { data: serverIds = [] } = useQuery({
     queryKey: ['wishlist', 'ids'],
     queryFn: async () => (await get('/account/wishlist/ids')).data,
     enabled: Boolean(user),
   });
+
+  const ids = user ? serverIds : guestWishlist;
   const set = useMemo(() => new Set(ids), [ids]);
 
   const mutation = useMutation({
@@ -93,19 +95,28 @@ export const useWishlist = () => {
       queryClient.setQueryData(['wishlist', 'ids'], ctx?.previous);
       toast.error(getErrorMessage(err));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['wishlist'] }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['wishlist'] });
+    },
   });
 
   const toggle = (productId) => {
+    const id = typeof productId === 'object' && productId !== null ? productId._id || productId.id : productId;
+    if (!id) return;
     if (!user) {
-      toast('Sign in to save items to your wishlist');
-      navigate('/login', { state: { from: location } });
+      dispatch(toggleWishlist(id));
       return;
     }
-    mutation.mutate(productId);
+    mutation.mutate(id);
   };
 
-  return { ids: set, has: (id) => set.has(id), toggle, count: ids.length };
+  return {
+    ids: set,
+    rawIds: ids,
+    has: (id) => (id ? set.has(id) : false),
+    toggle,
+    count: ids.length,
+  };
 };
 
 // ---- Anonymous storefront analytics -----------------------------------------------------------------

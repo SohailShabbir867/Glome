@@ -3,17 +3,15 @@ import { Link } from 'react-router-dom';
 import { Heart, Eye, ShoppingBag, Star, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  addToCart,
-  toggleWishlist,
-  selectIsWishlisted,
-} from '@/features/cart/cartSlice';
+import { addToCart } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 import { money } from '@/lib/format';
 
 export default function ProductCard({ product, onQuickView, onQuickAdd }) {
   const dispatch = useDispatch();
   const prodId = product._id || product.id;
-  const isWishlisted = useSelector(selectIsWishlisted(prodId));
+  const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
+  const isWishlisted = hasWishlist(prodId);
   const handleQuickAction = onQuickView || onQuickAdd;
 
   const primaryVariant = product.variants?.find((v) => v.stock > 0) || product.variants?.[0];
@@ -51,7 +49,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
 
   const handleToggleWishlist = (e) => {
     e.stopPropagation();
-    dispatch(toggleWishlist({ ...product, id: prodId, _id: prodId }));
+    toggleWishlistAction(prodId);
   };
 
   const displayImage =

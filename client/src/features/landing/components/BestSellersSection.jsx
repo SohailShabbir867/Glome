@@ -7,11 +7,12 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { get } from '@/lib/api';
 import { money } from '@/lib/format';
-import { addToCart, toggleWishlist, selectWishlist } from '@/features/cart/cartSlice';
+import { addToCart } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 
 export default function BestSellersSection() {
   const dispatch = useDispatch();
-  const wishlist = useSelector(selectWishlist);
+  const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
   const scrollRef = useRef(null);
 
   const { data: resData, isLoading } = useQuery({
@@ -150,7 +151,7 @@ export default function BestSellersSection() {
             ))}
           {!isLoading && products.map((product) => {
             const prodKey = product._id || product.id;
-            const isLiked = wishlist?.includes(prodKey);
+            const isLiked = hasWishlist(prodKey);
             const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
             const colorsList = product.colors?.length
               ? product.colors
@@ -216,7 +217,7 @@ export default function BestSellersSection() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      dispatch(toggleWishlist(prodKey));
+                      toggleWishlistAction(prodKey);
                     }}
                     aria-label="Add to wishlist"
                     className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-white/80 hover:bg-white text-gray-400 hover:text-rose-500 shadow-2xs transition-colors cursor-pointer z-10"

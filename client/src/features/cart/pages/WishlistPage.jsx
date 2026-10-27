@@ -7,12 +7,13 @@ import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';
-import { selectWishlist, addToCart } from '@/features/cart/cartSlice';
+import { addToCart } from '@/features/cart/cartSlice';
+import { useWishlist } from '@/features/shop/hooks';
 import { toast } from 'sonner';
 
 export default function WishlistPage() {
   const dispatch = useDispatch();
-  const wishlistIds = useSelector(selectWishlist);
+  const { ids: wishlistSet, rawIds: wishlistIds } = useWishlist();
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   const { data: rawProducts } = useQuery({
@@ -27,7 +28,7 @@ export default function WishlistPage() {
   const wishlistedProducts = useMemo(() => {
     if (!rawProducts) return [];
     return rawProducts
-      .filter((p) => wishlistIds.includes(p._id) || wishlistIds.includes(p.id) || wishlistIds.includes(p.slug))
+      .filter((p) => wishlistSet.has(p._id) || wishlistSet.has(p.id) || wishlistSet.has(p.slug))
       .map((p) => {
         const rawVariants = Array.isArray(p.variants) ? p.variants : [];
         const derivedSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
@@ -59,7 +60,7 @@ export default function WishlistPage() {
           sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
         };
       });
-  }, [rawProducts, wishlistIds]);
+  }, [rawProducts, wishlistSet]);
 
   const handleMoveAllToBag = () => {
     wishlistedProducts.forEach((product) => {
