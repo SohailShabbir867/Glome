@@ -5,6 +5,7 @@ import { Coupon } from '../src/models/Coupon.model.js';
 import { releaseCoupon } from '../src/services/coupon.service.js';
 import { Exchange } from '../src/models/Exchange.model.js';
 import { updateExchange } from '../src/services/community.service.js';
+import { Order } from '../src/models/Order.model.js';
 
 before(startApp);
 after(stopApp);
@@ -213,16 +214,18 @@ test('staff accounts cannot place orders and customer orders are assigned to sal
     const bToken = await loginAs(buyer);
     const res = await api('/orders', { token: bToken, method: 'POST', body: { items: [line(prodForAssign, 0, 1)], address } });
     assert.equal(res.status, 201);
-    orders.push(res.data);
+    // Customer response does not expose assignedTo (SRV-004); inspect the order document in the database
+    const dbOrder = await Order.findById(res.data._id);
+    orders.push(dbOrder);
   }
 
   // Check that every consecutive order has a different assigned salesman
   for (let i = 0; i < count; i += 1) {
     assert.ok(orders[i].assignedTo, `order ${i} must have assignedTo`);
-    assert.notEqual(orders[i].assignedTo, orders[i + 1].assignedTo, `consecutive orders ${i} and ${i + 1} must rotate`);
+    assert.notEqual(orders[i].assignedTo.toString(), orders[i + 1].assignedTo.toString(), `consecutive orders ${i} and ${i + 1} must rotate`);
   }
   // Check that cycle repeats after `count` orders
-  assert.equal(orders[0].assignedTo, orders[count].assignedTo, `order ${count} must cycle back to salesman for order 0`);
+  assert.equal(orders[0].assignedTo.toString(), orders[count].assignedTo.toString(), `order ${count} must cycle back to salesman for order 0`);
 });
 
 test('markPaid and refund require manager or owner role (SRV-005)', async () => {
@@ -673,6 +676,86 @@ test('return requests reject duplicate items and cap refunds with manager gate (
   assert.equal(updatedOrder.data.payment.status, 'refunded');
   assert.equal(updatedOrder.data.payment.refund.amount, 5);
 });
+
+test('customer order endpoints sanitize unit cost, internal notes, assignedTo, and idempotencyKey (SRV-004)', async () => {
+  const buyer = await makeUser('customer');
+  const buyerToken = await loginAs(buyer);
+  const manager = await makeUser('admin');
+  const managerToken = await loginAs(manager);
+  const product = await makeProduct({ price: 120, costPrice: 45 });
+
+  // 1. Place order as customer
+  const placedRes = await api('/orders', {
+    token: buyerToken,
+    method: 'POST',
+    body: {
+      items: [line(product, 0, 1)],
+      paymentMethod: 'cod',
+      address,
+      idempotencyKey: `idemp-${Date.now()}`,
+    },
+  });
+  assert.equal(placedRes.status, 201);
+  const placed = placedRes.data;
+  const orderId = placed._id;
+
+  // Assert customer response has no cost, internalNote, assignedTo, or idempotencyKey
+  assert.equal(placed.items[0].cost, undefined);
+  assert.equal(placed.items[0].costPrice, undefined);
+  assert.equal(placed.internalNote, undefined);
+  assert.equal(placed.assignedTo, undefined);
+  assert.equal(placed.idempotencyKey, undefined);
+  assert.equal(placed.statusHistory[0].note, undefined);
+
+  // 2. Staff writes internal note
+  await api(`/staff/orders/${orderId}/note`, {
+    token: managerToken,
+    method: 'PUT',
+    body: { internalNote: 'CONFIDENTIAL: High-value VIP customer. Special packaging.' },
+  });
+
+  // Verify staff endpoint CAN see internalNote and cost
+  const staffView = await api(`/staff/orders/${orderId}`, { token: managerToken });
+  assert.equal(staffView.status, 200);
+  assert.equal(staffView.data.internalNote, 'CONFIDENTIAL: High-value VIP customer. Special packaging.');
+  assert.equal(staffView.data.items[0].cost, 45);
+
+  // 3. Customer fetches order list (/orders/mine)
+  const listRes = await api('/orders/mine', { token: buyerToken });
+  assert.equal(listRes.status, 200);
+  const listed = listRes.data.find((o) => o._id === orderId);
+  assert.ok(listed);
+  assert.equal(listed.internalNote, undefined);
+  assert.equal(listed.assignedTo, undefined);
+  assert.equal(listed.idempotencyKey, undefined);
+  assert.equal(listed.items[0].cost, undefined);
+  assert.equal(listed.items[0].costPrice, undefined);
+
+  // 4. Customer fetches single order detail (/orders/mine/:id)
+  const detailRes = await api(`/orders/mine/${orderId}`, { token: buyerToken });
+  assert.equal(detailRes.status, 200);
+  const detail = detailRes.data;
+  assert.equal(detail.internalNote, undefined);
+  assert.equal(detail.assignedTo, undefined);
+  assert.equal(detail.idempotencyKey, undefined);
+  assert.equal(detail.items[0].cost, undefined);
+  assert.equal(detail.items[0].costPrice, undefined);
+
+  // 5. Customer cancels order (/orders/mine/:id/cancel)
+  const cancelRes = await api(`/orders/mine/${orderId}/cancel`, {
+    token: buyerToken,
+    method: 'POST',
+    body: { reason: 'Changed mind' },
+  });
+  assert.equal(cancelRes.status, 200);
+  const cancelled = cancelRes.data;
+  assert.equal(cancelled.internalNote, undefined);
+  assert.equal(cancelled.assignedTo, undefined);
+  assert.equal(cancelled.idempotencyKey, undefined);
+  assert.equal(cancelled.items[0].cost, undefined);
+  assert.equal(cancelled.items[0].costPrice, undefined);
+});
+
 
 
 

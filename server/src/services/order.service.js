@@ -152,6 +152,41 @@ const restoreLines = async (lines, orderRef, reason) => {
   }
 };
 
+/**
+ * Strips internal staff remarks, operational assignment, idempotency keys,
+ * and confidential wholesale cost margins from customer-facing order responses (SRV-004).
+ */
+export const sanitizeCustomerOrder = (order) => {
+  if (!order) return order;
+  const doc = typeof order.toObject === 'function' ? order.toObject() : { ...order };
+
+  // Strip internal staff & operational fields
+  delete doc.internalNote;
+  delete doc.assignedTo;
+  delete doc.idempotencyKey;
+
+  // Strip procurement cost from items
+  if (Array.isArray(doc.items)) {
+    doc.items = doc.items.map((item) => {
+      const sanitized = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+      delete sanitized.cost;
+      delete sanitized.costPrice;
+      return sanitized;
+    });
+  }
+
+  // Strip internal staff remarks from statusHistory
+  if (Array.isArray(doc.statusHistory)) {
+    doc.statusHistory = doc.statusHistory.map((sh) => {
+      const sanitized = typeof sh.toObject === 'function' ? sh.toObject() : { ...sh };
+      delete sanitized.note;
+      return sanitized;
+    });
+  }
+
+  return doc;
+};
+
 export const placeOrder = async (user, body) => {
   if (user.role && user.role !== ROLES.CUSTOMER) {
     throw ApiError.forbidden('Staff members (Sales, Security, Admin) cannot place store orders. Please switch to a customer account.');
@@ -161,7 +196,7 @@ export const placeOrder = async (user, body) => {
 
   if (idempotencyKey) {
     const existing = await Order.findOne({ idempotencyKey, user: user._id });
-    if (existing) return existing;
+    if (existing) return sanitizeCustomerOrder(existing);
   }
 
   if (!availablePaymentMethods().includes(paymentMethod)) {
@@ -270,7 +305,7 @@ export const placeOrder = async (user, body) => {
           await restoreLines(quote.lines, orderRef, 'idempotent_duplicate').catch(() => {});
           if (couponRedeemed) await releaseCoupon(quote.coupon._id, user._id).catch(() => {});
           const existing = await Order.findOne({ idempotencyKey, user: user._id });
-          if (existing) return existing;
+          if (existing) return sanitizeCustomerOrder(existing);
         }
         throw err;
       }
@@ -311,7 +346,7 @@ export const placeOrder = async (user, body) => {
     });
     sendOrderConfirmation(order, user).catch((e) => logger.warn('Order email failed', e.message));
 
-    return order;
+    return sanitizeCustomerOrder(order);
   } catch (err) {
     // If order record was created but subsequent operations failed (e.g. User.updateOne/Cart.deleteOne), delete it so no ghost order exists
     await Order.findByIdAndDelete(orderRef).catch((e) => logger.error('Order deletion rollback failed', e));
@@ -327,19 +362,22 @@ export const placeOrder = async (user, body) => {
 export const listMyOrders = async (userId, { page, limit }) => {
   const [items, total] = await Promise.all([
     Order.find({ user: userId })
+      .select('-internalNote -assignedTo -idempotencyKey')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
     Order.countDocuments({ user: userId }),
   ]);
-  return { items, meta: { page, limit, total, pages: Math.ceil(total / limit) } };
+  return { items: items.map(sanitizeCustomerOrder), meta: { page, limit, total, pages: Math.ceil(total / limit) } };
 };
 
 export const getMyOrder = async (userId, id) => {
-  const order = await Order.findOne({ _id: id, user: userId }).lean();
+  const order = await Order.findOne({ _id: id, user: userId })
+    .select('-internalNote -assignedTo -idempotencyKey')
+    .lean();
   if (!order) throw ApiError.notFound('Order not found');
-  return order;
+  return sanitizeCustomerOrder(order);
 };
 
 
@@ -499,7 +537,8 @@ export const cancelMyOrder = async (user, id, reason) => {
   if (![ORDER_STATUS.PENDING, ORDER_STATUS.CONFIRMED].includes(order.status)) {
     throw ApiError.badRequest('This order is already being prepared. Contact support to change it');
   }
-  return changeStatus(id, { status: ORDER_STATUS.CANCELLED, cancelReason: reason || 'Cancelled by customer' }, user);
+  const cancelled = await changeStatus(id, { status: ORDER_STATUS.CANCELLED, cancelReason: reason || 'Cancelled by customer' }, user);
+  return sanitizeCustomerOrder(cancelled);
 };
 
 export const assignOrder = async (id, assigneeId) => {
