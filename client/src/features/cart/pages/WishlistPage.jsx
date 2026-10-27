@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { Heart, ArrowRight, ShoppingBag, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 
 export default function WishlistPage() {
   const dispatch = useDispatch();
-  const { ids: wishlistSet, rawIds: wishlistIds } = useWishlist();
+  const { ids: wishlistSet } = useWishlist();
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   const { data: rawProducts } = useQuery({
