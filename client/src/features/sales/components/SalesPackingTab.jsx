@@ -57,7 +57,7 @@ export default function SalesPackingTab() {
       const res = await post(`/staff/orders/${orderId}/status`, { status: 'processing' });
       return res.data;
     },
-    onSuccess: (data, orderId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['staffPackingOrders'] });
       toast.success('Order sealed in packaging and ready for courier dispatch');
     },
