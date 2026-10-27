@@ -7,6 +7,7 @@ import { resumeSendingCampaigns } from './services/campaign.service.js';
 import { verifyConnection } from './services/email/mailer.js';
 import { logger } from './utils/logger.js';
 import { ROLES } from './constants/roles.js';
+import { seedCatalogue } from './seed/seed-catalogue.js';
 
 // Things the store needs in order to work, created once if they are missing.
 export const ensureDefaults = async () => {
@@ -58,6 +59,18 @@ export const ensureDefaults = async () => {
         });
         logger.info(`Initial Super Admin account provisioned from environment: ${emailLower}`);
       }
+    }
+  }
+
+  // In production and development, guarantee that the 24-product catalogue is never empty.
+  if (process.env.NODE_ENV !== 'test') {
+    try {
+      const result = await seedCatalogue({ log: logger });
+      if (result.seeded) {
+        logger.info(`Initial store catalogue seeded with ${result.count} products.`);
+      }
+    } catch (err) {
+      logger.warn(`Could not verify store catalogue on startup: ${err.message}`);
     }
   }
 

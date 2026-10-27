@@ -97,9 +97,13 @@ log_info "Waiting for container health checks..."
 sleep 5
 docker compose ps
 
+# Ensure catalogue is seeded and active
+log_info "Verifying catalogue in server container..."
+docker compose exec -T server node src/seed/seed-catalogue.js || true
+
 # 5. Verify Health Probes
 log_info "Probing backend on port 5007..."
-curl -s http://127.0.0.1:5007/health || log_warn "Health probe pending"
+curl -s http://127.0.0.1:5007/api/v1/health || log_warn "Health probe pending"
 
 echo -e "\n${GREEN}${BOLD}Docker stack deployment complete!${RESET}"
 echo -e "Frontend: http://127.0.0.1:5717"

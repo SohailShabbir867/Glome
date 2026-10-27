@@ -173,6 +173,10 @@ else
 fi
 pm2 save >/dev/null 2>&1 || true
 
+# Ensure production catalogue is seeded and active
+echo "Verifying store catalogue..."
+node server/src/seed/seed-catalogue.js || true
+
 # 6. Build and Deploy Frontend
 echo "[5/6] Building frontend..."
 npm run build -w client

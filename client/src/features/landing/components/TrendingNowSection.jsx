@@ -7,7 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 import { money } from '@/lib/format';
 import { toggleWishlist, selectWishlist } from '@/features/cart/cartSlice';
-import { popularProducts } from '../data/storeData';
 
 export default function TrendingNowSection() {
   const dispatch = useDispatch();
@@ -15,7 +14,7 @@ export default function TrendingNowSection() {
   const scrollRef = useRef(null);
 
   // Fetch real database products marked as trending by admin, supplemented with top-rated items
-  const { data: resData } = useQuery({
+  const { data: resData, isLoading } = useQuery({
     queryKey: ['trending-now-home'],
     queryFn: async () => {
       try {
@@ -43,7 +42,7 @@ export default function TrendingNowSection() {
     },
   });
 
-  const products = resData && resData.length > 0 ? resData : popularProducts;
+  const products = resData || [];
 
   const handleScroll = (direction) => {
     if (scrollRef.current) {
@@ -51,6 +50,10 @@ export default function TrendingNowSection() {
       scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
   };
+
+  if (!isLoading && products.length === 0) {
+    return null;
+  }
 
   return (
     <section className="bg-white py-16 sm:py-20 border-b border-gray-100">
@@ -104,7 +107,21 @@ export default function TrendingNowSection() {
             ref={scrollRef}
             className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 sm:pb-0"
           >
-            {products.map((product) => {
+            {isLoading &&
+              Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="flex flex-col rounded-2xl bg-white p-3 border border-gray-100 shadow-xs animate-pulse"
+                >
+                  <div className="aspect-square w-full rounded-xl bg-gray-100" />
+                  <div className="mt-3 space-y-2">
+                    <div className="h-3.5 w-3/4 rounded bg-gray-100" />
+                    <div className="h-4 w-1/2 rounded bg-gray-100" />
+                    <div className="h-6 w-1/3 rounded bg-gray-100" />
+                  </div>
+                </div>
+              ))}
+            {!isLoading && products.map((product) => {
               const prodKey = product._id || product.id;
               const isLiked = wishlist?.includes(prodKey);
               const imgSrc =

@@ -542,8 +542,8 @@ const seedMarketing = async ({ users, orders }) => {
 };
 
 const run = async () => {
-  if (isProduction) {
-    logger.error('FATAL: Refusing to seed a production database. Seed is development-only.');
+  if (isProduction && !process.env.ALLOW_PROD_SEED) {
+    logger.error('Refusing to seed mock order history into production. Use "npm run seed:catalogue" to seed catalogue items, or set ALLOW_PROD_SEED=true to override.');
     process.exit(1);
   }
 

@@ -8,14 +8,13 @@ import { toast } from 'sonner';
 import { get } from '@/lib/api';
 import { money } from '@/lib/format';
 import { addToCart, toggleWishlist, selectWishlist } from '@/features/cart/cartSlice';
-import { bestSellers } from '../data/storeData';
 
 export default function BestSellersSection() {
   const dispatch = useDispatch();
   const wishlist = useSelector(selectWishlist);
   const scrollRef = useRef(null);
 
-  const { data: resData } = useQuery({
+  const { data: resData, isLoading } = useQuery({
     queryKey: ['best-sellers-home'],
     queryFn: async () => {
       try {
@@ -43,7 +42,7 @@ export default function BestSellersSection() {
     },
   });
 
-  const products = resData && resData.length > 0 ? resData : bestSellers;
+  const products = resData || [];
 
   const handleScroll = (direction) => {
     if (scrollRef.current) {
@@ -55,12 +54,16 @@ export default function BestSellersSection() {
   const handleAddToCart = (product) => {
     const prodId = product._id || product.id;
     const primaryVariant = product.variants?.[0];
-    const size = product.sizes?.[0] || primaryVariant?.size || 'Standard';
+    if (!primaryVariant || !primaryVariant._id) {
+      toast.error('Please view product details to select size and color');
+      return;
+    }
+    const size = product.sizes?.[0] || primaryVariant.size || 'Standard';
     const color =
       product.colors?.[0]?.name ||
       product.colors?.[0] ||
-      primaryVariant?.color?.name ||
-      primaryVariant?.color ||
+      primaryVariant.color?.name ||
+      primaryVariant.color ||
       'Standard';
     const priceToUse = product.finalPrice || product.salePrice || product.price;
 
@@ -74,12 +77,16 @@ export default function BestSellersSection() {
         },
         selectedSize: size,
         selectedColor: color,
-        selectedVariantId: primaryVariant?._id,
+        selectedVariantId: primaryVariant._id,
         quantity: 1,
       })
     );
     toast.success(`Added ${product.name} to cart!`);
   };
+
+  if (!isLoading && products.length === 0) {
+    return null;
+  }
 
   return (
     <section className="bg-[#faf7f2] py-16 sm:py-20 border-b border-[#e8ded0]">
@@ -127,7 +134,21 @@ export default function BestSellersSection() {
           ref={scrollRef}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-2 sm:pb-0"
         >
-          {products.map((product) => {
+          {isLoading &&
+            Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="flex flex-col rounded-2xl bg-white p-3 shadow-xs border border-[#e8ded0] animate-pulse"
+              >
+                <div className="aspect-square w-full rounded-xl bg-[#ede8e1]" />
+                <div className="mt-3 space-y-2">
+                  <div className="h-3.5 w-3/4 rounded bg-[#ede8e1]" />
+                  <div className="h-4 w-1/2 rounded bg-[#ede8e1]" />
+                  <div className="h-8 w-full rounded-lg bg-[#ede8e1]" />
+                </div>
+              </div>
+            ))}
+          {!isLoading && products.map((product) => {
             const prodKey = product._id || product.id;
             const isLiked = wishlist?.includes(prodKey);
             const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
