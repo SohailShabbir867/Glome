@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, ShoppingBag, Star, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
 import { money } from '@/lib/format';
