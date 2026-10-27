@@ -17,9 +17,10 @@ import {
   selectCartSubtotal,
   updateQuantity,
   removeFromCart,
+  MAX_QTY,
 } from '@/features/cart/cartSlice';
 import { useQuery } from '@tanstack/react-query';
-import { get } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { money } from '@/lib/format';
 
 export default function CartPage() {
@@ -38,29 +39,57 @@ export default function CartPage() {
   const standardRate = Number(settings?.shipping?.flatFee ?? 5);
 
   const [promoCode, setPromoCode] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
+  const [appliedPromo, setAppliedPromo] = useState(null); // { code, discount }
   const [promoError, setPromoError] = useState('');
   const [promoSuccess, setPromoSuccess] = useState('');
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   const shippingCost = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : standardRate;
-  const discountAmount = (subtotal * discountPercent) / 100;
+  const discountAmount = appliedPromo?.discount ? Number(appliedPromo.discount) : 0;
   const estimatedTotal = Math.max(0, subtotal - discountAmount + shippingCost);
   const progressPercent = Math.min(100, (subtotal / freeShippingThreshold) * 100);
 
-  const handleApplyPromo = (e) => {
+  const handleApplyPromo = async (e) => {
     e.preventDefault();
     setPromoError('');
     setPromoSuccess('');
 
     const clean = promoCode.trim().toUpperCase();
-    if (clean === 'GLOME20' || clean === 'WELCOME20') {
-      setDiscountPercent(20);
-      setPromoSuccess('Promo code GLOME20 applied! You saved 20%.');
-    } else if (clean === 'GLOME10') {
-      setDiscountPercent(10);
-      setPromoSuccess('Promo code GLOME10 applied! You saved 10%.');
-    } else {
-      setPromoError('Invalid promo code. Try "GLOME20" for 20% off.');
+    if (!clean) return;
+
+    if (cartItems.length === 0) {
+      setPromoError('Add items to your bag before applying a promo code.');
+      return;
+    }
+
+    setIsValidatingPromo(true);
+    try {
+      const itemsPayload = cartItems.map((item) => ({
+        productId: item.productId || item.id,
+        variantId: item.variantId,
+        quantity: item.quantity,
+      }));
+
+      const res = await post('/coupons/validate', {
+        code: clean,
+        items: itemsPayload,
+      });
+
+      if (res.data?.valid) {
+        setAppliedPromo({
+          code: res.data.code,
+          discount: res.data.discount,
+        });
+        setPromoSuccess(`Promo code ${res.data.code} applied! Saved ${money(res.data.discount)}.`);
+      } else {
+        setAppliedPromo(null);
+        setPromoError(res.data?.message || 'Invalid or expired promo code.');
+      }
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err.response?.data?.message || 'Could not validate promo code.');
+    } finally {
+      setIsValidatingPromo(false);
     }
   };
 
@@ -201,6 +230,7 @@ export default function CartPage() {
                         </span>
                         <button
                           type="button"
+                          disabled={item.quantity >= MAX_QTY}
                           onClick={() =>
                             dispatch(
                               updateQuantity({
@@ -212,7 +242,7 @@ export default function CartPage() {
                             )
                           }
                           aria-label="Increase quantity"
-                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg hover:bg-white text-[#14211d] font-bold flex items-center justify-center transition-colors text-sm cursor-pointer"
+                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#14211d] font-bold flex items-center justify-center transition-colors text-sm cursor-pointer"
                         >
                           +
                         </button>
@@ -279,9 +309,9 @@ export default function CartPage() {
                     </span>
                   </div>
 
-                  {discountAmount > 0 && (
+                  {discountAmount > 0 && appliedPromo && (
                     <div className="flex items-center justify-between text-rose-600">
-                      <span>Discount ({discountPercent}%)</span>
+                      <span>Discount ({appliedPromo.code})</span>
                       <span className="font-bold">-{money(discountAmount)}</span>
                     </div>
                   )}
@@ -306,16 +336,17 @@ export default function CartPage() {
                         type="text"
                         value={promoCode}
                         onChange={(e) => setPromoCode(e.target.value)}
-                        placeholder="Try GLOME20"
+                        placeholder="Try WELCOME10"
                         className="w-full rounded-xl border border-gray-200 bg-[#fbf9f5] py-2 pl-8 pr-3 text-xs uppercase text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                       />
                       <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                     </div>
                     <button
                       type="submit"
-                      className="rounded-xl bg-[#0b3b2c] px-4 py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer"
+                      disabled={isValidatingPromo}
+                      className="rounded-xl bg-[#0b3b2c] px-4 py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      Apply
+                      {isValidatingPromo ? 'Validating...' : 'Apply'}
                     </button>
                   </div>
 
@@ -336,8 +367,7 @@ export default function CartPage() {
                   onClick={() =>
                     navigate('/checkout', {
                       state: {
-                        discountPercent,
-                        appliedPromo: promoSuccess ? promoCode.trim().toUpperCase() : '',
+                        appliedPromo: appliedPromo?.code || '',
                       },
                     })
                   }

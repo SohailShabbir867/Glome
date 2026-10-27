@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
-import { protect, authorize } from '../middlewares/auth.middleware.js';
+import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
 import { ROLES, SALES_ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as v from '../validators/order.validator.js';
@@ -26,7 +26,7 @@ router.post(
   validate({ params: idParams, body: v.cancelBody }),
   ctrl.cancelMine,
 );
-router.post('/coupons/validate', protect, validate({ body: v.couponValidateBody }), ctrl.validateCoupon);
+router.post('/coupons/validate', optionalAuth, validate({ body: v.couponValidateBody }), ctrl.validateCoupon);
 
 // ---- Staff: sales and admin ----------------------------------------------
 router.get('/staff/orders', ...staff, validate({ query: v.staffOrdersQuery }), ctrl.listOrders);

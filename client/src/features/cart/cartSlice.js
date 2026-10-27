@@ -53,7 +53,7 @@ export const cartSlice = createSlice({
       );
 
       if (existingIndex >= 0) {
-        state.items[existingIndex].quantity += quantity;
+        state.items[existingIndex].quantity = Math.min(MAX_QTY, state.items[existingIndex].quantity + quantity);
         if (!state.items[existingIndex].variantId && variantId) {
           state.items[existingIndex].variantId = variantId;
         }
@@ -69,7 +69,7 @@ export const cartSlice = createSlice({
           color,
           brand: product.brand,
           slug: product.slug || prodId,
-          quantity,
+          quantity: Math.min(MAX_QTY, quantity),
         });
       }
 
@@ -110,7 +110,7 @@ export const cartSlice = createSlice({
             (i) => !(i.id === id && i.size === size && i.color === color)
           );
         } else {
-          item.quantity = quantity;
+          item.quantity = Math.min(MAX_QTY, quantity);
         }
       }
       try {
@@ -150,7 +150,7 @@ export const cartSlice = createSlice({
       );
 
       if (existingIndex >= 0) {
-        state.items[existingIndex].quantity += quantity;
+        state.items[existingIndex].quantity = Math.min(MAX_QTY, state.items[existingIndex].quantity + quantity);
       } else {
         state.items.push({
           id,
@@ -162,7 +162,7 @@ export const cartSlice = createSlice({
           size,
           color,
           brand: line.brand,
-          quantity,
+          quantity: Math.min(MAX_QTY, quantity),
         });
       }
 
