@@ -18,7 +18,7 @@ const CR = '#F7F4EF';
 const BORDER = '#E8E2D9';
 
 export default function PlaybackTimelineTab({ cameras }) {
-  const [recordings, setRecordings] = useState(() => {
+  const [recordings] = useState(() => {
     try {
       const saved = localStorage.getItem('glome_playback_recordings');
       return saved ? JSON.parse(saved) : [];
