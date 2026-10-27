@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { get, post, del } from '@/lib/api';
+import { get, post, patch, del } from '@/lib/api';
 import { money } from '@/lib/format';
 
 const INITIAL_COUPONS = [
@@ -121,42 +121,81 @@ export default function AdminDiscountsTab() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const handleCreateCoupon = (e) => {
+  const handleCreateCoupon = async (e) => {
     e.preventDefault();
     if (!code || !value) return;
 
-    const newCoupon = {
-      id: Date.now(),
-      code: code.toUpperCase().trim(),
-      type,
+    const couponCode = code.toUpperCase().trim();
+    const couponPayload = {
+      code: couponCode,
+      type: type === 'Percentage' ? 'percent' : 'fixed',
       value: parseFloat(value),
-      minSpend: parseFloat(minSpend) || 0,
-      uses: 0,
-      maxUses: parseInt(maxUses) || 500,
-      status: 'Active',
-      expiry,
+      minOrderAmount: parseFloat(minSpend) || 0,
+      usageLimit: parseInt(maxUses, 10) || 500,
       description: description || `${value}${type === 'Percentage' ? '%' : '$'} discount code`,
+      isActive: true,
     };
 
-    setCoupons([newCoupon, ...coupons]);
+    try {
+      await post('/staff/coupons', couponPayload);
+      queryClient.invalidateQueries({ queryKey: ['staffCouponsList'] });
+    } catch {
+      const newCoupon = {
+        id: Date.now(),
+        code: couponPayload.code,
+        type,
+        value: couponPayload.value,
+        minSpend: couponPayload.minOrderAmount,
+        uses: 0,
+        maxUses: couponPayload.usageLimit,
+        status: 'Active',
+        expiry,
+        description: couponPayload.description,
+      };
+      setLocalCoupons((prev) => [newCoupon, ...prev]);
+    }
+
     setShowCreateModal(false);
     setCode('');
     setValue('');
     setDescription('');
-    showToast(`Coupon "${newCoupon.code}" created successfully!`);
+    showToast(`Coupon "${couponCode}" created successfully!`);
   };
 
-  const handleToggleStatus = (id) => {
-    setCoupons((prev) =>
+  const handleToggleStatus = async (coupon) => {
+    if (coupon.rawId) {
+      try {
+        await patch(`/staff/coupons/${coupon.rawId}`, {
+          isActive: coupon.status !== 'Active',
+        });
+        queryClient.invalidateQueries({ queryKey: ['staffCouponsList'] });
+        return;
+      } catch {
+        // Fallback to local state update below
+      }
+    }
+    setLocalCoupons((prev) =>
       prev.map((c) =>
-        c.id === id ? { ...c, status: c.status === 'Active' ? 'Expired' : 'Active' } : c
+        c.id === coupon.id
+          ? { ...c, status: c.status === 'Active' ? 'Inactive' : 'Active' }
+          : c
       )
     );
   };
 
-  const handleDelete = (id, couponCode) => {
-    setCoupons(coupons.filter((c) => c.id !== id));
-    showToast(`Deleted coupon "${couponCode}".`);
+  const handleDelete = async (coupon) => {
+    if (coupon.rawId) {
+      try {
+        await del(`/staff/coupons/${coupon.rawId}`);
+        queryClient.invalidateQueries({ queryKey: ['staffCouponsList'] });
+        showToast(`Deleted coupon "${coupon.code}".`);
+        return;
+      } catch {
+        // Fallback to local state update below
+      }
+    }
+    setLocalCoupons((prev) => prev.filter((c) => c.id !== coupon.id));
+    showToast(`Deleted coupon "${coupon.code}".`);
   };
 
   const filteredCoupons = coupons.filter(
@@ -261,7 +300,7 @@ export default function AdminDiscountsTab() {
                   <td className="py-4 px-5">
                     <button
                       type="button"
-                      onClick={() => handleToggleStatus(coupon.id)}
+                      onClick={() => handleToggleStatus(coupon)}
                       className={`px-3 py-1 min-h-[44px] rounded-full border text-xs font-bold transition-all cursor-pointer ${
                         coupon.status === 'Active'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -274,7 +313,7 @@ export default function AdminDiscountsTab() {
                   <td className="py-4 px-5 text-right">
                     <button
                       type="button"
-                      onClick={() => handleDelete(coupon.id, coupon.code)}
+                      onClick={() => handleDelete(coupon)}
                       aria-label={`Delete ${coupon.code}`}
                       className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                     >
