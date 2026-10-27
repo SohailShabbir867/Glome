@@ -24,6 +24,12 @@ export default function OrderDrawer({ orderId, onClose }) {
   const queryClient = useQueryClient();
   const [trackingOpen, setTrackingOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [refundOpen, setRefundOpen] = useState(false);
+
+  const canManagePayments =
+    OWNER_ROLES.includes(user?.role) ||
+    user?.role === 'sales_manager' ||
+    (Array.isArray(user?.permissions) && user.permissions.includes('orders.refund'));
 
   const order = useQuery({ queryKey: ['staff-order', orderId], queryFn: async () => (await get(`/staff/orders/${orderId}`)).data, enabled: Boolean(orderId) });
   const staff = useQuery({ queryKey: ['team'], queryFn: async () => (await get('/staff/team')).data, enabled: Boolean(orderId) && OWNER_ROLES.includes(user.role) });
@@ -42,6 +48,15 @@ export default function OrderDrawer({ orderId, onClose }) {
   const claim = useMutation({ mutationFn: () => post(`/staff/orders/${orderId}/claim`), onSuccess: ({ message }) => { toast.success(message); refresh(); }, onError: (e) => toast.error(getErrorMessage(e)) });
   const assign = useMutation({ mutationFn: (assigneeId) => post(`/staff/orders/${orderId}/assign`, { assigneeId: assigneeId || null }), onSuccess: () => { toast.success('Order assigned'); refresh(); }, onError: (e) => toast.error(getErrorMessage(e)) });
   const markPaid = useMutation({ mutationFn: () => post(`/staff/orders/${orderId}/paid`, {}), onSuccess: ({ message }) => { toast.success(message); refresh(); }, onError: (e) => toast.error(getErrorMessage(e)) });
+  const refund = useMutation({
+    mutationFn: (body) => post(`/staff/orders/${orderId}/refund`, body),
+    onSuccess: ({ message }) => {
+      toast.success(message || 'Refund issued successfully');
+      refresh();
+      setRefundOpen(false);
+    },
+    onError: (e) => toast.error(getErrorMessage(e)),
+  });
 
   const o = order.data;
   const next = o && NEXT[o.status];
@@ -128,8 +143,11 @@ export default function OrderDrawer({ orderId, onClose }) {
                 </Select>
               )}
             </div>
-            {(OWNER_ROLES.includes(user?.role) || user?.role === 'sales_manager') && o.payment.status === 'pending' && o.payment.method !== 'cod' && (
+            {canManagePayments && o.payment.status === 'pending' && o.payment.method !== 'cod' && (
               <Button size="sm" variant="soft" className="mt-3" onClick={() => markPaid.mutate()} loading={markPaid.isPending}>Mark payment received</Button>
+            )}
+            {canManagePayments && (o.payment.status === 'paid' || o.status === 'returned') && (
+              <Button size="sm" variant="danger" className="mt-3 ml-2" onClick={() => setRefundOpen(true)}>Issue refund</Button>
             )}
           </section>
 
@@ -155,6 +173,7 @@ export default function OrderDrawer({ orderId, onClose }) {
 
       {o && <TrackingModal open={trackingOpen} onClose={() => setTrackingOpen(false)} loading={changeStatus.isPending} onSubmit={(tracking) => changeStatus.mutate({ status: 'shipped', tracking })} />}
       {o && <CancelModal open={cancelOpen} onClose={() => setCancelOpen(false)} loading={changeStatus.isPending} onSubmit={(cancelReason) => changeStatus.mutate({ status: 'cancelled', cancelReason })} />}
+      {o && <RefundModal open={refundOpen} onClose={() => setRefundOpen(false)} loading={refund.isPending} onSubmit={(data) => refund.mutate(data)} order={o} />}
     </Drawer>
   );
 }
@@ -194,6 +213,30 @@ function CancelModal({ open, onClose, onSubmit, loading }) {
   return (
     <Modal open={open} onClose={onClose} title="Cancel this order?" description="Items go back to stock and the customer is emailed." size="sm" footer={<><Button variant="outline" onClick={onClose}>Keep order</Button><Button variant="danger" onClick={submit} loading={loading}>Cancel order</Button></>}>
       <Textarea label="Reason" rows={3} value={reason} onChange={(e) => { setReason(e.target.value); setError(''); }} error={error} required />
+    </Modal>
+  );
+}
+
+function RefundModal({ open, onClose, onSubmit, loading, order }) {
+  const [amount, setAmount] = useState(order?.total ? String(order.total) : '');
+  const [reason, setReason] = useState('');
+  const [reference, setReference] = useState('');
+  const [error, setError] = useState('');
+
+  const submit = () => {
+    const num = Number(amount);
+    if (!amount || isNaN(num) || num <= 0) return setError('Enter a valid positive refund amount');
+    if (order?.total && num > order.total) return setError(`Amount cannot exceed order total (${money(order.total)})`);
+    return onSubmit({ amount: num, reason: reason.trim() || undefined, reference: reference.trim() || undefined });
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Issue refund" description={`Refund order ${order?.orderNumber || ''}`} size="sm" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant="danger" onClick={submit} loading={loading}>Confirm refund</Button></>}>
+      <div className="space-y-4">
+        <Input label="Refund amount ($)" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => { setAmount(e.target.value); setError(''); }} error={error} required />
+        <Input label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Return completed or requested by customer" />
+        <Input label="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. Transaction ID or payment reference" />
+      </div>
     </Modal>
   );
 }
