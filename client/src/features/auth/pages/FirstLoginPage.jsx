@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { CheckCircle2, ShieldCheck, ArrowRight, Sparkles, LogOut } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, ArrowRight, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Badge, Avatar } from '@/components/ui';
 import { getErrorMessage, getFieldErrors, post } from '@/lib/api';
