@@ -565,6 +565,115 @@ test('parallel orders by same user with couponCode cannot exceed per-user limit 
   assert.equal(failCount, 1, 'Second parallel order is rejected for exceeding per-user limit');
 });
 
+test('return requests reject duplicate items and cap refunds with manager gate (SRV-006)', async () => {
+  const buyer = await makeUser();
+  const buyerToken = await loginAs(buyer);
+  const salesRep = await makeUser('sales');
+  const salesRepToken = await loginAs(salesRep);
+  const salesManager = await makeUser('sales_manager');
+  const managerToken = await loginAs(salesManager);
+
+  const productA = await makeProduct({ price: 100, variants: [{ sku: 'RET-A', size: '42', color: { name: 'Black' }, stock: 10 }] });
+  const productB = await makeProduct({ price: 5, variants: [{ sku: 'RET-B', size: '42', color: { name: 'Brown' }, stock: 10 }] });
+
+  // 1. Place order and pay via bank transfer
+  const orderRes = await api('/orders', {
+    token: buyerToken,
+    method: 'POST',
+    body: {
+      items: [line(productA), line(productB)],
+      paymentMethod: 'bank_transfer',
+      address,
+    },
+  });
+  assert.equal(orderRes.status, 201);
+  const orderId = orderRes.data._id;
+  const itemB = orderRes.data.items.find((i) => i.sku === 'RET-B');
+
+  // Mark paid by manager
+  await api(`/staff/orders/${orderId}/paid`, {
+    token: managerToken,
+    method: 'POST',
+    body: { reference: 'TXN-RET' },
+  });
+
+  // Advance order to delivered
+  await api(`/staff/orders/${orderId}/status`, { token: salesRepToken, method: 'POST', body: { status: 'confirmed' } });
+  await api(`/staff/orders/${orderId}/status`, { token: salesRepToken, method: 'POST', body: { status: 'processing' } });
+  await api(`/staff/orders/${orderId}/status`, {
+    token: salesRepToken,
+    method: 'POST',
+    body: { status: 'shipped', tracking: { courier: 'TCS', trackingNumber: 'TCS123' } },
+  });
+  await api(`/staff/orders/${orderId}/status`, { token: salesRepToken, method: 'POST', body: { status: 'delivered' } });
+
+  // 2. Submitting duplicate orderItemId lines is rejected with 400
+  const dupRes = await api('/exchanges', {
+    token: buyerToken,
+    method: 'POST',
+    body: {
+      orderId,
+      type: 'return',
+      items: [
+        { orderItemId: itemB._id, quantity: 1 },
+        { orderItemId: itemB._id, quantity: 1 },
+      ],
+      reason: 'Wrong size received',
+    },
+  });
+  assert.equal(dupRes.status, 400);
+
+  // 3. Submitting valid return for item B (qty 1, price 5) succeeds
+  const validRes = await api('/exchanges', {
+    token: buyerToken,
+    method: 'POST',
+    body: {
+      orderId,
+      type: 'return',
+      items: [{ orderItemId: itemB._id, quantity: 1 }],
+      reason: 'Wrong size received',
+    },
+  });
+  assert.equal(validRes.status, 201);
+  const ticketId = validRes.data._id;
+
+  // 4. Sales rep approves and receives return
+  const approveRes = await api(`/staff/exchanges/${ticketId}`, {
+    token: salesRepToken,
+    method: 'PUT',
+    body: { status: 'approved' },
+  });
+  assert.equal(approveRes.status, 200);
+
+  const receiveRes = await api(`/staff/exchanges/${ticketId}`, {
+    token: salesRepToken,
+    method: 'PUT',
+    body: { status: 'received' },
+  });
+  assert.equal(receiveRes.status, 200);
+
+  // 5. Sales rep attempting to complete return (issuing refund) is forbidden (403)
+  const forbiddenComplete = await api(`/staff/exchanges/${ticketId}`, {
+    token: salesRepToken,
+    method: 'PUT',
+    body: { status: 'completed' },
+  });
+  assert.equal(forbiddenComplete.status, 403);
+
+  // 6. Sales manager completes return, refunding exactly $5 (item B price), not inflated
+  const managerComplete = await api(`/staff/exchanges/${ticketId}`, {
+    token: managerToken,
+    method: 'PUT',
+    body: { status: 'completed' },
+  });
+  assert.equal(managerComplete.status, 200);
+
+  // Verify order payment state
+  const updatedOrder = await api(`/staff/orders/${orderId}`, { token: managerToken });
+  assert.equal(updatedOrder.data.payment.status, 'refunded');
+  assert.equal(updatedOrder.data.payment.refund.amount, 5);
+});
+
 
 
 

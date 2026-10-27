@@ -34,7 +34,11 @@ export const exchangeBody = z.object({
   type: z.enum(['exchange', 'return']),
   items: z
     .array(z.object({ orderItemId: objectId, quantity: z.coerce.number().int().min(1) }))
-    .min(1, 'Choose at least one item'),
+    .min(1, 'Choose at least one item')
+    .refine(
+      (items) => new Set(items.map((i) => String(i.orderItemId))).size === items.length,
+      { message: 'Each item can only be listed once per request' },
+    ),
   reason: z.string().trim().min(5, 'Tell us what went wrong').max(500),
   desiredSize: z.string().trim().max(20).optional(),
 });

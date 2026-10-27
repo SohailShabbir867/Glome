@@ -8,7 +8,7 @@ import { Product } from '../models/Product.model.js';
 import { StockMovement } from '../models/StockMovement.model.js';
 import { MESSAGE_STATUS, EXCHANGE_STATUS, PAYMENT_STATUS } from '../constants/index.js';
 import { ORDER_STATUS } from '../constants/orderStatus.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, OWNER_ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { notify } from './notification.service.js';
@@ -181,10 +181,23 @@ export const requestExchange = async (user, { orderId, type, items, reason, desi
     throw ApiError.badRequest(`The ${RETURN_WINDOW_DAYS}-day return window for this order has passed`);
   }
 
+  const seenIds = new Set();
   const lines = items.map((it) => {
+    const idStr = String(it.orderItemId);
+    if (seenIds.has(idStr)) {
+      throw ApiError.badRequest('Duplicate items in return/exchange request');
+    }
+    seenIds.add(idStr);
+
     const line = order.items.id(it.orderItemId);
     if (!line) throw ApiError.badRequest('One of the selected items is not in this order');
-    if (it.quantity > line.quantity) throw ApiError.badRequest(`You only bought ${line.quantity} of ${line.name}`);
+    const available = Math.max(0, line.quantity - (line.returnedQuantity || 0));
+    if (available <= 0) {
+      throw ApiError.badRequest(`"${line.name}" has already been fully returned`);
+    }
+    if (it.quantity > available) {
+      throw ApiError.badRequest(`You can only return up to ${available} of ${line.name}`);
+    }
     return { orderItemId: line._id, name: line.name, quantity: it.quantity };
   });
 
@@ -257,6 +270,15 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
     throw ApiError.badRequest(`A ${ticket.status} request cannot become ${status}`);
   }
 
+  // Completing a return issues a real financial refund; require manager or owner
+  if (status === EXCHANGE_STATUS.COMPLETED && ticket.type === 'return') {
+    const isManagerOrOwner = [...OWNER_ROLES, ROLES.SALES_MANAGER].includes(staff?.role) ||
+      (Array.isArray(staff?.permissions) && staff.permissions.includes('orders.refund'));
+    if (!isManagerOrOwner) {
+      throw ApiError.forbidden('Only a sales manager or store administrator can complete return refunds');
+    }
+  }
+
   ticket.status = status;
   if (resolutionNote) ticket.resolutionNote = resolutionNote;
   ticket.handledBy = staff._id;
@@ -306,7 +328,9 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
     if (order && order.payment.status === PAYMENT_STATUS.PAID) {
       const refundAmount = ticket.items.reduce((sum, item) => {
         const line = order.items.id(item.orderItemId);
-        return sum + (line ? line.price * item.quantity : 0);
+        if (!line) return sum;
+        const safeQty = Math.min(item.quantity, line.quantity);
+        return sum + (line.price * safeQty);
       }, 0);
       order.payment.status = PAYMENT_STATUS.REFUNDED;
       order.payment.refund = {
