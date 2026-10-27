@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Drawer, Input, Select, Spinner, Textarea, Toggle } from '@/components/ui';
+import { Button, Drawer, Input, Modal, Select, Spinner, Textarea, Toggle } from '@/components/ui';
 import { api, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api';
 import { money } from '@/lib/format';
+import { selectCurrentUser } from '@/features/auth/authSlice';
+import { OWNER_ROLES } from '@/constants/roles';
 
 const blank = { name: '', description: '', brand: '', category: '', audience: 'unisex', price: '', costPrice: '', discountPercent: 0, lowStockThreshold: 8, isFeatured: false, isTrending: false, isActive: true, images: [], variants: [] };
 
@@ -13,10 +16,13 @@ const skuPart = (s) => s.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
 // Create or edit one product. Existing variants keep their ids, so carts and orders stay valid.
 export default function ProductEditor({ productId, onClose }) {
   const queryClient = useQueryClient();
+  const user = useSelector(selectCurrentUser);
+  const isOwner = OWNER_ROLES.includes(user?.role);
   const isNew = !productId;
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState({});
   const [uploading, setUploading] = useState(false);
+  const [newCatOpen, setNewCatOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
   const fileRef = useRef(null);
 
@@ -136,10 +142,20 @@ export default function ProductEditor({ productId, onClose }) {
             <Input label="Product name" value={form.name} onChange={set('name')} error={errors.name} required wrapperClassName="sm:col-span-2" />
             <Textarea label="Description" rows={4} value={form.description} onChange={set('description')} error={errors.description} required wrapperClassName="sm:col-span-2" />
             <Input label="Brand" value={form.brand} onChange={set('brand')} />
-            <Select label="Category" value={form.category} onChange={set('category')} error={errors.category} required>
-              <option value="">Choose…</option>
-              {selectable.map((c) => <option key={c._id} value={c._id}>{nameOf(c)}</option>)}
-            </Select>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm font-semibold text-forest">Category <span className="text-danger">*</span></span>
+                {isOwner && (
+                  <button type="button" onClick={() => setNewCatOpen(true)} className="text-xs font-semibold text-caramel hover:underline inline-flex items-center gap-1">
+                    <Plus className="h-3 w-3" /> New category
+                  </button>
+                )}
+              </div>
+              <Select aria-label="Category" value={form.category} onChange={set('category')} error={errors.category} required>
+                <option value="">Choose…</option>
+                {selectable.map((c) => <option key={c._id} value={c._id}>{nameOf(c)}</option>)}
+              </Select>
+            </div>
             <Select label="Who is it for?" value={form.audience} onChange={set('audience')}>
               <option value="unisex">Everyone</option><option value="women">Women</option><option value="men">Men</option><option value="kids">Kids</option>
             </Select>
@@ -247,6 +263,56 @@ export default function ProductEditor({ productId, onClose }) {
           </section>
         </form>
       )}
+
+      {newCatOpen && (
+        <CreateCategoryModal
+          open={newCatOpen}
+          onClose={() => setNewCatOpen(false)}
+          onCreated={(newId) => {
+            queryClient.invalidateQueries({ queryKey: ['staff-categories'] });
+            if (newId) setForm((f) => ({ ...f, category: newId }));
+          }}
+          existingCategories={cats}
+        />
+      )}
     </Drawer>
   );
 }
+
+function CreateCategoryModal({ open, onClose, onCreated, existingCategories = [] }) {
+  const [name, setName] = useState('');
+  const [parent, setParent] = useState('');
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState('');
+
+  const parents = existingCategories.filter((c) => !c.parent);
+
+  const create = useMutation({
+    mutationFn: () => post('/staff/categories', { name: name.trim(), parent: parent || null, description: description.trim() || undefined }),
+    onSuccess: (res) => {
+      toast.success('Category created');
+      onCreated(res?.data?._id || res?._id);
+      onClose();
+    },
+    onError: (e) => setError(getErrorMessage(e)),
+  });
+
+  const submit = () => {
+    if (name.trim().length < 2) return setError('Category name must be at least 2 characters');
+    return create.mutate();
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Add category" description="Create a new catalogue category" size="sm" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} loading={create.isPending}>Create category</Button></>}>
+      <div className="space-y-4">
+        <Input label="Category name" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} error={error} required />
+        <Select label="Parent category (optional)" value={parent} onChange={(e) => setParent(e.target.value)}>
+          <option value="">None (Top-level category)</option>
+          {parents.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+        </Select>
+        <Textarea label="Description (optional)" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </div>
+    </Modal>
+  );
+}
+
