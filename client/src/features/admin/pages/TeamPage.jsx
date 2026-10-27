@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Pencil, Plus, Copy, Check, ShieldCheck, MailCheck } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Copy, Check, MailCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Avatar,
