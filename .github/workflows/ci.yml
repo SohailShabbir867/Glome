@@ -1,0 +1,83 @@
+name: CI & Security Quality Gates
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  security-audit:
+    name: Security & Secret Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Audit Production Dependencies (SRV-011)
+        run: npm audit --omit=dev
+
+  server-quality-gate:
+    name: Server Lint & Test Suite
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0.14
+        ports:
+          - 27017:27017
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Server Lint
+        run: npm run lint -w server
+
+      - name: Run Server Test Suite
+        env:
+          NODE_ENV: test
+          TEST_MONGO_URI: mongodb://127.0.0.1:27017/glome_test
+          JWT_ACCESS_SECRET: test-ci-jwt-access-secret-minimum-32-characters
+          JWT_REFRESH_SECRET: test-ci-jwt-refresh-secret-minimum-32-characters
+        run: npm test -w server
+
+  client-quality-gate:
+    name: Client Lint & Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Client Lint
+        run: npm run lint -w client
+
+      - name: Build Client Production Bundle
+        run: npm run build -w client

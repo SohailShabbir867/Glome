@@ -1,6 +1,6 @@
 services:
   mongo:
-    image: mongo:7.0
+    image: mongo:7.0.14
     container_name: glome-mongo
     restart: unless-stopped
     # Internal to Docker network only - do not expose to host/public internet

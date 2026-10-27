@@ -31,9 +31,8 @@ if (isProduction) app.set('trust proxy', 1);
 // Top-level container / load-balancer health probe (before rate limits)
 app.get('/health', (req, res) => {
   res.json({
-    status: 'ok',
-    uptime: Math.round(process.uptime()),
-    timestamp: new Date().toISOString(),
+    success: true,
+    message: 'Glome API is running',
   });
 });
 
@@ -41,7 +40,14 @@ app.get('/health', (req, res) => {
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
-    origin: allowedClientOrigins,
+    origin: (origin, callback) => {
+      // allow requests with no origin (like mobile apps, curl, or same-origin server-side calls)
+      if (!origin) return callback(null, true);
+      if (allowedClientOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true, // allows the refresh-token cookie
   }),
 );

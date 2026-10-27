@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
 import authRoutes from './auth.routes.js';
 import catalogRoutes from './catalog.routes.js';
 import orderRoutes from './order.routes.js';
@@ -16,8 +15,6 @@ router.get('/health', (req, res) => {
   res.json({
     success: true,
     message: 'Glome API is running',
-    uptime: Math.round(process.uptime()),
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
   });
 });
 

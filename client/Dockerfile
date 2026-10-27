@@ -1,6 +1,6 @@
 # Multi-stage production build for Glome frontend
 # Stage 1: Build React SPA
-FROM node:20-alpine AS builder
+FROM node:20.18-alpine AS builder
 
 WORKDIR /app
 
@@ -20,7 +20,7 @@ ENV VITE_API_URL=/api/v1
 RUN npm run build
 
 # Stage 2: Serve with lightweight Nginx Alpine
-FROM nginx:alpine
+FROM nginx:1.27-alpine
 
 # Remove default nginx static assets
 RUN rm -rf /usr/share/nginx/html/*

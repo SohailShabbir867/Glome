@@ -1,10 +1,10 @@
-FROM node:20-alpine
+FROM node:20.18-alpine
 
 # Set working directory
 WORKDIR /app
 
 # Ensure security updates and curl/wget available
-RUN apk update && apk upgrade && apk add --no-cache wget
+RUN apk add --no-cache wget
 
 # Copy package descriptors
 COPY package*.json ./
