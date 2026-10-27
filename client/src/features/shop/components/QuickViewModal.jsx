@@ -11,7 +11,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
 import { money } from '@/lib/format';
