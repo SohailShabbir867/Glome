@@ -14,6 +14,6 @@ export const audit = async (req, { action, entity, entityId, summary }) => {
       ip: req.ip,
     });
   } catch (err) {
-    logger.warn('Could not write audit log:', err.message);
+    logger.error({ err, action, entity, entityId }, `[AUDIT ERROR] Could not persist audit log: ${err.message}`);
   }
 };

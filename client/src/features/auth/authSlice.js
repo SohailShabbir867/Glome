@@ -2,6 +2,7 @@ import { createSlice } from '@reduxjs/toolkit';
 import {
   DEFAULT_ROLE_PERMISSIONS,
 } from '@/constants/roles';
+import { requestRefresh, post } from '@/lib/api';
 
 const initialState = {
   user: null, // Kept strictly in memory only (restored via httpOnly refresh cookie)
@@ -83,7 +84,6 @@ export const selectIsAuthReady = (state) => state.auth.isAuthReady;
 export const bootstrapSession = () => async (dispatch) => {
   const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 5000));
   try {
-    const { requestRefresh } = await import('@/lib/api');
     const refreshPromise = requestRefresh();
     const result = await Promise.race([refreshPromise, timeoutPromise]);
     const { accessToken, user } = result || {};
@@ -106,7 +106,6 @@ export const bootstrapSession = () => async (dispatch) => {
  */
 export const logoutSession = () => async (dispatch) => {
   try {
-    const { post } = await import('@/lib/api');
     await post('/auth/logout').catch(() => {});
   } finally {
     dispatch({ type: 'cart/clearCart' });

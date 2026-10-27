@@ -1,6 +1,5 @@
 import axios from 'axios';
 import { store } from '@/app/store';
-import { selectAccessToken, setCredentials, clearCredentials } from '@/features/auth/authSlice';
 
 // One configured axios instance for the whole app.
 export const api = axios.create({
@@ -10,7 +9,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = selectAccessToken(store.getState());
+  const token = store.getState()?.auth?.accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
@@ -28,7 +27,7 @@ export const requestRefresh = async () => {
       const accessToken = data?.accessToken;
       const user = data?.user;
       if (accessToken && user) {
-        store.dispatch(setCredentials({ accessToken, user }));
+        store.dispatch({ type: 'auth/setCredentials', payload: { accessToken, user } });
         return { accessToken, user };
       }
       throw new Error('Refresh response missing token or user');
@@ -65,7 +64,7 @@ api.interceptors.response.use(
         } catch {
           // ignore
         }
-        store.dispatch(clearCredentials());
+        store.dispatch({ type: 'auth/clearCredentials' });
         return Promise.reject(refreshError);
       }
     }

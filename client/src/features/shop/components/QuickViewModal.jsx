@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   X,
   Star,
@@ -112,6 +112,9 @@ export default function QuickViewModal({ product, onClose }) {
 
         {/* Modal Window */}
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-view-product-name"
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -208,7 +211,7 @@ export default function QuickViewModal({ product, onClose }) {
               </div>
 
               {/* Title */}
-              <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#14211d] leading-snug">
+              <h2 id="quick-view-product-name" className="font-serif text-xl sm:text-2xl font-bold text-[#14211d] leading-snug">
                 {product.name}
               </h2>
 
