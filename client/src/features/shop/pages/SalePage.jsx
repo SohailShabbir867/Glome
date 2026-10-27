@@ -2,27 +2,23 @@ import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Sparkles,
-  Percent,
   Tag,
   ShieldCheck,
   Truck,
   ArrowRight,
-  Filter,
   CheckCircle2,
   PackageOpen,
-  SlidersHorizontal,
   Flame,
   Search,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import ProductCard from '../components/ProductCard';
 import { matchesCategoryOrAudience } from '../utils/categoryMatcher';
 import { get } from '@/lib/api';
 import { money } from '@/lib/format';
 
 export default function SalePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const { data: settings } = useQuery({
     queryKey: ['publicSettings'],
@@ -325,7 +321,18 @@ export default function SalePage() {
         </div>
 
         {/* Product Cards Grid */}
-        {saleProducts.length === 0 ? (
+        {isProductsLoading ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 my-6">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="rounded-3xl bg-white p-4 border border-gray-100 space-y-3 animate-pulse">
+                <div className="aspect-square w-full rounded-2xl bg-gray-100" />
+                <div className="h-4 w-3/4 rounded-md bg-gray-100" />
+                <div className="h-3 w-1/2 rounded-md bg-gray-100" />
+                <div className="h-5 w-1/3 rounded-md bg-gray-100" />
+              </div>
+            ))}
+          </div>
+        ) : saleProducts.length === 0 ? (
           <div className="rounded-3xl bg-white border border-gray-200/80 p-12 text-center max-w-lg mx-auto space-y-4 my-10">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-[#cf7a3a]">
               <PackageOpen className="h-7 w-7" />
