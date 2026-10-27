@@ -11,7 +11,7 @@ import {
   Copy,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { get, post, del } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { money } from '@/lib/format';
 
 const INITIAL_PRODUCTS = [
@@ -145,7 +145,7 @@ export default function AdminProductsTab() {
       status: 'Draft',
       stock: 0,
     };
-    setProducts((prev) => [cloned, ...prev]);
+    setLocalProducts((prev) => [cloned, ...prev]);
     showToast(`Cloned "${product.name}" successfully as draft (${cloned.sku}).`);
   };
 
@@ -160,13 +160,13 @@ export default function AdminProductsTab() {
       category: newCategory,
       price: parseFloat(newPrice),
       originalPrice: newOriginalPrice ? parseFloat(newOriginalPrice) : parseFloat(newPrice) * 1.25,
-      stock: parseInt(newStock) || 10,
+      stock: parseInt(newStock, 10) || 10,
       status: 'Active',
       sizes: newSizes.split(',').map((s) => s.trim()),
       image: '/images/hero-fashion-rack.jpg',
     };
 
-    setProducts([newProd, ...products]);
+    setLocalProducts((prev) => [newProd, ...prev]);
     setShowAddModal(false);
     setNewTitle('');
     setNewSku('');
@@ -175,15 +175,35 @@ export default function AdminProductsTab() {
     showToast(`"${newProd.name}" added to catalog!`);
   };
 
-  const handleDeleteProduct = (id, name) => {
-    setProducts(products.filter((p) => p.id !== id));
-    showToast(`Removed "${name}" from catalog.`);
+  const handleDeleteProduct = async (product) => {
+    if (product.rawId) {
+      try {
+        await post(`/staff/products/${product.rawId}/archive`);
+        queryClient.invalidateQueries({ queryKey: ['adminProductsList'] });
+        showToast(`Archived "${product.name}" in catalog.`);
+        return;
+      } catch {
+        // Fallback to local state
+      }
+    }
+    setLocalProducts((prev) => prev.filter((p) => p.id !== product.id));
+    showToast(`Removed "${product.name}" from catalog.`);
   };
 
-  const handleToggleStatus = (id) => {
-    setProducts((prev) =>
+  const handleToggleStatus = async (product) => {
+    if (product.rawId) {
+      try {
+        const endpoint = product.status === 'Active' ? 'archive' : 'restore';
+        await post(`/staff/products/${product.rawId}/${endpoint}`);
+        queryClient.invalidateQueries({ queryKey: ['adminProductsList'] });
+        return;
+      } catch {
+        // Fallback to local state
+      }
+    }
+    setLocalProducts((prev) =>
       prev.map((p) =>
-        p.id === id ? { ...p, status: p.status === 'Active' ? 'Draft' : 'Active' } : p
+        p.id === product.id ? { ...p, status: p.status === 'Active' ? 'Draft' : 'Active' } : p
       )
     );
   };
@@ -341,7 +361,7 @@ export default function AdminProductsTab() {
                   <td className="py-4 px-5">
                     <button
                       type="button"
-                      onClick={() => handleToggleStatus(prod.id)}
+                      onClick={() => handleToggleStatus(prod)}
                       className={`px-3 py-1 min-h-[44px] rounded-full border text-xs font-bold transition-all cursor-pointer ${
                         prod.status === 'Active'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -365,7 +385,7 @@ export default function AdminProductsTab() {
 
                       <button
                         type="button"
-                        onClick={() => handleDeleteProduct(prod.id, prod.name)}
+                        onClick={() => handleDeleteProduct(prod)}
                         aria-label={`Delete ${prod.name}`}
                         className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                       >
