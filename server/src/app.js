@@ -50,6 +50,12 @@ app.use(cookieParser());
 app.use(hpp());
 
 if (env.NODE_ENV !== 'test') {
+  morgan.token('url', (req) => {
+    const url = req.originalUrl || req.url;
+    return url
+      .replace(/(\/(?:verify-email|reset-password|newsletter\/confirm|newsletter\/unsubscribe)\/)[a-zA-Z0-9_\-]+/gi, '$1[REDACTED]')
+      .replace(/([?&](?:token|confirmToken|resetToken)=)[^&]+/gi, '$1[REDACTED]');
+  });
   if (isProduction) {
     morgan.token('req-id', (req) => req.id || '-');
     app.use(

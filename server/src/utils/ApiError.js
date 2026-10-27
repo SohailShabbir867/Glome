@@ -23,4 +23,10 @@ export class ApiError extends Error {
   static conflict(message = 'Resource already exists') {
     return new ApiError(409, message);
   }
+  static badGateway(message = 'Upstream service error', details) {
+    return new ApiError(502, message, details);
+  }
+  static internal(message = 'Internal server error', details) {
+    return new ApiError(500, message, details);
+  }
 }

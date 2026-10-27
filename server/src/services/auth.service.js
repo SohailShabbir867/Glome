@@ -24,7 +24,7 @@ const DUMMY_HASH = '$2b$12$5CGrBY.BBlL3VfAiDUyINuiTkHGB6XJv8UjHkyOrjM5U08J/x6rd2
 
 // Creates a session: access token for the response body, refresh token for the cookie.
 const startSession = async (user, meta = {}, rememberMe = false) => {
-  const refreshToken = signRefreshToken(user);
+  const refreshToken = signRefreshToken(user, rememberMe);
   const now = new Date();
   const sessions = (user.refreshTokens || []).filter((t) => t.expiresAt > now);
   sessions.push({
@@ -144,7 +144,8 @@ export const refreshSession = async (token) => {
 
   const hash = hashToken(token);
   const now = new Date();
-  const refreshToken = signRefreshToken(user);
+  const isRememberMe = Boolean(payload.rememberMe);
+  const refreshToken = signRefreshToken(user, isRememberMe);
   const newHash = hashToken(refreshToken);
 
   // Atomically pull the matching token hash so parallel requests don't hit race conditions or VersionError
@@ -161,7 +162,7 @@ export const refreshSession = async (token) => {
     const validTokens = (rotated.refreshTokens || []).filter((t) => t.expiresAt > now);
     validTokens.push({
       hash: newHash,
-      expiresAt: refreshExpiryDate(),
+      expiresAt: refreshExpiryDate(isRememberMe),
       replacesHash: hash,
       rotatedAt: now,
     });
@@ -169,7 +170,7 @@ export const refreshSession = async (token) => {
       { _id: user._id },
       { $set: { refreshTokens: validTokens.slice(-MAX_SESSIONS) } },
     );
-    return { accessToken: signAccessToken(user), refreshToken, user };
+    return { accessToken: signAccessToken(user), refreshToken, user, rememberMe: isRememberMe };
   }
 
   // Token was not found in active refreshTokens. Check if it was rotated recently within the grace window

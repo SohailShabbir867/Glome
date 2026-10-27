@@ -2,6 +2,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { startApp, stopApp, api, makeUser, User } from './helpers.js';
+import { verifyRefreshToken } from '../src/services/token.service.js';
+import { ApiError } from '../src/utils/ApiError.js';
 
 before(startApp);
 after(stopApp);
@@ -280,4 +282,47 @@ test('users without mustChangePassword cannot call /first-login-password (SRV-00
     body: { password: 'HackedPassword123' },
   });
   assert.equal(blockedRes.status, 403);
+});
+
+test('rememberMe=true extends refresh token JWT exp and cookie max-age to 30 days (SRV-017)', async () => {
+  const user = await makeUser();
+  const loginRes = await api('/auth/login', {
+    method: 'POST',
+    body: { email: user.email, password: 'Passw0rd1', rememberMe: true },
+  });
+  assert.equal(loginRes.status, 200);
+
+  const rawCookie = loginRes.headers.get('set-cookie');
+  assert.ok(rawCookie);
+  assert.match(rawCookie, /Max-Age=2592000/i, 'Cookie max-age should be 30 days (2592000s)');
+
+  // Decode refresh token from cookie and verify expiration is 30 days
+  const tokenVal = rawCookie.split(';')[0].replace(/^glome_refresh=/, '');
+  const decoded = verifyRefreshToken(tokenVal);
+  assert.equal(decoded.rememberMe, true);
+  const lifetimeSecs = decoded.exp - decoded.iat;
+  assert.equal(lifetimeSecs, 30 * 24 * 60 * 60, 'JWT lifetime should be 30 days in seconds');
+
+  // Verify refresh preserves rememberMe
+  const refreshRes = await api('/auth/refresh', {
+    method: 'POST',
+    cookie: rawCookie.split(';')[0],
+  });
+  assert.equal(refreshRes.status, 200);
+  const refreshedCookie = refreshRes.headers.get('set-cookie');
+  assert.match(refreshedCookie, /Max-Age=2592000/i);
+  const refreshedTokenVal = refreshedCookie.split(';')[0].replace(/^glome_refresh=/, '');
+  const refreshedDecoded = verifyRefreshToken(refreshedTokenVal);
+  assert.equal(refreshedDecoded.rememberMe, true);
+});
+
+test('ApiError.badGateway and internal return 502 and 500 respectively (SRV-016)', () => {
+  const bg = ApiError.badGateway('Cloudinary unavailable', { service: 'cloudinary' });
+  assert.equal(bg.statusCode, 502);
+  assert.equal(bg.message, 'Cloudinary unavailable');
+  assert.deepEqual(bg.details, { service: 'cloudinary' });
+
+  const internal = ApiError.internal('Database corrupted');
+  assert.equal(internal.statusCode, 500);
+  assert.equal(internal.message, 'Database corrupted');
 });

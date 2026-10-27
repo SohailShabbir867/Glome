@@ -9,12 +9,12 @@ export const signAccessToken = (user) =>
     expiresIn: env.JWT_ACCESS_EXPIRES,
   });
 
-export const signRefreshToken = (user) =>
+export const signRefreshToken = (user, rememberMe = false) =>
   jwt.sign(
     // jti makes every refresh token unique, even when issued in the same second.
-    { sub: user._id.toString(), jti: crypto.randomUUID() },
+    { sub: user._id.toString(), jti: crypto.randomUUID(), rememberMe: Boolean(rememberMe) },
     env.JWT_REFRESH_SECRET,
-    { expiresIn: env.JWT_REFRESH_EXPIRES },
+    { expiresIn: rememberMe ? '30d' : env.JWT_REFRESH_EXPIRES },
   );
 
 export const verifyRefreshToken = (token) => jwt.verify(token, env.JWT_REFRESH_SECRET);
