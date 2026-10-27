@@ -169,18 +169,22 @@ export default function ProductDetailPage() {
     }
   }, [product]);
 
-  // Related products from API or fallback data
+  // Related products from dedicated endpoint (CL-022) with graceful fallback
   const { data: rawRelated } = useQuery({
-    queryKey: ['relatedProducts', product?.category],
+    queryKey: ['relatedProducts', slug],
     queryFn: async () => {
       try {
-        const res = await get('/products', { params: { limit: 8 } });
-        return res?.data || [];
+        const res = await get(`/products/${encodeURIComponent(slug)}/related`);
+        if (Array.isArray(res?.data) && res.data.length > 0) {
+          return res.data;
+        }
+        const fallback = await get('/products', { params: { limit: 8 } });
+        return fallback?.data || [];
       } catch {
         return [];
       }
     },
-    enabled: Boolean(product),
+    enabled: Boolean(slug),
   });
 
   const relatedProducts = useMemo(() => {
