@@ -10,6 +10,9 @@ const router = Router();
 const staff = [protect, authorize(SALES_ROLES, 'orders')];
 const assignRoles = [...OWNER_ROLES, ROLES.SALES_MANAGER];
 const canAssign = [protect, authorize(assignRoles, PERMISSIONS.ORDERS_ASSIGN)];
+const financeRoles = [...OWNER_ROLES, ROLES.SALES_MANAGER];
+const canRecordPayment = [protect, authorize(financeRoles, PERMISSIONS.PAYMENTS_RECORD)];
+const canRefund = [protect, authorize(financeRoles, PERMISSIONS.ORDERS_REFUND)];
 const ownerCoupons = [protect, authorize(OWNER_ROLES, PERMISSIONS.COUPONS_MANAGE)];
 
 // ---- Customer ---------------------------------------------------------
@@ -50,13 +53,13 @@ router.put(
 );
 router.post(
   '/staff/orders/:id/paid',
-  ...staff,
+  ...canRecordPayment,
   validate({ params: idParams, body: v.paidBody }),
   ctrl.markPaid,
 );
 router.post(
   '/staff/orders/:id/refund',
-  ...staff,
+  ...canRefund,
   validate({ params: idParams, body: v.refundBody }),
   ctrl.refund,
 );

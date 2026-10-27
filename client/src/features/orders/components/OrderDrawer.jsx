@@ -128,7 +128,7 @@ export default function OrderDrawer({ orderId, onClose }) {
                 </Select>
               )}
             </div>
-            {o.payment.status === 'pending' && o.payment.method !== 'cod' && (
+            {(OWNER_ROLES.includes(user?.role) || user?.role === 'sales_manager') && o.payment.status === 'pending' && o.payment.method !== 'cod' && (
               <Button size="sm" variant="soft" className="mt-3" onClick={() => markPaid.mutate()} loading={markPaid.isPending}>Mark payment received</Button>
             )}
           </section>

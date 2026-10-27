@@ -225,11 +225,13 @@ test('staff accounts cannot place orders and customer orders are assigned to sal
   assert.equal(orders[0].assignedTo, orders[count].assignedTo, `order ${count} must cycle back to salesman for order 0`);
 });
 
-test('markPaid validates order and payment states', async () => {
+test('markPaid and refund require manager or owner role (SRV-005)', async () => {
   const buyer = await makeUser();
   const token = await loginAs(buyer);
-  const staff = await makeUser('sales');
-  const staffToken = await loginAs(staff);
+  const salesRep = await makeUser('sales');
+  const salesRepToken = await loginAs(salesRep);
+  const salesManager = await makeUser('sales_manager');
+  const managerToken = await loginAs(salesManager);
   const product = await makeProduct();
 
   // Create an order
@@ -241,9 +243,25 @@ test('markPaid validates order and payment states', async () => {
   assert.equal(orderRes.status, 201);
   const orderId = orderRes.data._id;
 
-  // 1. Mark paid succeeds
+  // 1. Regular sales rep is forbidden from marking payment (403)
+  const forbiddenPaidRes = await api(`/staff/orders/${orderId}/paid`, {
+    token: salesRepToken,
+    method: 'POST',
+    body: { reference: 'TXN-FAKE-1' },
+  });
+  assert.equal(forbiddenPaidRes.status, 403);
+
+  // 2. Regular sales rep is forbidden from issuing refund (403)
+  const forbiddenRefundRes = await api(`/staff/orders/${orderId}/refund`, {
+    token: salesRepToken,
+    method: 'POST',
+    body: { amount: 10, reason: 'unauthorized refund' },
+  });
+  assert.equal(forbiddenRefundRes.status, 403);
+
+  // 3. Sales manager can mark payment as paid (200)
   const paidRes = await api(`/staff/orders/${orderId}/paid`, {
-    token: staffToken,
+    token: managerToken,
     method: 'POST',
     body: { reference: 'TXN-998877' },
   });
@@ -251,16 +269,26 @@ test('markPaid validates order and payment states', async () => {
   assert.equal(paidRes.data.payment.status, 'paid');
   assert.equal(paidRes.data.payment.reference, 'TXN-998877');
 
-  // 2. Marking an already paid order returns 400
+  // 4. Marking an already paid order returns 400
   const repeatRes = await api(`/staff/orders/${orderId}/paid`, {
-    token: staffToken,
+    token: managerToken,
     method: 'POST',
     body: { reference: 'TXN-998877-again' },
   });
   assert.equal(repeatRes.status, 400);
   assert.match(repeatRes.message, /already marked as paid/i);
 
-  // 3. Marking a cancelled order returns 400
+  // 5. Sales manager can refund the paid order (200)
+  const refundRes = await api(`/staff/orders/${orderId}/refund`, {
+    token: managerToken,
+    method: 'POST',
+    body: { amount: 20, reason: 'Customer return approved' },
+  });
+  assert.equal(refundRes.status, 200);
+  assert.equal(refundRes.data.payment.status, 'refunded');
+  assert.equal(refundRes.data.payment.refund.amount, 20);
+
+  // 6. Marking a cancelled order returns 400
   const order2Res = await api('/orders', {
     token,
     method: 'POST',
@@ -270,7 +298,7 @@ test('markPaid validates order and payment states', async () => {
   await api(`/orders/mine/${order2Id}/cancel`, { token, method: 'POST' });
 
   const cancelPaidRes = await api(`/staff/orders/${order2Id}/paid`, {
-    token: staffToken,
+    token: managerToken,
     method: 'POST',
     body: { reference: 'TXN-000' },
   });

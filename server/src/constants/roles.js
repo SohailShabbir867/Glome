@@ -75,6 +75,8 @@ export const PERMISSIONS = Object.freeze({
   MARKETING_MANAGE: 'marketing.manage',
   COUPONS_MANAGE: 'coupons.manage',
   ORDERS_ASSIGN: 'orders.assign',
+  ORDERS_REFUND: 'orders.refund',
+  PAYMENTS_RECORD: 'payments.record',
   CUSTOMERS_BLOCK: 'customers.block',
   REVIEWS_DELETE: 'reviews.delete',
   LOGS_VIEW: 'logs.view',
@@ -106,7 +108,8 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'earnings', 'products', 'inventory', 'customers', 'messages', 'reports',
     'payments', 'discounts', 'automations', 'staff', 'settings',
     'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
-    'coupons.manage', 'orders.assign', 'customers.block', 'reviews.delete', 'logs.view',
+    'coupons.manage', 'orders.assign', 'orders.refund', 'payments.record',
+    'customers.block', 'reviews.delete', 'logs.view',
     'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
   ],
   [ROLES.ADMIN]: [
@@ -114,7 +117,8 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'earnings', 'products', 'inventory', 'customers', 'messages', 'reports',
     'payments', 'discounts', 'automations', 'settings',
     'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
-    'coupons.manage', 'orders.assign', 'customers.block', 'reviews.delete', 'logs.view',
+    'coupons.manage', 'orders.assign', 'orders.refund', 'payments.record',
+    'customers.block', 'reviews.delete', 'logs.view',
     'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
   ],
   [ROLES.SECURITY]: [
@@ -123,7 +127,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
   [ROLES.SALES_MANAGER]: [
     'dashboard', 'orders', 'packing', 'deliveries', 'exchanges',
     'earnings', 'inventory', 'customers', 'messages', 'reports',
-    'orders.assign',
+    'orders.assign', 'orders.refund', 'payments.record',
   ],
   [ROLES.INVENTORY_MANAGER]: [
     'dashboard', 'products', 'inventory', 'packing', 'deliveries',

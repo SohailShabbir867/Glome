@@ -10,7 +10,7 @@ import {
   STOCK_RESTORING_STATUSES,
 } from '../constants/orderStatus.js';
 import { PAYMENT_METHOD, PAYMENT_STATUS } from '../constants/index.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, OWNER_ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { getSettings, availablePaymentMethods } from './settings.service.js';
@@ -575,6 +575,22 @@ export const refundOrder = async (id, { amount, reason, reference } = {}, actor)
     body: `A refund of ${order.payment.refund.amount} has been processed.`,
     link: `/account/orders/${order._id}`,
   });
+
+  // Notify store owners of the refund
+  try {
+    const owners = await User.find({ role: { $in: OWNER_ROLES } }).select('_id');
+    for (const owner of owners) {
+      notify({
+        user: owner._id,
+        type: 'order',
+        title: `Refund recorded for ${order.orderNumber}`,
+        body: `Refund of ${order.payment.refund.amount} recorded by ${actor?.name || 'Staff'}. Reason: ${order.payment.refund.reason}`,
+        link: `/admin/orders`,
+      });
+    }
+  } catch (err) {
+    logger.warn('Failed to notify owners of refund', { err: err.message, orderId: order._id });
+  }
 
   return order;
 };
