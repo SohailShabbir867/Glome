@@ -18,6 +18,8 @@ import ShopFilters from '../components/ShopFilters';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import { SHOP_CATEGORIES } from '../data/filterOptions';
+import { useCategories } from '../hooks';
+import { matchesCategoryOrAudience } from '../utils/categoryMatcher';
 import { get } from '@/lib/api';
 
 const ITEMS_PER_PAGE = 9;
@@ -36,6 +38,8 @@ export default function ShopPage() {
     },
     staleTime: 30000,
   });
+
+  const { data: apiCategories } = useCategories();
 
   const catalogItems = useMemo(() => {
     if (!apiProducts || apiProducts.length === 0) return [];
@@ -58,7 +62,9 @@ export default function ShopPage() {
         brand: p.brand || 'GLOME Atelier',
         brandId: (p.brand || 'glome').toLowerCase().replace(/\s+/g, '-'),
         category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+        categorySlug: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
         categoryLabel: p.category?.name || 'Footwear',
+        audience: p.audience || 'unisex',
         price: p.finalPrice || p.price,
         originalPrice: p.discountPercent > 0 ? p.price : null,
         images: p.images || [],
@@ -162,8 +168,8 @@ export default function ShopPage() {
   // Filter and sort items
   const filteredProducts = useMemo(() => {
     return catalogItems.filter((item) => {
-      // 1. Category
-      if (category !== 'all' && item.category !== category) {
+      // 1. Category & Audience Hierarchy Filter (CL-005)
+      if (!matchesCategoryOrAudience(item, category, apiCategories)) {
         return false;
       }
       // 2. Search
@@ -225,7 +231,20 @@ export default function ShopPage() {
     onlyInStock,
     sortBy,
     catalogItems,
+    apiCategories,
   ]);
+
+  // Compute live item counts for category chips
+  const categoryCounts = useMemo(() => {
+    const counts = { all: catalogItems.length };
+    SHOP_CATEGORIES.forEach((cat) => {
+      if (cat.id === 'all') return;
+      counts[cat.id] = catalogItems.filter((item) =>
+        matchesCategoryOrAudience(item, cat.id, apiCategories)
+      ).length;
+    });
+    return counts;
+  }, [catalogItems, apiCategories]);
 
   // Pagination calculation
   const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE) || 1;
@@ -286,7 +305,7 @@ export default function ShopPage() {
                       isSelected ? 'bg-white/20 text-white' : 'bg-white text-gray-500'
                     }`}
                   >
-                    {cat.count}
+                    {categoryCounts[cat.id] ?? 0}
                   </span>
                 </button>
               );

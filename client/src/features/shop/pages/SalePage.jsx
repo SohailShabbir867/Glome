@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ProductCard from '../components/ProductCard';
+import { matchesCategoryOrAudience } from '../utils/categoryMatcher';
 import { get } from '@/lib/api';
 import { money } from '@/lib/format';
 
@@ -71,7 +72,9 @@ export default function SalePage() {
         name: p.name,
         brand: p.brand || 'Glome Atelier',
         category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+        categorySlug: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
         categoryLabel: p.category?.name || 'Footwear',
+        audience: p.audience || 'unisex',
         price: finalPrice,
         originalPrice: orig && orig > finalPrice ? orig : null,
         images: p.images || [],
@@ -89,8 +92,8 @@ export default function SalePage() {
       const hasDiscount = Boolean(item.originalPrice && item.originalPrice > item.price);
       if (!hasDiscount && list.some((x) => x.originalPrice)) return false;
 
-      // Category filter
-      if (selectedCategory !== 'all' && item.category !== selectedCategory) {
+      // Category filter (CL-005)
+      if (!matchesCategoryOrAudience(item, selectedCategory)) {
         return false;
       }
 
