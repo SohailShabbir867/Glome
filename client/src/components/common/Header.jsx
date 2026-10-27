@@ -121,6 +121,7 @@ export default function Header() {
           >
             <input
               type="text"
+              aria-label="Search products"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search products..."
@@ -178,6 +179,9 @@ export default function Header() {
             <div className="relative">
               <button
                 type="button"
+                aria-label="User account menu"
+                aria-haspopup="menu"
+                aria-expanded={userDropdownOpen}
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                 className="flex items-center gap-2 p-1.5 rounded-full hover:bg-gray-100 transition-colors"
               >
@@ -381,6 +385,7 @@ export default function Header() {
             >
               <input
                 type="text"
+                aria-label="Search products"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search products..."

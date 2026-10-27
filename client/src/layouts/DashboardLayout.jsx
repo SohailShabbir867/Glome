@@ -406,6 +406,7 @@ export default function DashboardLayout({ title: _title }) {
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Search dashboard"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -586,6 +587,9 @@ export default function DashboardLayout({ title: _title }) {
             <div className="relative">
               <button
                 type="button"
+                aria-label="Staff account menu"
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className="flex items-center gap-2.5 p-1.5 min-h-[44px] rounded-xl hover:bg-gray-100 transition-colors cursor-pointer border"
                 style={{ borderColor: BORDER, backgroundColor: '#ffffff' }}
