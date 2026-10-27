@@ -98,17 +98,17 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
     if (!isLockdownActive) {
       if (
         window.confirm(
-          'EMERGENCY WARNING: Activate Mall-Wide Lockdown Protocol?\n\n• Magnetic security doors will engage locks\n• Fire and security shutters will deploy\n• High-decibel audio beacons will arm'
+          'SIMULATION DRILL: Activate Demonstration Facility Lockdown Protocol?\n\n• Virtual magnetic security doors will show engaged\n• Simulated security shutters will deploy\n• High-decibel audio beacon drill will arm\n\nNote: This is a demonstration sandbox drill. No physical access doors or emergency dispatchers are contacted.'
         )
       ) {
         setIsLockdownActive(true);
         setSirenSound(true);
-        showToast('🚨 EMERGENCY PROTOCOL ENGAGED: Glome Mall security perimeter locked down.');
+        showToast('🚨 SIMULATION PROTOCOL ENGAGED: Glome Mall security perimeter drill active.');
       }
     } else {
       setIsLockdownActive(false);
       setSirenSound(false);
-      showToast('Lockdown disengaged. Normal security perimeter restored.');
+      showToast('Simulation lockdown disengaged. Normal security status restored.');
     }
   };
 
@@ -124,6 +124,26 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
 
   return (
     <div className="space-y-6 pb-12">
+      {/* Simulation Sandbox Disclaimer Banner (CL-008) */}
+      <div
+        className="p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs font-semibold"
+        style={{
+          backgroundColor: '#FFFBEB',
+          borderColor: '#FDE68A',
+          color: '#92400E',
+        }}
+        role="alert"
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 text-[10px] font-black uppercase tracking-wider">
+            Simulation Sandbox
+          </span>
+          <span>
+            SURVEILLANCE ENVIRONMENT: Hardware feeds and facility controls are simulated for demonstration. No physical doors, RTSP feeds, or emergency response units are connected.
+          </span>
+        </div>
+      </div>
+
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -144,13 +164,13 @@ export default function SecurityDashboardPage({ initialTab = 'live' }) {
             </div>
             <div>
               <div className="text-lg font-black tracking-wide flex items-center gap-2">
-                <span>FACILITY LOCKDOWN ACTIVE</span>
+                <span>FACILITY LOCKDOWN DRILL ACTIVE</span>
                 <span className="text-xs bg-red-800 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono">
-                  CODE RED
+                  SIMULATION ONLY
                 </span>
               </div>
               <p className="text-xs text-red-100 mt-0.5">
-                All electronic access control doors sealed. Local police dispatch notified.
+                Demonstration lockdown drill in progress. Virtual doors sealed (Sandbox demonstration mode).
               </p>
             </div>
           </div>

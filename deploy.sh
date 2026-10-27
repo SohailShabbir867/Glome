@@ -193,6 +193,19 @@ else
 fi
 pm2 save >/dev/null 2>&1 || true
 
+# Ensure PM2 log rotation is active to prevent disk exhaustion (INF-008)
+if command -v pm2 >/dev/null 2>&1; then
+  if ! pm2 describe pm2-logrotate >/dev/null 2>&1; then
+    echo "Installing pm2-logrotate module..."
+    pm2 install pm2-logrotate >/dev/null 2>&1 || true
+    pm2 set pm2-logrotate:max_size 20M >/dev/null 2>&1 || true
+    pm2 set pm2-logrotate:retain 14 >/dev/null 2>&1 || true
+    pm2 set pm2-logrotate:compress true >/dev/null 2>&1 || true
+  fi
+fi
+
+chmod +x scripts/backup-db.sh 2>/dev/null || true
+
 # Ensure production catalogue is seeded and active
 echo "Verifying store catalogue..."
 node server/src/seed/seed-catalogue.js || true
