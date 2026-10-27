@@ -308,10 +308,15 @@ export const firstLoginPassword = async (userId, { password }) => {
   const user = await User.findById(userId).select('+password +refreshTokens');
   if (!user) throw ApiError.notFound('User not found');
 
+  if (!user.mustChangePassword) {
+    throw ApiError.forbidden('First-login password setup is only permitted for accounts that require an initial password change');
+  }
+
   user.password = password;
   user.mustChangePassword = false;
   user.refreshTokens = [];
   await user.save();
 
+  logger.info(`[auth:firstLoginPassword] Initial password configured and mustChangePassword cleared for ${user.email} (${user._id})`);
   return startSession(user);
 };

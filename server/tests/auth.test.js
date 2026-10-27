@@ -265,3 +265,19 @@ test('staff created with mustChangePassword must change password via /first-logi
   assert.equal(newLogin.status, 200);
   assert.equal(newLogin.data.user.mustChangePassword, false);
 });
+
+test('users without mustChangePassword cannot call /first-login-password (SRV-003)', async () => {
+  const user = await makeUser('customer', { email: 'regularuser@test.com', mustChangePassword: false });
+  const loginRes = await api('/auth/login', {
+    method: 'POST',
+    body: { email: user.email, password: 'Passw0rd1' },
+  });
+  assert.equal(loginRes.status, 200);
+
+  const blockedRes = await api('/auth/first-login-password', {
+    method: 'POST',
+    token: loginRes.data.accessToken,
+    body: { password: 'HackedPassword123' },
+  });
+  assert.equal(blockedRes.status, 403);
+});
