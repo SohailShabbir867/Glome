@@ -28,31 +28,48 @@ export default function WishlistPage() {
     if (!rawProducts) return [];
     return rawProducts
       .filter((p) => wishlistIds.includes(p._id) || wishlistIds.includes(p.id) || wishlistIds.includes(p.slug))
-      .map((p) => ({
-        id: p._id || p.id,
-        _id: p._id,
-        slug: p.slug,
-        name: p.name,
-        brand: p.brand || 'Glome Atelier',
-        category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
-        categoryLabel: p.category?.name || 'Footwear',
-        price: p.salePrice || p.finalPrice || p.price,
-        originalPrice: p.compareAtPrice || p.originalPrice || (p.discountPercent > 0 ? p.price : null),
-        images: p.images || [],
-        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
-        rating: p.rating || 4.8,
-        reviewsCount: p.reviewsCount || 12,
-        inStock: p.totalStock > 0 || p.inStock,
-      }));
+      .map((p) => {
+        const rawVariants = Array.isArray(p.variants) ? p.variants : [];
+        const derivedSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
+        const colorMap = new Map();
+        rawVariants.forEach((v) => {
+          if (v.color?.name && !colorMap.has(v.color.name)) {
+            colorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
+          }
+        });
+        const derivedColors = colorMap.size > 0 ? Array.from(colorMap.values()) : [{ name: 'Default', hex: '#14211d' }];
+
+        return {
+          id: p._id || p.id,
+          _id: p._id,
+          slug: p.slug,
+          name: p.name,
+          brand: p.brand || 'Glome Atelier',
+          category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+          categoryLabel: p.category?.name || 'Footwear',
+          price: p.salePrice || p.finalPrice || p.price,
+          originalPrice: p.compareAtPrice || p.originalPrice || (p.discountPercent > 0 ? p.price : null),
+          images: p.images || [],
+          image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+          rating: p.rating || 4.8,
+          reviewsCount: p.reviewsCount || 12,
+          inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
+          variants: rawVariants,
+          colors: derivedColors,
+          sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
+        };
+      });
   }, [rawProducts, wishlistIds]);
 
   const handleMoveAllToBag = () => {
     wishlistedProducts.forEach((product) => {
+      const primaryVariant = product.variants?.find((v) => v.stock > 0) || product.variants?.[0];
       dispatch(
         addToCart({
           product,
-          selectedSize: product.sizes?.[0] || 'Standard',
-          selectedColor: product.colors?.[0]?.name || '',
+          selectedSize: primaryVariant?.size || product.sizes?.[0] || 'Standard',
+          selectedColor: primaryVariant?.color?.name || product.colors?.[0]?.name || 'Standard',
+          selectedVariantId: primaryVariant?._id,
           quantity: 1,
         })
       );

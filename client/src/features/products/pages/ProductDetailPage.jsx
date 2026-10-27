@@ -70,21 +70,25 @@ export default function ProductDetailPage() {
 
     const primaryImg = raw.images?.[0]?.url || raw.image || rawImages[0] || '/images/hero-fashion-rack.jpg';
 
-    // Normalize colors
-    const colors = Array.isArray(raw.colors) && raw.colors.length > 0
-      ? raw.colors.map((c) => {
-          if (typeof c === 'string') {
-            const isHex = c.startsWith('#');
-            return { name: isHex ? 'Selected' : c, hex: isHex ? c : '#14211d' };
-          }
-          return { name: c.name || 'Standard', hex: c.hex || '#14211d' };
-        })
-      : [{ name: 'Standard', hex: '#14211d' }];
+    // Normalize colors from variants or fallback
+    const rawVariants = Array.isArray(raw.variants) ? raw.variants : [];
+    const colorMap = new Map();
+    rawVariants.forEach((v) => {
+      if (v.color?.name && !colorMap.has(v.color.name)) {
+        colorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
+      }
+    });
+    const colors = colorMap.size > 0
+      ? Array.from(colorMap.values())
+      : (Array.isArray(raw.colors) && raw.colors.length > 0
+          ? raw.colors.map((c) => (typeof c === 'string' ? { name: c, hex: '#14211d' } : c))
+          : [{ name: 'Standard', hex: '#14211d' }]);
 
-    // Normalize sizes
-    const sizes = Array.isArray(raw.sizes) && raw.sizes.length > 0
-      ? raw.sizes
-      : raw.variants?.map((v) => v.size) || ['Standard'];
+    // Normalize sizes from variants or fallback
+    const rawSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
+    const sizes = rawSizes.length > 0
+      ? rawSizes
+      : (Array.isArray(raw.sizes) && raw.sizes.length > 0 ? raw.sizes : ['Standard']);
 
     const catName = typeof raw.category === 'object' ? raw.category?.name : (raw.category || 'Apparel');
     const catSlug = typeof raw.category === 'object' ? raw.category?.slug : (typeof raw.category === 'string' ? raw.category.toLowerCase() : 'shop');
@@ -103,11 +107,12 @@ export default function ProductDetailPage() {
       images: rawImages.length > 1 ? rawImages : [primaryImg, raw.secondaryImage || primaryImg].filter(Boolean),
       sizes,
       colors,
+      variants: rawVariants,
       category: catName,
       categoryLabel: catName,
       categorySlug: catSlug,
       description: raw.description || 'Premium craftsmanship meets timeless style. Made with sustainably sourced materials and engineered for everyday comfort and lasting durability.',
-      inStock: raw.totalStock > 0 || raw.inStock !== false,
+      inStock: raw.totalStock > 0 || rawVariants.some((v) => v.stock > 0) || raw.inStock !== false,
       sku: raw.sku || `GLM-${(raw.slug || 'PRD').toUpperCase().slice(0, 8)}`,
     };
   }, [serverProduct, fallbackProduct, slug]);
@@ -250,11 +255,22 @@ export default function ProductDetailPage() {
   const galleryImages = (product.images && product.images.length > 0 ? product.images : [product.image, product.secondaryImage]).filter(Boolean);
 
   const handleAddToCart = () => {
+    const matchedVariant =
+      product?.variants?.find(
+        (v) =>
+          (!selectedSize || v.size === selectedSize) &&
+          (!selectedColor || v.color?.name === selectedColor)
+      ) ||
+      product?.variants?.find((v) => !selectedSize || v.size === selectedSize) ||
+      product?.variants?.find((v) => !selectedColor || v.color?.name === selectedColor) ||
+      product?.variants?.[0];
+
     dispatch(
       addToCart({
         product,
-        selectedSize,
-        selectedColor,
+        selectedSize: matchedVariant?.size || selectedSize,
+        selectedColor: matchedVariant?.color?.name || selectedColor,
+        selectedVariantId: matchedVariant?._id,
         quantity,
       })
     );

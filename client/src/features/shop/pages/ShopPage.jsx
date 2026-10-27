@@ -39,25 +39,40 @@ export default function ShopPage() {
 
   const catalogItems = useMemo(() => {
     if (!apiProducts || apiProducts.length === 0) return [];
-    return apiProducts.map((p) => ({
-      id: p._id,
-      slug: p.slug,
-      name: p.name,
-      brand: p.brand || 'GLOME Atelier',
-      brandId: (p.brand || 'glome').toLowerCase().replace(/\s+/g, '-'),
-      category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
-      categoryLabel: p.category?.name || 'Footwear',
-      price: p.finalPrice || p.price,
-      originalPrice: p.discountPercent > 0 ? p.price : null,
-      images: p.images || [],
-      rating: p.rating || 4.8,
-      reviewsCount: p.reviewsCount || 12,
-      inStock: p.totalStock > 0,
-      isBestSeller: p.soldCount > 10,
-      isNew: p.isFeatured || false,
-      colors: [{ name: 'Default', hex: '#14211d' }],
-      sizes: p.variants?.map((v) => v.size) || ['US 8', 'US 9', 'US 10'],
-    }));
+    return apiProducts.map((p) => {
+      const rawVariants = Array.isArray(p.variants) ? p.variants : [];
+      const derivedSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
+      const colorMap = new Map();
+      rawVariants.forEach((v) => {
+        if (v.color?.name && !colorMap.has(v.color.name)) {
+          colorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
+        }
+      });
+      const derivedColors = colorMap.size > 0 ? Array.from(colorMap.values()) : [{ name: 'Default', hex: '#14211d' }];
+
+      return {
+        id: p._id,
+        _id: p._id,
+        slug: p.slug,
+        name: p.name,
+        brand: p.brand || 'GLOME Atelier',
+        brandId: (p.brand || 'glome').toLowerCase().replace(/\s+/g, '-'),
+        category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+        categoryLabel: p.category?.name || 'Footwear',
+        price: p.finalPrice || p.price,
+        originalPrice: p.discountPercent > 0 ? p.price : null,
+        images: p.images || [],
+        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+        rating: p.rating || 4.8,
+        reviewsCount: p.reviewsCount || 12,
+        inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
+        isBestSeller: p.soldCount > 10,
+        isNew: p.isFeatured || false,
+        variants: rawVariants,
+        colors: derivedColors,
+        sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
+      };
+    });
   }, [apiProducts]);
 
   // Read URL query or pathname

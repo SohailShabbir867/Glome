@@ -53,16 +53,35 @@ export default function QuickViewModal({ product, onClose }) {
     setZoomPos({ x: 50, y: 50 });
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   if (!product) return null;
 
   const images = [product.image, product.secondaryImage].filter(Boolean);
 
   const handleAddToCart = () => {
+    const matchedVariant =
+      product?.variants?.find(
+        (v) =>
+          (!selectedSize || v.size === selectedSize) &&
+          (!selectedColor || v.color?.name === selectedColor)
+      ) ||
+      product?.variants?.find((v) => !selectedSize || v.size === selectedSize) ||
+      product?.variants?.find((v) => !selectedColor || v.color?.name === selectedColor) ||
+      product?.variants?.[0];
+
     dispatch(
       addToCart({
         product,
-        selectedSize,
-        selectedColor,
+        selectedSize: matchedVariant?.size || selectedSize,
+        selectedColor: matchedVariant?.color?.name || selectedColor,
+        selectedVariantId: matchedVariant?._id,
         quantity,
       })
     );
@@ -79,7 +98,12 @@ export default function QuickViewModal({ product, onClose }) {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-view-title"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      >
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}

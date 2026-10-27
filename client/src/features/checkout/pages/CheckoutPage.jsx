@@ -138,12 +138,19 @@ export default function CheckoutPage() {
       if (cartItems.length === 0) return;
       if (!currentUser) return; // User must be authenticated to quote
 
+      const invalidItem = cartItems.find((item) => !item.variantId);
+      if (invalidItem) {
+        setQuoteError(`The item "${invalidItem.name || 'in your bag'}" requires a size/variant selection. Please re-add it from the catalog.`);
+        setQuoteLoading(false);
+        return;
+      }
+
       setQuoteLoading(true);
       try {
         const payload = {
           items: cartItems.map((item) => ({
             productId: item.productId || item.id,
-            variantId: item.variantId || undefined,
+            variantId: item.variantId,
             quantity: item.quantity,
           })),
           couponCode: codeToEvaluate ? codeToEvaluate.trim() : undefined,
@@ -243,6 +250,12 @@ export default function CheckoutPage() {
 
     if (!validateForm()) {
       window.scrollTo({ top: 300, behavior: 'smooth' });
+      return;
+    }
+
+    const invalidItem = cartItems.find((item) => !item.variantId);
+    if (invalidItem) {
+      toast.error(`"${invalidItem.name || 'Item in bag'}" is missing a valid size/variant. Please re-select it before placing your order.`);
       return;
     }
 

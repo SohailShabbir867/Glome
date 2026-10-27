@@ -54,6 +54,16 @@ export default function SalePage() {
     const list = (rawProducts || []).map((p) => {
       const finalPrice = p.salePrice || p.finalPrice || p.price;
       const orig = p.compareAtPrice || p.originalPrice || (p.discountPercent > 0 ? p.price : null);
+      const rawVariants = Array.isArray(p.variants) ? p.variants : [];
+      const derivedSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
+      const colorMap = new Map();
+      rawVariants.forEach((v) => {
+        if (v.color?.name && !colorMap.has(v.color.name)) {
+          colorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
+        }
+      });
+      const derivedColors = colorMap.size > 0 ? Array.from(colorMap.values()) : [{ name: 'Default', hex: '#14211d' }];
+
       return {
         id: p._id || p.id,
         _id: p._id,
@@ -68,7 +78,10 @@ export default function SalePage() {
         image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
         rating: p.rating || 4.8,
         reviewsCount: p.reviewsCount || 12,
-        inStock: p.totalStock > 0 || p.inStock,
+        inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
+        variants: rawVariants,
+        colors: derivedColors,
+        sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
       };
     });
 
@@ -106,7 +119,7 @@ export default function SalePage() {
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       return 0;
     });
-  }, [selectedCategory, discountTier, searchKeyword, sortBy]);
+  }, [rawProducts, selectedCategory, discountTier, searchKeyword, sortBy]);
 
   const totalSaleItemsCount = saleProducts.length;
 

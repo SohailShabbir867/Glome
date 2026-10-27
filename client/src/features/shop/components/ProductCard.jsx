@@ -10,12 +10,13 @@ import {
 } from '@/features/cart/cartSlice';
 import { money } from '@/lib/format';
 
-export default function ProductCard({ product, onQuickView }) {
+export default function ProductCard({ product, onQuickView, onQuickAdd }) {
   const dispatch = useDispatch();
   const prodId = product._id || product.id;
   const isWishlisted = useSelector(selectIsWishlisted(prodId));
+  const handleQuickAction = onQuickView || onQuickAdd;
 
-  const primaryVariant = product.variants?.[0];
+  const primaryVariant = product.variants?.find((v) => v.stock > 0) || product.variants?.[0];
   const [selectedColor, setSelectedColor] = useState(
     product.colors?.[0]?.name || primaryVariant?.color?.name || ''
   );
@@ -24,6 +25,13 @@ export default function ProductCard({ product, onQuickView }) {
 
   const handleAddToCart = (e) => {
     e.stopPropagation();
+    const chosenVariant =
+      product.variants?.find(
+        (v) => (!selectedColor || v.color?.name === selectedColor) && v.stock > 0
+      ) ||
+      product.variants?.find((v) => !selectedColor || v.color?.name === selectedColor) ||
+      primaryVariant;
+
     dispatch(
       addToCart({
         product: {
@@ -31,9 +39,9 @@ export default function ProductCard({ product, onQuickView }) {
           id: prodId,
           _id: prodId,
         },
-        selectedSize: product.sizes?.[0] || primaryVariant?.size || 'Standard',
-        selectedColor: selectedColor || product.colors?.[0]?.name || primaryVariant?.color?.name || 'Standard',
-        selectedVariantId: primaryVariant?._id,
+        selectedSize: chosenVariant?.size || product.sizes?.[0] || 'Standard',
+        selectedColor: chosenVariant?.color?.name || selectedColor || 'Standard',
+        selectedVariantId: chosenVariant?._id,
         quantity: 1,
       })
     );
@@ -118,16 +126,18 @@ export default function ProductCard({ product, onQuickView }) {
           </button>
 
           {/* Quick View Button (hover overlay) */}
-          <div className="absolute inset-x-3 bottom-3 z-10 hidden sm:flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
-            <button
-              type="button"
-              onClick={() => onQuickView(product)}
-              className="w-full flex items-center justify-center gap-1.5 rounded-full bg-white/95 backdrop-blur-xs py-2 px-3 text-xs font-semibold text-[#14211d] shadow-md hover:bg-[#0b3b2c] hover:text-white transition-all"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>Quick View</span>
-            </button>
-          </div>
+          {handleQuickAction && (
+            <div className="absolute inset-x-3 bottom-3 z-10 hidden sm:flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
+              <button
+                type="button"
+                onClick={() => handleQuickAction(product)}
+                className="w-full flex items-center justify-center gap-1.5 rounded-full bg-white/95 backdrop-blur-xs py-2 px-3 text-xs font-semibold text-[#14211d] shadow-md hover:bg-[#0b3b2c] hover:text-white transition-all cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Quick View</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Product Meta */}
