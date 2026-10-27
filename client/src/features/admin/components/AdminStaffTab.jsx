@@ -14,6 +14,7 @@ import {
   TrendingUp,
   RotateCcw,
   Check,
+  Loader2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -480,7 +481,21 @@ export default function AdminStaffTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredStaff.map((member) => {
+              {loading ? (
+                <tr>
+                  <td colSpan="8" className="py-12 text-center text-gray-400">
+                    <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-[#012D1D]" />
+                    <span>Loading staff roster...</span>
+                  </td>
+                </tr>
+              ) : filteredStaff.length === 0 ? (
+                <tr>
+                  <td colSpan="8" className="py-12 text-center text-gray-400">
+                    No staff members found matching criteria.
+                  </td>
+                </tr>
+              ) : (
+                filteredStaff.map((member) => {
                 const roleBadge = getRoleBadge(member.role);
                 const permissionsCount = (member.permissions || []).length;
 
@@ -637,7 +652,7 @@ export default function AdminStaffTab() {
                     </td>
                   </tr>
                 );
-              })}
+              }))}
             </tbody>
           </table>
         </div>
