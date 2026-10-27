@@ -185,7 +185,7 @@ export const HOME_BY_ROLE = Object.freeze({
   [ROLES.SALES]: '/sales',
   [ROLES.SALES_MANAGER]: '/sales',
   [ROLES.SECURITY]: '/security',
-  [ROLES.INVENTORY_MANAGER]: '/admin?tab=inventory',
+  [ROLES.INVENTORY_MANAGER]: '/sales/inventory',
   [ROLES.ADMIN]: '/admin',
   [ROLES.SUPER_ADMIN]: '/admin',
 });

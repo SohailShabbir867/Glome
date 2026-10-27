@@ -42,6 +42,9 @@ import {
 import {
   ROLES,
   ROLE_LABELS,
+  ADMIN_ROLES,
+  SALES_ROLES,
+  SECURITY_ROLES,
   hasPermission,
 } from '@/constants/roles';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -158,16 +161,32 @@ export default function DashboardLayout({ title: _title }) {
   });
   const filteredSecurityNav = securityNav.filter((item) => hasPermission(user, item.permissionKey));
 
-  // If a salesman has been granted extra administrative permissions by Super Admin, dynamically append them!
+  const canAccessAdmin = ADMIN_ROLES.includes(user?.role);
+  const canAccessSales = SALES_ROLES.includes(user?.role);
+  const canAccessSecurity = SECURITY_ROLES.includes(user?.role);
+
+  // Available portals according to authenticated user's actual role
+  const availablePortals = [];
+  if (canAccessAdmin) availablePortals.push({ id: 'admin', label: 'Admin Portal', path: '/admin' });
+  if (canAccessSales) availablePortals.push({ id: 'sales', label: 'Sales Portal', path: '/sales' });
+  if (canAccessSecurity) availablePortals.push({ id: 'security', label: 'Security Portal', path: '/security' });
+
+  const currentPortalId = isAdminPortal ? 'admin' : isSecurityPortal ? 'security' : 'sales';
+  const otherPortals = availablePortals.filter((p) => p.id !== currentPortalId);
+  const nextPortal = otherPortals[0] || null;
+
+  // If a staff member with admin access is browsing Sales, allow quick shortcuts to admin catalog/reports
   const extraSalesItems = [];
-  if (hasPermission(user, 'products') && !salesNav.some((i) => i.permissionKey === 'products')) {
-    extraSalesItems.push({ label: 'Products Catalog', path: '/admin?tab=products', icon: Package, permissionKey: 'products' });
-  }
-  if (hasPermission(user, 'reports') && !salesNav.some((i) => i.permissionKey === 'reports')) {
-    extraSalesItems.push({ label: 'Analytics Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' });
-  }
-  if (hasPermission(user, 'discounts') && !salesNav.some((i) => i.permissionKey === 'discounts')) {
-    extraSalesItems.push({ label: 'Discounts & Promos', path: '/admin?tab=discounts', icon: Percent, permissionKey: 'discounts' });
+  if (canAccessAdmin) {
+    if (hasPermission(user, 'products') && !salesNav.some((i) => i.permissionKey === 'products')) {
+      extraSalesItems.push({ label: 'Products Catalog', path: '/admin?tab=products', icon: Package, permissionKey: 'products' });
+    }
+    if (hasPermission(user, 'reports') && !salesNav.some((i) => i.permissionKey === 'reports')) {
+      extraSalesItems.push({ label: 'Analytics Reports', path: '/admin?tab=reports', icon: FileText, permissionKey: 'reports' });
+    }
+    if (hasPermission(user, 'discounts') && !salesNav.some((i) => i.permissionKey === 'discounts')) {
+      extraSalesItems.push({ label: 'Discounts & Promos', path: '/admin?tab=discounts', icon: Percent, permissionKey: 'discounts' });
+    }
   }
 
   const filteredSalesNav = [
@@ -185,12 +204,8 @@ export default function DashboardLayout({ title: _title }) {
   }
 
   const handleToggleRole = () => {
-    if (isAdminPortal) {
-      navigate('/sales');
-    } else if (isSecurityPortal) {
-      navigate('/admin');
-    } else {
-      navigate('/security');
+    if (nextPortal) {
+      navigate(nextPortal.path);
     }
   };
 
@@ -381,27 +396,25 @@ export default function DashboardLayout({ title: _title }) {
 
           {/* Right Header Badges & Actions */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Quick Portal Switcher */}
-            <button
-              type="button"
-              onClick={handleToggleRole}
-              title="Click to toggle between Admin & Salesman views"
-              className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs"
-              style={{
-                backgroundColor: '#ffffff',
-                borderColor: BORDER,
-                color: DK,
-              }}
-            >
-              <ArrowRightLeft className="h-4 w-4" style={{ color: BTN }} />
-              <span className="hidden md:inline">
-                {isSecurityPortal
-                  ? 'Switch to Admin Portal'
-                  : isAdminPortal
-                  ? 'Switch to Sales Portal'
-                  : 'Switch to Security Portal'}
-              </span>
-            </button>
+            {/* Quick Portal Switcher (only shown if user has access to multiple portals) */}
+            {availablePortals.length > 1 && nextPortal && (
+              <button
+                type="button"
+                onClick={handleToggleRole}
+                title={`Switch to ${nextPortal.label}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 min-h-[44px] text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs"
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderColor: BORDER,
+                  color: DK,
+                }}
+              >
+                <ArrowRightLeft className="h-4 w-4" style={{ color: BTN }} />
+                <span className="hidden md:inline">
+                  Switch to {nextPortal.label}
+                </span>
+              </button>
+            )}
 
             {/* Date Indicator Badge */}
             <div
@@ -551,24 +564,21 @@ export default function DashboardLayout({ title: _title }) {
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleToggleRole();
-                        setUserMenuOpen(false);
-                      }}
-                      className="w-full text-left px-4 py-2 hover:bg-stone-50 flex items-center gap-2 font-semibold"
-                      style={{ color: DK }}
-                    >
-                      <ArrowRightLeft className="h-3.5 w-3.5" style={{ color: BTN }} />
-                      <span>
-                        {isSecurityPortal
-                          ? 'Switch to Admin View'
-                          : isAdminPortal
-                          ? 'Switch to Sales View'
-                          : 'Switch to Security View'}
-                      </span>
-                    </button>
+                    {otherPortals.map((portal) => (
+                      <button
+                        key={portal.id}
+                        type="button"
+                        onClick={() => {
+                          navigate(portal.path);
+                          setUserMenuOpen(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-stone-50 flex items-center gap-2 font-semibold cursor-pointer"
+                        style={{ color: DK }}
+                      >
+                        <ArrowRightLeft className="h-3.5 w-3.5" style={{ color: BTN }} />
+                        <span>Switch to {portal.label}</span>
+                      </button>
+                    ))}
 
                     <Link
                       to="/"
@@ -720,18 +730,20 @@ export default function DashboardLayout({ title: _title }) {
               </div>
 
               <div className="p-4 border-t border-white/10 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleToggleRole();
-                    setMobileSidebarOpen(false);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 min-h-[44px] text-xs font-bold transition-all shadow-sm"
-                  style={{ backgroundColor: BTN, color: '#ffffff' }}
-                >
-                  <ArrowRightLeft className="h-4 w-4" />
-                  <span>{isAdmin ? 'Switch to Sales Portal' : 'Switch to Admin Portal'}</span>
-                </button>
+                {availablePortals.length > 1 && nextPortal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleToggleRole();
+                      setMobileSidebarOpen(false);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 min-h-[44px] text-xs font-bold transition-all shadow-sm cursor-pointer"
+                    style={{ backgroundColor: BTN, color: '#ffffff' }}
+                  >
+                    <ArrowRightLeft className="h-4 w-4" />
+                    <span>Switch to {nextPortal.label}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"

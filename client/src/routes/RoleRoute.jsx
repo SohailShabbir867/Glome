@@ -33,14 +33,7 @@ export default function RoleRoute({ allowedRoles }) {
 
   if (allowedRoles) {
     const isRoleAllowed = allowedRoles.includes(user.role);
-    // Also allow access if staff member has custom assigned permissions for that portal
-    const hasElevatedStaffAccess =
-      Array.isArray(user.permissions) &&
-      user.permissions.some((p) =>
-        ['products', 'inventory', 'reports', 'discounts', 'orders'].includes(p)
-      );
-
-    if (!isRoleAllowed && !hasElevatedStaffAccess) {
+    if (!isRoleAllowed) {
       return <Navigate to={HOME_BY_ROLE[user.role] || '/'} replace />;
     }
   }
