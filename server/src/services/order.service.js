@@ -203,6 +203,19 @@ export const placeOrder = async (user, body) => {
     throw ApiError.badRequest('This payment method is not available right now');
   }
 
+  // Abuse prevention: Cap open unpaid orders per customer account (SRV-009)
+  const MAX_OPEN_UNPAID_ORDERS = 5;
+  const openCount = await Order.countDocuments({
+    user: user._id,
+    status: { $nin: [ORDER_STATUS.CANCELLED, ORDER_STATUS.RETURNED] },
+    'payment.status': PAYMENT_STATUS.PENDING,
+  });
+  if (openCount >= MAX_OPEN_UNPAID_ORDERS) {
+    throw ApiError.badRequest(
+      `You have ${openCount} open unpaid orders pending fulfillment. Please complete or await delivery of existing orders before placing new ones.`
+    );
+  }
+
   const quote = await quoteOrder({ items, couponCode, userId: user._id });
   if (couponCode && quote.couponError) throw ApiError.badRequest(quote.couponError);
 

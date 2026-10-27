@@ -319,3 +319,22 @@ export const staffInviteEmail = ({ name, email, tempPassword, roleName, roleDesc
   }),
 });
 
+export const newsletterConfirmationEmail = ({ confirmUrl }) => ({
+  subject: 'Confirm your Glome newsletter subscription',
+  html: layout({
+    preheader: 'Please confirm your email address to complete your newsletter subscription.',
+    content: [
+      heading('Confirm your subscription'),
+      paragraph(
+        'Thank you for signing up for the Glome newsletter! Please confirm your email address to receive exclusive previews, editorial releases, and member privileges.',
+      ),
+      button('Confirm subscription', confirmUrl),
+      paragraph(
+        'If you did not request this newsletter subscription, you can safely ignore this email and you will not be subscribed.',
+        'muted',
+      ),
+    ].join(''),
+  }),
+});
+
+

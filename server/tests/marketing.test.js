@@ -20,13 +20,13 @@ test('campaign audience skips opted-out customers and de-duplicates subscribers'
   const blocked = await makeUser('customer', { status: 'blocked' });
   void blocked;
   // A customer who is also on the newsletter list must be counted once.
-  await Subscriber.create({ email: optedIn.email });
-  await Subscriber.create({ email: 'only.subscriber@test.com' });
+  await Subscriber.create({ email: optedIn.email, status: 'subscribed' });
+  await Subscriber.create({ email: 'only.subscriber@test.com', status: 'subscribed' });
   const gone = await Subscriber.create({ email: 'gone@test.com', status: 'unsubscribed' });
   void gone;
   // Opted out in their account, still on the list: must NOT receive anything.
   const optedOut = await makeUser('customer', { marketingOptIn: false });
-  await Subscriber.create({ email: optedOut.email });
+  await Subscriber.create({ email: optedOut.email, status: 'subscribed' });
 
   const res = await api('/staff/marketing/campaigns/audience?segment=all', { token: admin });
   assert.equal(res.data.count, 2, 'one opted-in customer + one subscriber');
@@ -34,8 +34,8 @@ test('campaign audience skips opted-out customers and de-duplicates subscribers'
 
 test('sending a campaign delivers to the audience and records the outcome', async () => {
   const admin = await loginAs(await makeUser('admin'));
-  await Subscriber.create({ email: 'reader1@test.com' });
-  await Subscriber.create({ email: 'reader2@test.com' });
+  await Subscriber.create({ email: 'reader1@test.com', status: 'subscribed' });
+  await Subscriber.create({ email: 'reader2@test.com', status: 'subscribed' });
   await Campaign.deleteMany({});
 
   const created = await api('/staff/marketing/campaigns', {
@@ -186,9 +186,9 @@ test('customer can chat with assigned sales rep/support and view replies in real
 
 test('resumable campaign resumes sending and skips already sent recipients on restart', async () => {
   await Subscriber.deleteMany({});
-  await Subscriber.create({ email: 'resume1@test.com' });
-  await Subscriber.create({ email: 'resume2@test.com' });
-  await Subscriber.create({ email: 'resume3@test.com' });
+  await Subscriber.create({ email: 'resume1@test.com', status: 'subscribed' });
+  await Subscriber.create({ email: 'resume2@test.com', status: 'subscribed' });
+  await Subscriber.create({ email: 'resume3@test.com', status: 'subscribed' });
 
   const c = await Campaign.create({
     name: 'Interrupted Campaign',
@@ -244,16 +244,17 @@ test('notifications target roles with $in and models define proper TTL indexes',
 });
 
 test('deploy scripts and docker compose enforce secure configuration', async () => {
-  const deployScript = await fs.promises.readFile(path.resolve('..', 'deploy.sh'), 'utf8');
+  const repoRoot = fs.existsSync(path.resolve('deploy.sh')) ? path.resolve('.') : path.resolve('..');
+  const deployScript = await fs.promises.readFile(path.resolve(repoRoot, 'deploy.sh'), 'utf8');
   assert.ok(deployScript.includes('JWT_ACCESS_SECRET='), 'deploy.sh must generate JWT secrets');
 
-  const dockerCompose = await fs.promises.readFile(path.resolve('..', 'docker-compose.yml'), 'utf8');
+  const dockerCompose = await fs.promises.readFile(path.resolve(repoRoot, 'docker-compose.yml'), 'utf8');
   assert.ok(
     dockerCompose.includes('127.0.0.1:${SERVER_HOST_PORT:-5007}:5000') || dockerCompose.includes('127.0.0.1:5007:5000'),
     'docker-compose.yml must publish server to 127.0.0.1:5007:5000',
   );
 
-  const dockerComposeDb = await fs.promises.readFile(path.resolve('..', 'docker-compose.db.yml'), 'utf8');
+  const dockerComposeDb = await fs.promises.readFile(path.resolve(repoRoot, 'docker-compose.db.yml'), 'utf8');
   assert.ok(
     dockerComposeDb.includes('127.0.0.1:${MONGO_HOST_PORT:-27019}:27017') ||
       dockerComposeDb.includes('127.0.0.1:27019:27017'),
@@ -261,7 +262,7 @@ test('deploy scripts and docker compose enforce secure configuration', async () 
   );
   assert.ok(dockerComposeDb.includes('MONGO_INITDB_ROOT_USERNAME'), 'docker-compose.db.yml must configure root auth');
 
-  const dockerDeploy = await fs.promises.readFile(path.resolve('..', 'deploy-docker.sh'), 'utf8');
+  const dockerDeploy = await fs.promises.readFile(path.resolve(repoRoot, 'deploy-docker.sh'), 'utf8');
   assert.ok(dockerDeploy.includes('MONGO_ROOT_PASSWORD='), 'deploy-docker.sh must generate MONGO_ROOT_PASSWORD');
 
   // Verify change detection on main
@@ -273,5 +274,52 @@ test('deploy scripts and docker compose enforce secure configuration', async () 
   const buildIdx = deployScript.indexOf('npm run build -w client');
   assert.ok(pm2Idx !== -1 && buildIdx !== -1 && pm2Idx < buildIdx, 'deploy.sh must deploy backend server before building frontend');
 });
+
+test('newsletter subscription requires double opt-in confirmation (SRV-012)', async () => {
+  const email = `doubleoptin_${Date.now()}@test.com`;
+
+  // 1. Initial subscribe sets status to pending
+  const subRes = await api('/newsletter/subscribe', { method: 'POST', body: { email } });
+  assert.equal(subRes.status, 200);
+  assert.equal(subRes.data.status, 'pending');
+
+  let sub = await Subscriber.findOne({ email });
+  assert.ok(sub);
+  assert.equal(sub.status, 'pending');
+  assert.ok(sub.confirmToken);
+
+  // 2. Pending subscribers are NOT in the active campaign audience
+  const foundBefore = (await Subscriber.find({ status: 'subscribed', email })).length;
+  assert.equal(foundBefore, 0);
+
+  // 3. Confirming with invalid token fails
+  const badConfirm = await api('/newsletter/confirm/invalid-token-12345', { method: 'POST' });
+  assert.equal(badConfirm.status, 400);
+
+  // 4. Confirming with correct token transitions status to subscribed
+  const confirmRes = await api(`/newsletter/confirm/${sub.confirmToken}`, { method: 'POST' });
+  assert.equal(confirmRes.status, 200);
+
+  sub = await Subscriber.findOne({ email });
+  assert.equal(sub.status, 'subscribed');
+  assert.ok(sub.confirmedAt);
+  assert.ok(!sub.confirmToken);
+
+  // 5. Unsubscribe transitions to unsubscribed
+  const unSubRes = await api(`/newsletter/unsubscribe/s.${sub.unsubscribeToken}`, { method: 'POST' });
+  assert.equal(unSubRes.status, 200);
+  sub = await Subscriber.findOne({ email });
+  assert.equal(sub.status, 'unsubscribed');
+
+  // 6. Re-subscribing an unsubscribed email must require fresh confirmation (never straight to subscribed)
+  const resubRes = await api('/newsletter/subscribe', { method: 'POST', body: { email } });
+  assert.equal(resubRes.status, 200);
+  assert.equal(resubRes.data.status, 'pending');
+
+  sub = await Subscriber.findOne({ email });
+  assert.equal(sub.status, 'pending');
+  assert.ok(sub.confirmToken);
+});
+
 
 

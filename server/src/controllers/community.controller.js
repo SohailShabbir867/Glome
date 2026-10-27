@@ -45,8 +45,13 @@ export const sendCustomerChat = asyncHandler(async (req, res) => {
 });
 
 export const subscribe = asyncHandler(async (req, res) => {
-  await community.subscribe(req.validated.body.email, req.validated.body.source);
-  return sendSuccess(res, { statusCode: 201, message: 'You are subscribed' });
+  const result = await community.subscribe(req.validated.body.email, req.validated.body.source);
+  return sendSuccess(res, { statusCode: 200, message: result.message, data: { status: result.status } });
+});
+
+export const confirmNewsletter = asyncHandler(async (req, res) => {
+  const sub = await community.confirmSubscription(req.params.token);
+  return sendSuccess(res, { message: 'Your newsletter subscription has been confirmed', data: { email: sub.email } });
 });
 
 export const unsubscribe = asyncHandler(async (req, res) => {

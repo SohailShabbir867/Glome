@@ -27,6 +27,8 @@ export const chatMessageBody = z.object({
 
 export const subscribeBody = z.object({ email, source: z.string().max(30).optional() });
 
+export const confirmNewsletterParams = z.object({ token: z.string().min(5).max(200) });
+
 export const unsubscribeParams = z.object({ token: z.string().min(5).max(200) });
 
 export const exchangeBody = z.object({

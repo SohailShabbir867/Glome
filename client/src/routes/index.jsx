@@ -18,6 +18,7 @@ import FirstLoginPage from '@/features/auth/pages/FirstLoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/pages/RecoveryPages';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import UnsubscribePage from '@/features/auth/pages/UnsubscribePage';
+import NewsletterConfirmPage from '@/features/auth/pages/NewsletterConfirmPage';
 import AboutPage from '@/pages/AboutPage';
 import ContactPage from '@/pages/ContactPage';
 import InfoPage from '@/pages/InfoPage';
@@ -87,6 +88,7 @@ export const router = createBrowserRouter([
           { path: '/terms', element: <InfoPage /> },
           { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
           { path: '/unsubscribe', element: <UnsubscribePage /> },
+          { path: '/newsletter/confirm/:token', element: <NewsletterConfirmPage /> },
           { path: '/verify-email/:token', element: <VerifyEmailPage /> },
           { path: '/orders', element: <Navigate to="/account/orders" replace /> },
           { path: '/profile', element: <Navigate to="/account/profile" replace /> },

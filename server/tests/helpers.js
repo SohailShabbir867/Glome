@@ -62,9 +62,10 @@ export const api = async (path, { token, method = 'GET', body, cookie, raw } = {
 let counter = 0;
 export const makeUser = async (role = 'customer', extra = {}) => {
   counter += 1;
+  const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   return User.create({
     name: `${role} user ${counter}`,
-    email: `${role}${counter}@test.com`,
+    email: `${role}${counter}_${uid}@test.com`,
     password: 'Passw0rd1',
     role,
     ...extra,
@@ -80,8 +81,9 @@ export const makeProduct = async (overrides = {}) => {
   let category = await Category.findOne({ slug: 'test-category' });
   category ||= await Category.create({ name: 'Test Category' });
   counter += 1;
+  const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   return Product.create({
-    name: `Test Shoe ${counter}`,
+    name: `Test Shoe ${counter} ${uid}`,
     description: 'A product used only in tests',
     brand: 'Glome',
     category: category._id,
@@ -89,8 +91,8 @@ export const makeProduct = async (overrides = {}) => {
     costPrice: 40,
     images: [{ url: 'https://example.com/a.jpg' }],
     variants: [
-      { sku: `T${counter}-A`, size: '42', color: { name: 'Black', hex: '#000000' }, stock: 10 },
-      { sku: `T${counter}-B`, size: '43', color: { name: 'Black', hex: '#000000' }, stock: 1 },
+      { sku: `T${counter}-A-${uid}`, size: '42', color: { name: 'Black', hex: '#000000' }, stock: 10 },
+      { sku: `T${counter}-B-${uid}`, size: '43', color: { name: 'Black', hex: '#000000' }, stock: 1 },
     ],
     ...overrides,
   });

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
 import { ROLES, SALES_ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
@@ -15,9 +16,17 @@ const canRecordPayment = [protect, authorize(financeRoles, PERMISSIONS.PAYMENTS_
 const canRefund = [protect, authorize(financeRoles, PERMISSIONS.ORDERS_REFUND)];
 const ownerCoupons = [protect, authorize(OWNER_ROLES, PERMISSIONS.COUPONS_MANAGE)];
 
+const orderPlaceLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many orders placed from this address. Please try again later.' },
+});
+
 // ---- Customer ---------------------------------------------------------
 router.post('/orders/quote', protect, validate({ body: v.quoteBody }), ctrl.quote);
-router.post('/orders', protect, validate({ body: v.placeOrderBody }), ctrl.placeOrder);
+router.post('/orders', orderPlaceLimiter, protect, validate({ body: v.placeOrderBody }), ctrl.placeOrder);
 router.get('/orders/mine', protect, validate({ query: v.myOrdersQuery }), ctrl.myOrders);
 router.get('/orders/mine/:id', protect, validate({ params: idParams }), ctrl.myOrder);
 router.post(

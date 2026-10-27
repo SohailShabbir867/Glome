@@ -146,4 +146,10 @@ export const sendCampaignEmail = async ({ campaign, to, token, userId }) => {
   });
 };
 
+export const sendNewsletterConfirmation = async (email, confirmToken) => {
+  const confirmUrl = appLink(`/newsletter/confirm/${confirmToken}`);
+  const mail = tpl.newsletterConfirmationEmail({ confirmUrl });
+  await sendMail({ to: email, ...mail, type: 'newsletter_confirmation' });
+};
+
 export { firstName };

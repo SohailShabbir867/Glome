@@ -756,6 +756,32 @@ test('customer order endpoints sanitize unit cost, internal notes, assignedTo, a
   assert.equal(cancelled.items[0].costPrice, undefined);
 });
 
+test('order placement enforces cap on open unpaid orders (SRV-009)', async () => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const product = await makeProduct({ price: 10, variants: [{ sku: 'CAP-TEST', size: '42', color: { name: 'Black' }, stock: 100 }] });
+
+  // Place 5 open unpaid COD orders (the maximum allowed)
+  for (let i = 0; i < 5; i += 1) {
+    const res = await api('/orders', {
+      token,
+      method: 'POST',
+      body: { items: [line(product)], paymentMethod: 'cod', address },
+    });
+    assert.equal(res.status, 201, `Order ${i + 1} should succeed`);
+  }
+
+  // 6th order should be blocked
+  const blockedRes = await api('/orders', {
+    token,
+    method: 'POST',
+    body: { items: [line(product)], paymentMethod: 'cod', address },
+  });
+  assert.equal(blockedRes.status, 400);
+  assert.ok(blockedRes.message.includes('open unpaid orders pending fulfillment'));
+});
+
+
 
 
 

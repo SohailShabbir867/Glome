@@ -12,7 +12,8 @@ import { ROLES, OWNER_ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { notify } from './notification.service.js';
-import { sendContactReply, parseUnsubscribeToken } from './email/email.service.js';
+import { sendContactReply, parseUnsubscribeToken, sendNewsletterConfirmation } from './email/email.service.js';
+import { logger } from '../utils/logger.js';
 
 // ---- Contact form -------------------------------------------------------------------
 export const createContactMessage = async (data, user) => {
@@ -132,16 +133,53 @@ export const setMessageStatus = async (id, status) => {
 
 // ---- Newsletter -------------------------------------------------------------------------
 export const subscribe = async (email, source = 'website') => {
-  const existing = await Subscriber.findOne({ email });
-  if (existing) {
-    if (existing.status === 'unsubscribed') {
-      existing.status = 'subscribed';
-      existing.unsubscribedAt = undefined;
-      await existing.save();
-    }
-    return existing;
+  const normalized = email.toLowerCase().trim();
+  let sub = await Subscriber.findOne({ email: normalized });
+
+  // If already subscribed, return gracefully
+  if (sub && sub.status === 'subscribed') {
+    return { status: 'subscribed', message: 'You are subscribed to the newsletter' };
   }
-  return Subscriber.create({ email, source });
+
+  const confirmToken = crypto.randomBytes(24).toString('hex');
+
+  if (sub) {
+    // If previously unsubscribed or pending, require fresh confirmation (SRV-012)
+    // Never transition unsubscribed -> subscribed directly without email confirmation
+    sub.status = 'pending';
+    sub.confirmToken = confirmToken;
+    sub.source = source;
+    await sub.save();
+  } else {
+    sub = await Subscriber.create({
+      email: normalized,
+      source,
+      status: 'pending',
+      confirmToken,
+    });
+  }
+
+  // Send double opt-in confirmation email
+  await sendNewsletterConfirmation(normalized, confirmToken).catch((err) => {
+    logger.warn('Failed to send newsletter confirmation email:', err.message);
+  });
+
+  return { status: 'pending', message: 'Please check your inbox to confirm your subscription.' };
+};
+
+export const confirmSubscription = async (token) => {
+  if (!token) throw ApiError.badRequest('Confirmation token is required');
+  const sub = await Subscriber.findOne({ confirmToken: token });
+  if (!sub) {
+    throw ApiError.badRequest('Invalid or expired confirmation link');
+  }
+
+  sub.status = 'subscribed';
+  sub.confirmedAt = new Date();
+  sub.confirmToken = undefined;
+  sub.unsubscribedAt = undefined;
+  await sub.save();
+  return sub;
 };
 
 export const unsubscribe = async (token) => {

@@ -37,6 +37,8 @@ router.get('/settings/public', ctrl.publicSettings);
 router.get('/products/:slug/reviews', validate({ params: slugParams, query: v.reviewListQuery }), ctrl.productReviews);
 router.post('/contact', formLimiter, optionalAuth, validate({ body: v.contactBody }), ctrl.contact);
 router.post('/newsletter/subscribe', formLimiter, validate({ body: v.subscribeBody }), ctrl.subscribe);
+router.get('/newsletter/confirm/:token', validate({ params: v.confirmNewsletterParams }), ctrl.confirmNewsletter);
+router.post('/newsletter/confirm/:token', validate({ params: v.confirmNewsletterParams }), ctrl.confirmNewsletter);
 router.post('/newsletter/unsubscribe/:token', validate({ params: v.unsubscribeParams }), ctrl.unsubscribe);
 
 // ---- Customer -------------------------------------------------------------------------------------
