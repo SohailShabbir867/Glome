@@ -212,10 +212,10 @@ if command -v nginx >/dev/null 2>&1; then
 const fs = require('fs');
 const file = process.argv[1];
 let content = fs.readFileSync(file, 'utf8');
-if (!content.includes('location /api/')) {
+if (!content.includes('location ^~ /api/') && !content.includes('location /api/')) {
   const snippet = \`
     # API Reverse Proxy -> PM2 Node.js Backend on port 5007
-    location /api/ {
+    location ^~ /api/ {
         proxy_pass http://127.0.0.1:5007/api/;
         proxy_http_version 1.1;
         proxy_set_header Upgrade \\\$http_upgrade;
@@ -228,7 +228,7 @@ if (!content.includes('location /api/')) {
         proxy_read_timeout 60s;
     }
 
-    location /uploads/ {
+    location ^~ /uploads/ {
         proxy_pass http://127.0.0.1:5007/uploads/;
         proxy_http_version 1.1;
         proxy_set_header Host \\\$host;
@@ -237,7 +237,7 @@ if (!content.includes('location /api/')) {
         proxy_set_header X-Forwarded-Proto \\\$scheme;
     }
 
-    location /socket.io/ {
+    location ^~ /socket.io/ {
         proxy_pass http://127.0.0.1:5007/socket.io/;
         proxy_http_version 1.1;
         proxy_set_header Upgrade \\\$http_upgrade;

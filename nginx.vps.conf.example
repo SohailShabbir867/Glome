@@ -63,29 +63,37 @@ server {
         application/xml+rss
         image/svg+xml;
 
+    server_tokens off;
     client_max_body_size 10M;
 
-    # Security Headers (HSTS, CSP, no deprecated X-XSS-Protection)
+    # Security Headers (HSTS, CSP, Permissions-Policy, no deprecated X-XSS-Protection)
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; frame-ancestors 'self';" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; frame-ancestors 'self';" always;
 
     # Client-side routing fallback (SPA)
     location / {
         try_files $uri $uri/ /index.html;
     }
 
-    # Static Assets with 30-day Cache
+    # Static Assets with 30-day Cache (re-declare security headers to avoid dropping them)
     location ~* \.(?:css|js|woff2?|eot|ttf|otf|ico|png|jpe?g|gif|svg|webp|avif)$ {
         expires 30d;
         add_header Cache-Control "public, no-transform";
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; frame-ancestors 'self';" always;
         try_files $uri =404;
     }
 
     # API Reverse Proxy -> PM2 Node.js Backend on port 5007
-    location /api/ {
+    location ^~ /api/ {
         proxy_pass http://127.0.0.1:5007/api/;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -99,7 +107,7 @@ server {
     }
 
     # User Uploads -> Backend static upload files on port 5007
-    location /uploads/ {
+    location ^~ /uploads/ {
         proxy_pass http://127.0.0.1:5007/uploads/;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -109,7 +117,7 @@ server {
     }
 
     # Socket.IO Real-time WebSockets -> Backend on port 5007
-    location /socket.io/ {
+    location ^~ /socket.io/ {
         proxy_pass http://127.0.0.1:5007/socket.io/;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
