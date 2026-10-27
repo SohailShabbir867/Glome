@@ -447,6 +447,9 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
   const order = await Order.findById(id);
   if (!order) throw ApiError.notFound('Order not found');
 
+  // Idempotent retry: if already in the target status, return current order
+  if (order.status === status) return order;
+
   const allowed = ORDER_STATUS_FLOW[order.status] || [];
   if (!allowed.includes(status)) {
     throw ApiError.badRequest(`An order that is ${order.status.replace(/_/g, ' ')} cannot become ${status.replace(/_/g, ' ')}`);
@@ -458,35 +461,71 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
     throw ApiError.badRequest('Add a courier tracking number before shipping');
   }
 
-  order.status = status;
-  order.statusHistory.push({ status, note, by: actor?._id });
-  if (!order.assignedTo && actor?.role === ROLES.SALES) order.assignedTo = actor._id;
+  const setFields = {
+    status,
+    ...(order.assignedTo ? {} : (actor?.role === ROLES.SALES ? { assignedTo: actor._id } : {})),
+  };
 
   if (tracking) {
-    for (const [key, value] of Object.entries(tracking)) order.set(`tracking.${key}`, value);
+    for (const [key, value] of Object.entries(tracking)) {
+      setFields[`tracking.${key}`] = value;
+    }
   }
-  if (status === ORDER_STATUS.SHIPPED) order.set('tracking.shippedAt', new Date());
+  if (status === ORDER_STATUS.SHIPPED) setFields['tracking.shippedAt'] = new Date();
   if (status === ORDER_STATUS.DELIVERED) {
-    order.set('tracking.deliveredAt', new Date());
+    setFields['tracking.deliveredAt'] = new Date();
     // Cash on delivery is collected when the parcel is handed over.
     if (order.payment.method === PAYMENT_METHOD.COD) {
-      order.payment.status = PAYMENT_STATUS.PAID;
-      order.payment.paidAt = new Date();
+      setFields['payment.status'] = PAYMENT_STATUS.PAID;
+      setFields['payment.paidAt'] = new Date();
     }
   }
   if (status === ORDER_STATUS.CANCELLED) {
-    order.cancelReason = cancelReason;
-    if (order.payment.status === PAYMENT_STATUS.PAID) order.payment.status = PAYMENT_STATUS.REFUNDED;
+    setFields.cancelReason = cancelReason;
+    if (order.payment.status === PAYMENT_STATUS.PAID) {
+      setFields['payment.status'] = PAYMENT_STATUS.REFUNDED;
+      setFields['payment.refund'] = {
+        amount: order.total,
+        reason: cancelReason || 'Order cancellation',
+        reference: `CANCEL-${order.orderNumber}`,
+        refundedAt: new Date(),
+        by: actor?._id,
+      };
+    }
   }
   if (status === ORDER_STATUS.RETURNED && order.payment.status === PAYMENT_STATUS.PAID) {
-    order.payment.status = PAYMENT_STATUS.REFUNDED;
+    setFields['payment.status'] = PAYMENT_STATUS.REFUNDED;
+    setFields['payment.refund'] = {
+      amount: order.total,
+      reason: cancelReason || 'Order returned',
+      reference: `RET-${order.orderNumber}`,
+      refundedAt: new Date(),
+      by: actor?._id,
+    };
   }
 
-  await order.save();
+  // Atomic Compare-and-Set (CAS) transition on current status (SRV-007)
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: id, status: order.status },
+    {
+      $set: setFields,
+      $push: {
+        statusHistory: { status, note, by: actor?._id, at: new Date() },
+      },
+    },
+    { returnDocument: 'after' },
+  );
 
+  if (!updatedOrder) {
+    const latest = await Order.findById(id);
+    if (latest && latest.status === status) return latest;
+    throw ApiError.conflict('Order status was modified concurrently');
+  }
+
+  // Stock restoration and user stats adjustment: executed ONLY once by the winning CAS transition (SRV-007)
   if (STOCK_RESTORING_STATUSES.includes(status)) {
     const linesToRestore = [];
-    for (const i of order.items) {
+    for (const i of updatedOrder.items) {
       const remaining = Math.max(0, i.quantity - (i.returnedQuantity || 0));
       if (remaining > 0) {
         linesToRestore.push({
@@ -502,33 +541,33 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
     if (linesToRestore.length > 0) {
       await restoreLines(
         linesToRestore,
-        order._id,
+        updatedOrder._id,
         status === ORDER_STATUS.CANCELLED ? 'cancellation' : 'return',
       );
-      await order.save();
+      await updatedOrder.save();
     }
 
     await User.updateOne(
-      { _id: order.user },
-      { $inc: { 'stats.orderCount': -1, 'stats.totalSpent': -order.total } },
+      { _id: updatedOrder.user },
+      { $inc: { 'stats.orderCount': -1, 'stats.totalSpent': -updatedOrder.total } },
     );
-    if (order.couponCode) {
-      const coupon = await Coupon.findOne({ code: order.couponCode });
-      if (coupon) await releaseCoupon(coupon._id, order.user).catch(() => {});
+    if (updatedOrder.couponCode) {
+      const coupon = await Coupon.findOne({ code: updatedOrder.couponCode });
+      if (coupon) await releaseCoupon(coupon._id, updatedOrder.user).catch(() => {});
     }
   }
 
-  const customer = await User.findById(order.user);
+  const customer = await User.findById(updatedOrder.user);
   if (customer) {
     notify({
       user: customer._id,
       type: 'order',
-      title: `Order ${order.orderNumber} is ${status.replace(/_/g, ' ')}`,
-      link: `/account/orders/${order._id}`,
+      title: `Order ${updatedOrder.orderNumber} is ${status.replace(/_/g, ' ')}`,
+      link: `/account/orders/${updatedOrder._id}`,
     });
-    if (customerFacing.has(status)) sendOrderStatusEmail(order, customer).catch(() => {});
+    if (customerFacing.has(status)) sendOrderStatusEmail(updatedOrder, customer).catch(() => {});
   }
-  return order;
+  return updatedOrder;
 };
 
 export const cancelMyOrder = async (user, id, reason) => {
@@ -576,11 +615,26 @@ export const markPaid = async (id, reference) => {
     throw ApiError.badRequest('Cannot mark payment for a refunded order');
   }
 
-  order.payment.status = PAYMENT_STATUS.PAID;
-  order.payment.paidAt = new Date();
-  if (reference) order.payment.reference = reference;
-  await order.save();
-  return order;
+  // Atomic Compare-and-Set: only update if still pending
+  const updated = await Order.findOneAndUpdate(
+    { _id: id, 'payment.status': PAYMENT_STATUS.PENDING },
+    {
+      $set: {
+        'payment.status': PAYMENT_STATUS.PAID,
+        'payment.paidAt': new Date(),
+        ...(reference ? { 'payment.reference': reference } : {}),
+      },
+    },
+    { returnDocument: 'after' },
+  );
+
+  if (!updated) {
+    const latest = await Order.findById(id);
+    if (latest && latest.payment.status === PAYMENT_STATUS.PAID) return latest;
+    throw ApiError.conflict('Order payment status was modified concurrently');
+  }
+
+  return updated;
 };
 
 export const refundOrder = async (id, { amount, reason, reference } = {}, actor) => {
@@ -596,8 +650,7 @@ export const refundOrder = async (id, { amount, reason, reference } = {}, actor)
     throw ApiError.badRequest('Refund amount must be greater than zero');
   }
 
-  order.payment.status = PAYMENT_STATUS.REFUNDED;
-  order.payment.refund = {
+  const refundRecord = {
     amount: refundAmount,
     reason: reason || 'Customer return / refund',
     reference: reference || `REF-${Date.now()}`,
@@ -605,14 +658,35 @@ export const refundOrder = async (id, { amount, reason, reference } = {}, actor)
     by: actor?._id,
   };
 
-  await order.save();
+  // Atomic Compare-and-Set to ensure payment is still PAID (SRV-007, SRV-010)
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: id, 'payment.status': PAYMENT_STATUS.PAID },
+    {
+      $set: {
+        'payment.status': PAYMENT_STATUS.REFUNDED,
+        'payment.refund': refundRecord,
+      },
+    },
+    { returnDocument: 'after' },
+  );
+
+  if (!updatedOrder) {
+    const latest = await Order.findById(id);
+    if (latest && latest.payment.status === PAYMENT_STATUS.REFUNDED) return latest;
+    throw ApiError.conflict('Refund already processed or order is no longer in paid status');
+  }
+
+  // If a full refund is recorded for an order that is still pending or confirmed, cancel and restore stock
+  if (refundAmount >= updatedOrder.total && [ORDER_STATUS.PENDING, ORDER_STATUS.CONFIRMED].includes(updatedOrder.status)) {
+    await changeStatus(id, { status: ORDER_STATUS.CANCELLED, cancelReason: reason || 'Refund issued' }, actor).catch(() => {});
+  }
 
   notify({
-    user: order.user,
+    user: updatedOrder.user,
     type: 'order',
-    title: `Refund processed for order ${order.orderNumber}`,
-    body: `A refund of ${order.payment.refund.amount} has been processed.`,
-    link: `/account/orders/${order._id}`,
+    title: `Refund processed for order ${updatedOrder.orderNumber}`,
+    body: `A refund of ${refundRecord.amount} has been processed.`,
+    link: `/account/orders/${updatedOrder._id}`,
   });
 
   // Notify store owners of the refund
@@ -622,14 +696,14 @@ export const refundOrder = async (id, { amount, reason, reference } = {}, actor)
       notify({
         user: owner._id,
         type: 'order',
-        title: `Refund recorded for ${order.orderNumber}`,
-        body: `Refund of ${order.payment.refund.amount} recorded by ${actor?.name || 'Staff'}. Reason: ${order.payment.refund.reason}`,
+        title: `Refund recorded for ${updatedOrder.orderNumber}`,
+        body: `Refund of ${refundRecord.amount} recorded by ${actor?.name || 'Staff'}. Reason: ${refundRecord.reason}`,
         link: `/admin/orders`,
       });
     }
   } catch (err) {
-    logger.warn('Failed to notify owners of refund', { err: err.message, orderId: order._id });
+    logger.warn('Failed to notify owners of refund', { err: err.message, orderId: updatedOrder._id });
   }
 
-  return order;
+  return updatedOrder;
 };

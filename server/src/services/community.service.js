@@ -266,6 +266,10 @@ const EXCHANGE_FLOW = {
 export const updateExchange = async (id, { status, resolutionNote }, staff) => {
   const ticket = await Exchange.findById(id);
   if (!ticket) throw ApiError.notFound('Request not found');
+
+  // Idempotent retry: if already in target status, return ticket
+  if (ticket.status === status) return ticket;
+
   if (!(EXCHANGE_FLOW[ticket.status] || []).includes(status)) {
     throw ApiError.badRequest(`A ${ticket.status} request cannot become ${status}`);
   }
@@ -279,17 +283,31 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
     }
   }
 
-  ticket.status = status;
-  if (resolutionNote) ticket.resolutionNote = resolutionNote;
-  ticket.handledBy = staff._id;
-  await ticket.save();
+  // Atomic Compare-and-Set to prevent concurrent status advancements / duplicate stock restorations (SRV-007)
+  const updatedTicket = await Exchange.findOneAndUpdate(
+    { _id: id, status: ticket.status },
+    {
+      $set: {
+        status,
+        handledBy: staff._id,
+        ...(resolutionNote ? { resolutionNote } : {}),
+      },
+    },
+    { returnDocument: 'after' },
+  );
 
-  // Items that come back go back on the shelf.
+  if (!updatedTicket) {
+    const latest = await Exchange.findById(id);
+    if (latest && latest.status === status) return latest;
+    throw ApiError.conflict('Exchange status was modified concurrently');
+  }
+
+  // Items that come back go back on the shelf (executed only once by the winning CAS transition)
   if (status === EXCHANGE_STATUS.RECEIVED) {
-    const order = await Order.findById(ticket.order);
+    const order = await Order.findById(updatedTicket.order);
     if (order) {
       let orderModified = false;
-      for (const it of ticket.items) {
+      for (const it of updatedTicket.items) {
         const line = order.items.id(it.orderItemId);
         if (!line) continue;
         const availableToReturn = Math.max(0, line.quantity - (line.returnedQuantity || 0));
@@ -314,7 +332,7 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
             reason: 'return',
             order: order._id,
             by: staff._id,
-            note: ticket.ticketNumber,
+            note: updatedTicket.ticketNumber,
           });
         }
       }
@@ -323,10 +341,10 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
   }
 
   // If a return request is completed, execute the real refund on the paid order
-  if (status === EXCHANGE_STATUS.COMPLETED && ticket.type === 'return') {
-    const order = await Order.findById(ticket.order);
+  if (status === EXCHANGE_STATUS.COMPLETED && updatedTicket.type === 'return') {
+    const order = await Order.findById(updatedTicket.order);
     if (order && order.payment.status === PAYMENT_STATUS.PAID) {
-      const refundAmount = ticket.items.reduce((sum, item) => {
+      const refundAmount = updatedTicket.items.reduce((sum, item) => {
         const line = order.items.id(item.orderItemId);
         if (!line) return sum;
         const safeQty = Math.min(item.quantity, line.quantity);
@@ -335,8 +353,8 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
       order.payment.status = PAYMENT_STATUS.REFUNDED;
       order.payment.refund = {
         amount: Math.min(order.total, refundAmount > 0 ? refundAmount : order.total),
-        reason: ticket.reason || 'Returned merchandise',
-        reference: ticket.ticketNumber,
+        reason: updatedTicket.reason || 'Returned merchandise',
+        reference: updatedTicket.ticketNumber,
         refundedAt: new Date(),
         by: staff._id,
       };
@@ -345,11 +363,11 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
   }
 
   notify({
-    user: ticket.user,
+    user: updatedTicket.user,
     type: 'exchange',
-    title: `Your ${ticket.type} request ${ticket.ticketNumber} is ${status}`,
+    title: `Your ${updatedTicket.type} request ${updatedTicket.ticketNumber} is ${status}`,
     body: resolutionNote,
     link: '/account/orders',
   });
-  return ticket;
+  return updatedTicket;
 };
