@@ -8,6 +8,7 @@
     "server"
   ],
   "scripts": {
+    "init:env": "node scripts/init-env.js",
     "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
