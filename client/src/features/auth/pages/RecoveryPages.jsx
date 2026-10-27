@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { MailCheck, CheckCircle2, AlertCircle, Loader2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Input } from '@/components/ui';
@@ -59,7 +59,6 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
   const { token } = useParams();
-  const navigate = useNavigate();
   const [status, setStatus] = useState('verifying'); // 'verifying' | 'verified' | 'invalid' | 'success'
   const [errorMessage, setErrorMessage] = useState('');
   const [password, setPassword] = useState('');
