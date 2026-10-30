@@ -1,0 +1,31 @@
+# The services the server runs in Docker. The API (pm2) and the website (nginx) are run natively on the host.
+#
+#   docker compose --env-file .env -f deploy/docker-compose.yml up -d
+#
+# deploy.sh manages this container automatically on every deploy.
+name: glome
+
+services:
+  # The database. Reachable from this host only (127.0.0.1:27019), never exposed to the public internet.
+  mongo:
+    image: mongo:7.0.14
+    container_name: glome-mongo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MONGO_HOST_PORT:-27019}:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USER:-glome_admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in the .env file}
+      - MONGO_INITDB_DATABASE=glome
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "${MONGO_ROOT_USER:-glome_admin}", "-p", "${MONGO_ROOT_PASSWORD}", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  mongo-data:
+    name: glome-mongo-data
