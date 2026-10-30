@@ -2,6 +2,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import * as authService from '../services/auth.service.js';
 import { REFRESH_COOKIE, refreshCookieOptions, getRefreshCookieOptions } from '../services/token.service.js';
+import { audit } from '../services/audit.service.js';
 
 // Sends the access token in the body and the refresh token in an httpOnly cookie
 // (JavaScript on the page can never read it, which protects against XSS theft).
@@ -14,11 +15,19 @@ const respondWithSession = (res, { accessToken, refreshToken, user, rememberMe }
 
 export const register = asyncHandler(async (req, res) => {
   const session = await authService.registerCustomer(req.validated.body);
+  await audit(
+    { user: session.user, ip: req.ip },
+    { action: 'auth.register', entity: 'User', entityId: session.user?._id, summary: `New account registered: ${session.user?.email}` }
+  );
   return respondWithSession(res, session, 'Account created', 201);
 });
 
 export const login = asyncHandler(async (req, res) => {
   const session = await authService.login(req.validated.body);
+  await audit(
+    { user: session.user, ip: req.ip },
+    { action: 'auth.login', entity: 'User', entityId: session.user?._id, summary: `${session.user?.email} (${session.user?.role}) signed in` }
+  );
   return respondWithSession(res, session, 'Logged in');
 });
 
@@ -29,6 +38,9 @@ export const refresh = asyncHandler(async (req, res) => {
 
 export const logout = asyncHandler(async (req, res) => {
   await authService.logout(req.cookies?.[REFRESH_COOKIE]);
+  if (req.user) {
+    await audit(req, { action: 'auth.logout', entity: 'User', entityId: req.user._id, summary: `${req.user.email} signed out` });
+  }
   res.clearCookie(REFRESH_COOKIE, { ...refreshCookieOptions, maxAge: undefined });
   return sendSuccess(res, { message: 'Logged out' });
 });
@@ -42,16 +54,22 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
 export const resetPassword = asyncHandler(async (req, res) => {
   await authService.resetPassword(req.validated.body);
+  await audit(
+    { ip: req.ip },
+    { action: 'auth.reset_password', entity: 'User', summary: `Password reset completed for ${req.validated.body.email || 'user'}` }
+  );
   return sendSuccess(res, { message: 'Password updated. You can log in now' });
 });
 
 export const changePassword = asyncHandler(async (req, res) => {
   const session = await authService.changePassword(req.user._id, req.validated.body);
+  await audit(req, { action: 'auth.change_password', entity: 'User', entityId: req.user._id, summary: `Password changed for ${req.user.email}` });
   return respondWithSession(res, session, 'Password updated');
 });
 
 export const firstLoginPassword = asyncHandler(async (req, res) => {
   const session = await authService.firstLoginPassword(req.user._id, req.validated.body);
+  await audit(req, { action: 'auth.first_login_password', entity: 'User', entityId: req.user._id, summary: `Initial password configured for ${req.user.email}` });
   return respondWithSession(res, session, 'Password set successfully');
 });
 
