@@ -64,7 +64,7 @@ process.env.APP_URL = (process.env.APP_URL || process.env.CLIENT_URL || 'https:/
 // If something is missing or wrong, the server refuses to start with a clear message.
 export const envSchema = z
   .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
     PORT: z.coerce.number().int().positive().default(5000),
     CLIENT_URL: z.string().min(1, 'CLIENT_URL is required').default('https://glome.deveolpersohail.online'),
 
