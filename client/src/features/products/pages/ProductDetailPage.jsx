@@ -22,7 +22,6 @@ import QuickViewModal from '@/features/shop/components/QuickViewModal';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
 import { money } from '@/lib/format';
-import { bestSellers, popularProducts } from '@/features/landing/data/storeData';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -41,24 +40,9 @@ export default function ProductDetailPage() {
     enabled: Boolean(slug),
   });
 
-  // Fallback to store data if not found on the backend
-  const fallbackProduct = useMemo(() => {
-    if (!slug) return null;
-    const allFallback = [...bestSellers, ...popularProducts];
-    const cleanSlug = slug.toLowerCase();
-    return (
-      allFallback.find(
-        (p) =>
-          p.slug?.toLowerCase() === cleanSlug ||
-          p.id?.toLowerCase() === cleanSlug ||
-          p.name?.toLowerCase().replace(/\s+/g, '-') === cleanSlug
-      ) || null
-    );
-  }, [slug]);
-
-  // Find product from server API or fallback data
+  // Find product from server API
   const product = useMemo(() => {
-    const raw = serverProduct || fallbackProduct;
+    const raw = serverProduct;
     if (!raw) return null;
 
     const rawImages = Array.isArray(raw.images) && raw.images.length > 0
@@ -208,27 +192,10 @@ export default function ProductDetailPage() {
         }));
     }
 
-    // Fallback related products from storeData
-    const allFallback = [...bestSellers, ...popularProducts];
-    return allFallback
-      .filter((p) => p.slug !== slug && p.id !== product.id)
-      .slice(0, 4)
-      .map((p) => ({
-        id: p.id,
-        _id: p.id,
-        slug: p.slug,
-        name: p.name,
-        price: p.price,
-        image: p.image,
-        images: [p.image],
-        rating: p.rating || 4.8,
-        reviewsCount: p.reviews || 24,
-        badge: p.badge,
-        inStock: true,
-      }));
+    return [];
   }, [product, rawRelated, slug]);
 
-  if (isLoading && !fallbackProduct) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
         <div className="flex flex-col items-center gap-3">
