@@ -123,7 +123,7 @@ Update `STAFF_ROLES` to include:
 ## 5. Incremental Git Commit Strategy
 Every logical modification will be accompanied by an individual, focused git commit:
 1. `feat(roles): synchronize staff and security roles in backend and user model`
-2. `feat(auth): seed shabbirsohail33@gmail.com super admin and bootstrap credentials`
+2. `feat(auth): seed super admin via ADMIN_EMAIL env var and bootstrap credentials`
 3. `feat(api): implement axios 401 refresh interceptor and cookie session handling`
 4. `feat(auth): wire real backend login and registration in client`
 5. `feat(security): remove cctv access from sales dashboard and enforce strict rbac`

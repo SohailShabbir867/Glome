@@ -135,7 +135,7 @@ git commit -m "feat(api): implement axios 401 refresh interceptor and cookie ses
 - Modify: `client/src/features/auth/pages/RegisterPage.jsx`
 
 - [x] **Step 1: Update `client/src/features/auth/authSlice.js`**
-Change initial default user email to `shabbirsohail33@gmail.com`, role `ROLES.SUPER_ADMIN`.
+Change initial default user to Super Admin role (`ROLES.SUPER_ADMIN`). Credentials are provisioned via `ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars, never hardcoded.
 
 - [x] **Step 2: Replace mock auth in `client/src/features/auth/pages/LoginPage.jsx`**
 Replace `setTimeout` in `handleSubmit` with real `await post('/auth/login', { email, password })`. Update `handleDemoLogin` to log in with real demo accounts.
