@@ -29,6 +29,9 @@ Thumbs.db
 # Local dev database files
 .data/
 
+# Deploy state (last successfully deployed commit, history)
+.deploy/
+
 # Security audit artifacts and client deliverables
 audit/
 *.pdf

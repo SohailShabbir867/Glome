@@ -20,15 +20,27 @@ chmod +x deploy.sh
 ./deploy.sh
 ```
 
-**What `./deploy.sh` automatically does:**
-1. Pulls the latest code from `origin main`.
-2. Generates production `.env` files with secure secrets (if missing).
-3. Ensures MongoDB 7.0 Docker container is running on non-colliding port **`27019`** with persistent named volume `glome-mongo-data`.
-4. Installs dependencies via `npm install`.
-5. Builds the optimized frontend bundle (`client/dist/`) and deploys to `/var/www/glome/html`.
-6. Starts or reloads the backend API via **PM2** on port **`5007`** (`pm2 reload ecosystem.config.cjs --update-env`).
-7. Tests and reloads the host **Nginx** server block.
-8. Verifies `/health` endpoints and displays the deployment summary.
+**What `./deploy.sh` does:**
+1. Fetches `origin/main` and compares it with the last commit that was successfully deployed (`.deploy/deployed-sha`).
+2. **Nothing new on `main`? It exits 0 immediately — no install, no build, no restart, no downtime.**
+3. Otherwise it fast-forwards the checkout, then deploys **only the parts that changed**:
+   - `server/**` → backend: PM2 reload + `/health` probe (automatic rollback if the probe fails).
+   - `client/**` → frontend: production build, published to `/var/www/glome/html` with an atomic directory swap.
+   - `package.json` / `package-lock.json` → `npm ci`, then both stages.
+   - Docs/tooling only → recorded in the deploy state, nothing is deployed.
+4. Keeps `.env` at mode `600`, generates first-run secrets if `.env` is missing, starts MongoDB (port **`27019`**) only when it is not already running, adds `pm2-logrotate` once, ensures the nginx `/api/`, `/uploads/` and `/socket.io/` proxies exist, and records the commit in `.deploy/history.log`.
+
+**Deploy flags:**
+
+| Command | Behaviour |
+| :--- | :--- |
+| `./deploy.sh` | Pull `main` and deploy only what changed |
+| `./deploy.sh --force` | Rebuild/redeploy every stage even with no new commits |
+| `./deploy.sh --dry-run` | Print the deploy plan; change nothing |
+| `./deploy.sh --backend-only` | API only (skip the client build) |
+| `./deploy.sh --frontend-only` | Storefront only (skip the API reload) |
+
+> The checkout is only ever fast-forwarded. If it has local commits, the script stops and asks for `--force` (which resets it), so a deploy cannot silently lose work.
 
 ---
 
