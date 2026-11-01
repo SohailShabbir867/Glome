@@ -124,3 +124,4 @@ The server is ready for $DOMAIN. Next, as $DEPLOY_USER (sign out and in once, so
 
 Whenever updates are pushed to $BRANCH, simply run:  bash deploy/deploy.sh
 EOF
+

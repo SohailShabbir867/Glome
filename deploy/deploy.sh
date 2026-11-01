@@ -168,3 +168,4 @@ printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$SHA" >> "$STATE_DIR/history.l
 
 trap - ERR
 say "Done. ${SHA:0:7} is live at $PUBLIC_URL"
+

@@ -87,3 +87,4 @@ sudo bash deploy/setup-server.sh --nginx
 - **API Logs**: `pm2 logs glome-server`
 - **Database Logs**: `docker logs glome-mongo`
 - **Nginx Error Logs**: `sudo tail -f /var/log/nginx/error.log`
+
