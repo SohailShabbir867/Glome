@@ -623,77 +623,15 @@ if [ "$RUN_FRONTEND" -eq 1 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 10. nginx reverse proxy (only injected when a route is missing)
+# 10. nginx reverse proxy (only reload if nginx config exists and sudo is available)
 # ------------------------------------------------------------------------------
 if command -v nginx > /dev/null 2>&1 && [ "$RUN_BACKEND" -eq 1 ]; then
-  if ! grep -rq "proxy_pass.*5007/api" /etc/nginx/ 2>/dev/null; then
-    say "Checking nginx reverse proxy for /api/ on port 5007"
-    CONF_FILE=""
-    for candidate in /etc/nginx/sites-available/glome.conf /etc/nginx/sites-available/default /etc/nginx/conf.d/glome.conf; do
-      if [ -f "$candidate" ]; then
-        CONF_FILE="$candidate"
-        break
-      fi
-    done
-    if [ -z "$CONF_FILE" ]; then
-      CONF_FILE="$(grep -l "glome.devsohail.tech" /etc/nginx/sites-enabled/* 2>/dev/null | head -n 1 || true)"
+  if [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
+    if sudo nginx -t > /dev/null 2>&1; then
+      sudo systemctl reload nginx 2>/dev/null || true
     fi
-
-    if [ -n "$CONF_FILE" ] && [ -f "$CONF_FILE" ]; then
-      sudo cp "$CONF_FILE" "${CONF_FILE}.bak" 2>/dev/null || true
-      sudo node -e '
-const fs = require("fs");
-const file = process.argv[1];
-let content = fs.readFileSync(file, "utf8");
-if (content.includes("location ^~ /api/") || content.includes("location /api/")) process.exit(0);
-const snippet = `
-    # API reverse proxy -> PM2 Node.js backend on port 5007
-    location ^~ /api/ {
-        proxy_pass http://127.0.0.1:5007/api/;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_connect_timeout 60s;
-        proxy_read_timeout 60s;
-    }
-    location ^~ /uploads/ {
-        proxy_pass http://127.0.0.1:5007/uploads/;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-    location ^~ /socket.io/ {
-        proxy_pass http://127.0.0.1:5007/socket.io/;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_buffering off;
-    }
-`;
-const lastBrace = content.lastIndexOf("}");
-if (lastBrace === -1) process.exit(1);
-content = content.slice(0, lastBrace) + snippet + "\n" + content.slice(lastBrace);
-fs.writeFileSync(file, content);
-console.log("Injected the API/uploads/socket.io reverse proxy into " + file);
-' "$CONF_FILE" 2>/dev/null || true
-
-      if ! sudo nginx -t > /dev/null 2>&1; then
-        warn "nginx config test failed after the injection - restoring the backup."
-        sudo cp "${CONF_FILE}.bak" "$CONF_FILE" 2>/dev/null || true
-        sudo nginx -t > /dev/null 2>&1 || warn "nginx is still failing its config test; fix /etc/nginx by hand."
-      fi
-      sudo nginx -t > /dev/null 2>&1 && (sudo systemctl reload nginx 2>/dev/null || systemctl reload nginx 2>/dev/null || true)
-    else
-      warn "No nginx site config found for the domain; the API proxy may be missing."
-    fi
+  else
+    info "Skipping nginx reload (run 'sudo nginx -t && sudo systemctl reload nginx' after configuring your nginx site)."
   fi
 fi
 
