@@ -254,6 +254,9 @@ export const forgotPassword = async (email) => {
   const sendRes = await sendPasswordResetEmail(user, resetUrl);
   if (sendRes && !sendRes.ok) {
     logger.error(`[auth:forgotPassword] Failed to send reset email to ${user.email}: ${sendRes.error}`);
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save({ validateBeforeSave: false }).catch(() => {});
   }
 };
 
@@ -306,15 +309,18 @@ export const resetPassword = async ({ token, password }) => {
   const user = await User.findOne({
     passwordResetToken: hashToken(token),
     passwordResetExpires: { $gt: new Date() },
-  }).select('+passwordResetToken +passwordResetExpires +refreshTokens');
+  }).select('+passwordResetToken +passwordResetExpires +refreshTokens +loginAttempts +lockUntil');
   if (!user) throw ApiError.badRequest('This reset link is invalid or has expired');
 
   user.password = password;
   user.mustChangePassword = false;
+  user.loginAttempts = 0;
+  user.lockUntil = null;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
   user.refreshTokens = []; // sign out everywhere
   await user.save();
+  return { _id: user._id, email: user.email };
 };
 
 export const changePassword = async (userId, { currentPassword, newPassword }) => {

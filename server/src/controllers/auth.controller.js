@@ -53,10 +53,15 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 });
 
 export const resetPassword = asyncHandler(async (req, res) => {
-  await authService.resetPassword(req.validated.body);
+  const resetUser = await authService.resetPassword(req.validated.body);
   await audit(
     { ip: req.ip },
-    { action: 'auth.reset_password', entity: 'User', summary: `Password reset completed for ${req.validated.body.email || 'user'}` }
+    {
+      action: 'auth.reset_password',
+      entity: 'User',
+      entityId: resetUser?._id,
+      summary: `Password reset completed for ${resetUser?.email || 'user'}`,
+    },
   );
   return sendSuccess(res, { message: 'Password updated. You can log in now' });
 });
