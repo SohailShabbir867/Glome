@@ -10,7 +10,7 @@ import {
   STOCK_RESTORING_STATUSES,
 } from '../constants/orderStatus.js';
 import { PAYMENT_METHOD, PAYMENT_STATUS } from '../constants/index.js';
-import { ROLES, OWNER_ROLES } from '../constants/roles.js';
+import { ROLES, ADMIN_ROLES, OWNER_ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { getSettings, availablePaymentMethods } from './settings.service.js';
@@ -23,7 +23,7 @@ import { logger } from '../utils/logger.js';
 const round2 = (n) => Math.round(n * 100) / 100;
 
 const unitPrice = (product, variant) =>
-  round2((variant.priceOverride ?? product.price) * (1 - product.discountPercent / 100));
+  round2((variant.priceOverride ?? product.price) * (1 - (product.discountPercent || 0) / 100));
 
 // GL-251022-48213 : readable, sortable by date, and short enough to read over the phone.
 const makeOrderNumber = () => {
@@ -189,7 +189,7 @@ export const sanitizeCustomerOrder = (order) => {
 
 export const placeOrder = async (user, body) => {
   if (user.role && user.role !== ROLES.CUSTOMER) {
-    throw ApiError.forbidden('Staff members (Sales, Security, Admin) cannot place store orders. Please switch to a customer account.');
+    throw ApiError.forbidden('Admin accounts cannot place store orders. Please switch to a customer account.');
   }
 
   const { items, couponCode, paymentMethod, address, addressId, customerNote, idempotencyKey } = body;
@@ -236,33 +236,33 @@ export const placeOrder = async (user, body) => {
       couponRedeemed = true;
     }
 
-    // Sequential round-robin salesman assignment
-    let assignedSalesmanId = null;
+    // Sequential round-robin assignment across active admins
+    let assignedAdminId = null;
     try {
-      const activeSalesmen = await User.find({
-        role: { $in: [ROLES.SALES, ROLES.SALES_MANAGER] },
+      const activeAdmins = await User.find({
+        role: { $in: ADMIN_ROLES },
         status: 'active',
       })
         .sort({ _id: 1 })
         .select('_id');
 
-      if (activeSalesmen.length > 0) {
+      if (activeAdmins.length > 0) {
         const lastAssigned = await Order.findOne({
-          assignedTo: { $in: activeSalesmen.map((s) => s._id) },
+          assignedTo: { $in: activeAdmins.map((s) => s._id) },
         })
           .sort({ createdAt: -1 })
           .select('assignedTo');
 
         if (lastAssigned?.assignedTo) {
-          const prevIdx = activeSalesmen.findIndex((s) => s._id.equals(lastAssigned.assignedTo));
-          const nextIdx = prevIdx !== -1 ? (prevIdx + 1) % activeSalesmen.length : 0;
-          assignedSalesmanId = activeSalesmen[nextIdx]._id;
+          const prevIdx = activeAdmins.findIndex((s) => s._id.equals(lastAssigned.assignedTo));
+          const nextIdx = prevIdx !== -1 ? (prevIdx + 1) % activeAdmins.length : 0;
+          assignedAdminId = activeAdmins[nextIdx]._id;
         } else {
-          assignedSalesmanId = activeSalesmen[0]._id;
+          assignedAdminId = activeAdmins[0]._id;
         }
       }
     } catch (assignErr) {
-      logger.warn('Failed to round-robin assign salesman to order:', assignErr.message);
+      logger.warn('Failed to round-robin assign admin to order:', assignErr.message);
     }
 
     let order;
@@ -306,7 +306,7 @@ export const placeOrder = async (user, body) => {
           total: quote.total,
           couponCode: quote.coupon?.code,
           customerNote,
-          assignedTo: assignedSalesmanId,
+          assignedTo: assignedAdminId,
           idempotencyKey: idempotencyKey || undefined,
           statusHistory: [{ status: ORDER_STATUS.PENDING, note: 'Order placed', by: user._id }],
         });
@@ -333,23 +333,16 @@ export const placeOrder = async (user, body) => {
     );
     await Cart.deleteOne({ user: user._id });
 
-    if (assignedSalesmanId) {
+    if (assignedAdminId) {
       notify({
-        user: assignedSalesmanId,
+        user: assignedAdminId,
         type: 'order',
         title: `New order assigned: ${order.orderNumber}`,
         body: `${order.items.length} item${order.items.length > 1 ? 's' : ''} · ${order.total}`,
-        link: `/sales/orders?open=${order._id}`,
+        link: `/admin/orders?open=${order._id}`,
       });
     }
 
-    notify({
-      role: ROLES.SALES,
-      type: 'order',
-      title: `New order ${order.orderNumber}`,
-      body: `${order.items.length} item${order.items.length > 1 ? 's' : ''} · ${order.total}`,
-      link: `/sales/orders?open=${order._id}`,
-    });
     notify({
       role: ROLES.ADMIN,
       type: 'order',
@@ -375,11 +368,12 @@ export const placeOrder = async (user, body) => {
 export const listMyOrders = async (userId, { page = 1, limit = 10, orderNumber, q } = {}) => {
   const filter = { user: userId };
   if (orderNumber) {
-    filter.orderNumber = { $regex: new RegExp(`^${orderNumber.trim()}$`, 'i') };
+    filter.orderNumber = { $regex: new RegExp(`^${escapeRegex(orderNumber.trim())}$`, 'i') };
   } else if (q) {
+    const rx = new RegExp(escapeRegex(q.trim()), 'i');
     filter.$or = [
-      { orderNumber: new RegExp(q.trim(), 'i') },
-      { 'items.name': new RegExp(q.trim(), 'i') },
+      { orderNumber: rx },
+      { 'items.name': rx },
     ];
   }
   const [items, total] = await Promise.all([
@@ -485,7 +479,7 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
 
   const setFields = {
     status,
-    ...(order.assignedTo ? {} : (actor?.role === ROLES.SALES ? { assignedTo: actor._id } : {})),
+    ...(order.assignedTo ? {} : (ADMIN_ROLES.includes(actor?.role) ? { assignedTo: actor._id } : {})),
   };
 
   if (tracking) {
@@ -608,7 +602,7 @@ export const assignOrder = async (id, assigneeId) => {
   if (assigneeId) {
     const staff = await User.findOne({
       _id: assigneeId,
-      role: { $in: [ROLES.SALES, ROLES.SALES_MANAGER, ROLES.ADMIN, ROLES.SUPER_ADMIN] },
+      role: { $in: ADMIN_ROLES },
     });
     if (!staff) throw ApiError.badRequest('That person cannot be assigned orders');
   }

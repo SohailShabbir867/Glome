@@ -52,7 +52,7 @@ export const cancelMine = asyncHandler(async (req, res) => {
 
 export const validateCoupon = asyncHandler(async (req, res) => {
   const { code, items } = req.validated.body;
-  const q = await orders.quoteOrder({ items, couponCode: code, userId: req.user._id });
+  const q = await orders.quoteOrder({ items, couponCode: code, userId: req.user?._id });
   if (q.couponError) return sendSuccess(res, { data: { valid: false, message: q.couponError } });
   return sendSuccess(res, { data: { valid: true, code: q.coupon.code, discount: q.discount } });
 });

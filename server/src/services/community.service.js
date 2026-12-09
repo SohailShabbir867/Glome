@@ -8,7 +8,7 @@ import { Product } from '../models/Product.model.js';
 import { StockMovement } from '../models/StockMovement.model.js';
 import { MESSAGE_STATUS, EXCHANGE_STATUS, PAYMENT_STATUS } from '../constants/index.js';
 import { ORDER_STATUS } from '../constants/orderStatus.js';
-import { ROLES, OWNER_ROLES } from '../constants/roles.js';
+import { ROLES, PERMISSIONS, hasPermission } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { notify } from './notification.service.js';
@@ -19,11 +19,11 @@ import { logger } from '../utils/logger.js';
 export const createContactMessage = async (data, user) => {
   const msg = await ContactMessage.create({ ...data, user: user?._id });
   notify({
-    role: ROLES.SALES,
+    role: ROLES.ADMIN,
     type: 'message',
     title: `New message from ${msg.name}`,
     body: msg.subject || msg.message.slice(0, 80),
-    link: '/sales/messages',
+    link: '/admin/messages',
   });
   return msg;
 };
@@ -59,8 +59,8 @@ export const sendCustomerChatMessage = async (userId, user, text, orderId) => {
     salesmanId = latestOrder?.assignedTo;
   }
   if (!salesmanId) {
-    const salesUser = await User.findOne({ role: { $in: [ROLES.SALES, ROLES.SALES_MANAGER] }, status: 'active' }).sort({ _id: 1 });
-    if (salesUser) salesmanId = salesUser._id;
+    const adminUser = await User.findOne({ role: { $in: [ROLES.ADMIN, ROLES.SUPER_ADMIN] }, status: 'active' }).sort({ _id: 1 });
+    if (adminUser) salesmanId = adminUser._id;
   }
 
   let activeMsg = await ContactMessage.findOne({ user: userId, status: { $ne: MESSAGE_STATUS.CLOSED } }).sort({ updatedAt: -1 });
@@ -86,11 +86,11 @@ export const sendCustomerChatMessage = async (userId, user, text, orderId) => {
   }
 
   notify({
-    role: ROLES.SALES,
+    role: ROLES.ADMIN,
     type: 'message',
     title: `Chat from ${user.name}`,
     body: text.slice(0, 80),
-    link: '/sales',
+    link: '/admin/messages',
   });
 
   return activeMsg;
@@ -206,8 +206,6 @@ export const unsubscribe = async (token) => {
 // ---- Exchanges and returns -------------------------------------------------------------------
 const RETURN_WINDOW_DAYS = 14;
 
-const makeTicket = () => `EX-${Math.floor(100000 + Math.random() * 900000)}`;
-
 export const requestExchange = async (user, { orderId, type, items, reason, desiredSize }) => {
   const order = await Order.findOne({ _id: orderId, user: user._id });
   if (!order) throw ApiError.notFound('Order not found');
@@ -266,11 +264,11 @@ export const requestExchange = async (user, { orderId, type, items, reason, desi
     }
   }
   notify({
-    role: ROLES.SALES,
+    role: ROLES.ADMIN,
     type: 'exchange',
     title: `${type === 'return' ? 'Return' : 'Exchange'} request ${ticket.ticketNumber}`,
     body: `${order.orderNumber}: ${reason.slice(0, 80)}`,
-    link: '/sales/exchanges',
+    link: '/admin/exchanges',
   });
   return ticket;
 };
@@ -312,12 +310,10 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
     throw ApiError.badRequest(`A ${ticket.status} request cannot become ${status}`);
   }
 
-  // Completing a return issues a real financial refund; require manager or owner
+  // Completing a return issues a real financial refund; require orders.refund permission
   if (status === EXCHANGE_STATUS.COMPLETED && ticket.type === 'return') {
-    const isManagerOrOwner = [...OWNER_ROLES, ROLES.SALES_MANAGER].includes(staff?.role) ||
-      (Array.isArray(staff?.permissions) && staff.permissions.includes('orders.refund'));
-    if (!isManagerOrOwner) {
-      throw ApiError.forbidden('Only a sales manager or store administrator can complete return refunds');
+    if (!hasPermission(staff, PERMISSIONS.ORDERS_REFUND)) {
+      throw ApiError.forbidden('Only a store administrator can complete return refunds');
     }
   }
 
