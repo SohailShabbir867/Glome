@@ -76,7 +76,7 @@ export default function CustomerSupportChat() {
             <MessageCircle className="w-5 h-5 text-[#FFAB69]" />
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full animate-pulse" />
           </div>
-          <span className="text-xs font-medium tracking-wide pr-1">Concierge & Sales Support</span>
+          <span className="text-xs font-medium tracking-wide pr-1">Concierge Support</span>
         </button>
       )}
 
@@ -129,9 +129,9 @@ export default function CustomerSupportChat() {
             {!user ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3 text-gray-600">
                 <Headphones className="w-10 h-10 text-gray-400 stroke-[1.5]" />
-                <h4 className="text-sm font-semibold text-[#012D1D]">Direct Staff Support</h4>
+                <h4 className="text-sm font-semibold text-[#012D1D]">Direct Concierge Support</h4>
                 <p className="text-xs leading-relaxed text-gray-500">
-                  Sign in to chat directly with your assigned salesman for order updates, sizing guidance, and custom requests.
+                  Sign in to chat directly with our store support team for order updates, sizing guidance, and custom requests.
                 </p>
                 <Link
                   to="/login"
@@ -193,7 +193,7 @@ export default function CustomerSupportChat() {
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Ask your assigned salesman..."
+                placeholder="Ask our store concierge..."
                 className="flex-1 px-3.5 py-2.5 text-xs bg-[#FAF9F6] border border-gray-200 rounded-xl focus:outline-none focus:border-[#8E4E14] focus:ring-1 focus:ring-[#8E4E14]"
                 disabled={sendMutation.isPending}
               />

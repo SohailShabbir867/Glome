@@ -320,12 +320,12 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Floating Scroll to Top button on bottom right */}
+      {/* Floating Scroll to Top button positioned cleanly above concierge chat */}
       <button
         type="button"
         onClick={scrollToTop}
         aria-label="Scroll to top"
-        className="fixed bottom-6 right-6 z-40 h-10 w-10 rounded-full bg-white text-[#0b3b2c] shadow-lg hover:shadow-xl hover:scale-110 active:scale-95 transition-all flex items-center justify-center border border-gray-200"
+        className="fixed bottom-24 right-6 z-40 h-10 w-10 rounded-full bg-white text-[#0b3b2c] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center border border-[#e4ded3] cursor-pointer"
       >
         <ArrowUp className="h-5 w-5" />
       </button>

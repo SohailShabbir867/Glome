@@ -13,7 +13,6 @@ import {
   ArrowRight,
   LogOut,
   LayoutDashboard,
-  Shield,
   Package,
   Settings,
 } from 'lucide-react';
@@ -212,10 +211,6 @@ export default function Header() {
                             ? 'bg-amber-100 text-amber-900 border border-amber-300'
                             : user.role === ROLES.ADMIN
                             ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                            : user.role === ROLES.SECURITY
-                            ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                            : user.role === ROLES.SALES
-                            ? 'bg-purple-100 text-purple-900 border border-purple-300'
                             : 'bg-gray-100 text-gray-700'
                         }`}>
                           {user.role === ROLES.SUPER_ADMIN ? 'Super Admin' : user.role || 'Member'}
@@ -223,7 +218,7 @@ export default function Header() {
                       </div>
                     </div>
 
-                    {/* Elevated Staff / Admin Portals */}
+                    {/* Elevated Admin Portal */}
                     {(user.role === ROLES.SUPER_ADMIN || user.role === ROLES.ADMIN) && (
                       <div className="py-1">
                         <Link
@@ -232,41 +227,7 @@ export default function Header() {
                           className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
                         >
                           <LayoutDashboard className="h-4 w-4 text-[#0b3b2c]" />
-                          <span>Admin Overview</span>
-                        </Link>
-                        <Link
-                          to="/security"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
-                        >
-                          <Shield className="h-4 w-4 text-blue-600" />
-                          <span>CCTV Security Matrix</span>
-                        </Link>
-                      </div>
-                    )}
-
-                    {user.role === ROLES.SECURITY && (
-                      <div className="py-1">
-                        <Link
-                          to="/security"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
-                        >
-                          <Shield className="h-4 w-4 text-blue-600" />
-                          <span>Security Surveillance</span>
-                        </Link>
-                      </div>
-                    )}
-
-                    {user.role === ROLES.SALES && (
-                      <div className="py-1">
-                        <Link
-                          to="/sales"
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-[#0b3b2c] font-medium transition-colors"
-                        >
-                          <LayoutDashboard className="h-4 w-4 text-purple-600" />
-                          <span>Sales Portal</span>
+                          <span>Admin Dashboard</span>
                         </Link>
                       </div>
                     )}
@@ -440,43 +401,13 @@ export default function Header() {
 
                   <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-gray-200/50 text-[11px] font-medium">
                     {(user.role === ROLES.SUPER_ADMIN || user.role === ROLES.ADMIN) && (
-                      <>
-                        <Link
-                          to="/admin"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-[#0b3b2c] font-semibold"
-                        >
-                          <LayoutDashboard className="h-3.5 w-3.5" />
-                          <span>Admin</span>
-                        </Link>
-                        <Link
-                          to="/security"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-blue-600 font-semibold"
-                        >
-                          <Shield className="h-3.5 w-3.5" />
-                          <span>CCTV Matrix</span>
-                        </Link>
-                      </>
-                    )}
-                    {user.role === ROLES.SECURITY && (
                       <Link
-                        to="/security"
+                        to="/admin"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="col-span-2 flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-blue-600 font-semibold"
-                      >
-                        <Shield className="h-3.5 w-3.5" />
-                        <span>Security Command Center</span>
-                      </Link>
-                    )}
-                    {user.role === ROLES.SALES && (
-                      <Link
-                        to="/sales"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="col-span-2 flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-purple-600 font-semibold"
+                        className="col-span-2 flex items-center gap-1.5 p-1.5 rounded-lg bg-white border border-gray-200/60 text-[#0b3b2c] font-semibold"
                       >
                         <LayoutDashboard className="h-3.5 w-3.5" />
-                        <span>Sales Portal</span>
+                        <span>Admin Dashboard</span>
                       </Link>
                     )}
                     <Link

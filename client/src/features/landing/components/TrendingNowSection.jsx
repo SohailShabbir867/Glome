@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Heart, Star, ArrowRight, Flame } from 'lucid
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 import { useWishlist } from '@/features/shop/hooks';
 
 export default function TrendingNowSection() {
@@ -122,8 +122,7 @@ export default function TrendingNowSection() {
             {!isLoading && products.map((product) => {
               const prodKey = product._id || product.id;
               const isLiked = hasWishlist(prodKey);
-              const imgSrc =
-                product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
+              const imgSrc = imageUrl(product.images?.[0]?.url || product.image);
               const productUrl = `/product/${product.slug || product.id}`;
               const currentPrice = product.finalPrice || product.salePrice || product.price;
               const hasDiscount =

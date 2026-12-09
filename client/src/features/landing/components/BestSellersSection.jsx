@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { get } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
 
@@ -68,12 +68,15 @@ export default function BestSellersSection() {
       'Standard';
     const priceToUse = product.finalPrice || product.salePrice || product.price;
 
+    const imgSrc = imageUrl(product.images?.[0]?.url || product.image);
+
     dispatch(
       addToCart({
         product: {
           ...product,
           id: prodId,
           _id: prodId,
+          image: imgSrc,
           price: priceToUse,
         },
         selectedSize: size,
@@ -152,7 +155,7 @@ export default function BestSellersSection() {
           {!isLoading && products.map((product) => {
             const prodKey = product._id || product.id;
             const isLiked = hasWishlist(prodKey);
-            const imgSrc = product.images?.[0]?.url || product.image || '/images/hero-fashion-rack.jpg';
+            const imgSrc = imageUrl(product.images?.[0]?.url || product.image);
             const colorsList = product.colors?.length
               ? product.colors
               : Array.from(
