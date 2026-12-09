@@ -6,14 +6,16 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Locate and load .env from any likely path (cwd, repo root, server/)
-const candidatePaths = [
-  path.resolve(process.cwd(), '.env'),
-  path.resolve(process.cwd(), '..', '.env'),
-  path.resolve(process.cwd(), 'server', '.env'),
-  path.resolve(__dirname, '../.env'),
-  path.resolve(__dirname, '.env'),
-];
+// Locate and load .env from any likely path (preferring server/.env over repo root .env)
+const candidatePaths = Array.from(
+  new Set([
+    path.resolve(process.cwd(), 'server', '.env'),
+    path.resolve(__dirname, '.env'),
+    path.resolve(process.cwd(), '.env'),
+    path.resolve(process.cwd(), '..', '.env'),
+    path.resolve(__dirname, '../.env'),
+  ]),
+);
 
 let loadedFrom = null;
 for (const envPath of candidatePaths) {
@@ -25,32 +27,64 @@ for (const envPath of candidatePaths) {
 dotenv.config();
 
 // Ensure minimal diagnostic environment values exist so mailer validation succeeds
-process.env.NODE_ENV = process.env.NODE_ENV || 'production';
-process.env.CLIENT_URL = process.env.CLIENT_URL || 'https://glome.deveolpersohail.online';
-process.env.APP_URL = process.env.APP_URL || 'https://glome.deveolpersohail.online';
-process.env.MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27019/glome';
+process.env.NODE_ENV = process.env.NODE_ENV || 'development';
+process.env.ALLOW_SIMULATED_EMAIL = process.env.ALLOW_SIMULATED_EMAIL || 'true';
+process.env.CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+process.env.APP_URL = process.env.APP_URL || 'http://localhost:5173';
+process.env.MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/glome';
 process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'diagnostic_mode_placeholder_secret_32_chars_long';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'diagnostic_mode_placeholder_secret_32_chars_long';
 
-const { verifyConnection, sendMail } = await import('./src/services/email/mailer.js');
+const useEthereal = process.argv.includes('--ethereal');
+const args = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
+const target = args[0] || process.env.SMTP_USER;
 
-const target = process.argv[2] || process.env.SMTP_USER;
+const { verifyConnection, sendMail, getFromAddress, getReplyToAddress } = await import('./src/services/email/mailer.js');
+const nodemailer = (await import('nodemailer')).default;
 
-if (!target) {
-  console.log('Usage: node test-email.js <recipient-email>');
+if (!target && !useEthereal) {
+  console.log('Usage: node test-email.js <recipient-email> [--ethereal]');
   console.log('Example: node test-email.js myemail@gmail.com');
   process.exit(1);
 }
 
 console.log('=== Glome SMTP Diagnostic Tool ===');
 console.log(`Loaded .env from : ${loadedFrom || '(none found - using process.env)'}`);
-console.log(`Target Recipient : ${target}`);
+console.log(`Target Recipient : ${target || '(ethereal test account)'}`);
 console.log(`SMTP_HOST        : ${process.env.SMTP_HOST || '(auto gmail)'}`);
-console.log(`SMTP_PORT        : ${process.env.SMTP_PORT || '465'}`);
+console.log(`SMTP_PORT        : ${process.env.SMTP_PORT || '587'}`);
 console.log(`SMTP_USER        : ${process.env.SMTP_USER || '(empty)'}`);
 console.log(`SMTP_PASS        : ${process.env.SMTP_PASS ? '****** (configured, length: ' + process.env.SMTP_PASS.replace(/\s+/g, '').length + ' chars)' : '(empty)'}`);
 console.log(`EMAIL_FROM       : ${process.env.EMAIL_FROM || '(default)'}`);
+console.log(`Resolved From    : ${getFromAddress() || '(none)'}`);
+console.log(`Resolved ReplyTo : ${getReplyToAddress() || '(none)'}`);
 console.log('-----------------------------------');
+
+if (useEthereal) {
+  console.log('Creating Ethereal test SMTP account...');
+  const testAccount = await nodemailer.createTestAccount();
+  const ethTransport = nodemailer.createTransport({
+    host: testAccount.smtp.host,
+    port: testAccount.smtp.port,
+    secure: testAccount.smtp.secure,
+    auth: { user: testAccount.user, pass: testAccount.pass },
+  });
+  await ethTransport.verify();
+  const recipient = target || testAccount.user;
+  const info = await ethTransport.sendMail({
+    from: getFromAddress() || process.env.EMAIL_FROM || testAccount.user,
+    replyTo: getReplyToAddress(),
+    to: recipient,
+    subject: 'Glome - Ethereal SMTP Verification Test',
+    text: 'Hello! Your Glome Nodemailer + Ethereal SMTP test succeeded.',
+    html: '<p><strong>Glome</strong> Nodemailer + Ethereal SMTP test succeeded.</p>',
+  });
+  console.log(`Ethereal send OK: messageId=${info.messageId}`);
+  const previewUrl = nodemailer.getTestMessageUrl(info);
+  if (previewUrl) console.log(`Preview URL: ${previewUrl}`);
+  process.exit(0);
+}
+
 console.log('Verifying SMTP connection...');
 
 const verify = await verifyConnection();
@@ -62,7 +96,7 @@ if (!verify.ok) {
   console.error('2. Generate a 16-character App Password at: https://myaccount.google.com/apppasswords');
   console.error('3. In your .env file, specify:');
   console.error('   SMTP_HOST=smtp.gmail.com');
-  console.error('   SMTP_PORT=465');
+  console.error('   SMTP_PORT=587');
   console.error('   SMTP_USER=your_full_email@gmail.com');
   console.error('   SMTP_PASS=your16charpassword');
   process.exit(1);
