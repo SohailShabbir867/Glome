@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../src/app.js';
 import { startApp, stopApp, api } from './helpers.js';
+import app from '../src/app.js';
 
 before(startApp);
 after(stopApp);

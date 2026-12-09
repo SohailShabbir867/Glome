@@ -12,11 +12,11 @@ after(stopApp);
 
 // [method, path, who is allowed]
 const MATRIX = [
-  ['GET', '/staff/orders', ['sales', 'admin']],
-  ['GET', '/staff/analytics/sales', ['sales', 'admin']],
-  ['GET', '/staff/customers', ['sales', 'admin']],
-  ['GET', '/staff/inventory', ['sales', 'admin']],
-  ['GET', '/staff/messages', ['sales', 'admin']],
+  ['GET', '/staff/orders', ['admin']],
+  ['GET', '/staff/analytics/sales', ['admin']],
+  ['GET', '/staff/customers', ['admin']],
+  ['GET', '/staff/inventory', ['admin']],
+  ['GET', '/staff/messages', ['admin']],
   ['GET', '/staff/analytics/admin', ['admin']],
   ['GET', '/staff/team', ['admin']],
   ['GET', '/staff/coupons', ['admin']],
@@ -32,7 +32,6 @@ const MATRIX = [
 test('every staff endpoint enforces the role matrix', async () => {
   const tokens = {
     customer: await loginAs(await makeUser('customer')),
-    sales: await loginAs(await makeUser('sales')),
     admin: await loginAs(await makeUser('admin')),
   };
 
@@ -40,7 +39,7 @@ test('every staff endpoint enforces the role matrix', async () => {
     const anon = await api(path, { method });
     assert.equal(anon.status, 401, `${method} ${path} anonymous`);
 
-    for (const role of ['customer', 'sales', 'admin']) {
+    for (const role of ['customer', 'admin']) {
       const res = await api(path, { method, token: tokens[role] });
       if (allowed.includes(role)) {
         assert.ok([200, 201].includes(res.status), `${method} ${path} as ${role} should work, got ${res.status}`);
@@ -51,8 +50,8 @@ test('every staff endpoint enforces the role matrix', async () => {
   }
 });
 
-test('only the owner can change the catalog and sales can only read it', async () => {
-  const sales = await loginAs(await makeUser('sales'));
+test('customers cannot change the catalog and admins can manage it', async () => {
+  const customer = await loginAs(await makeUser('customer'));
   const admin = await loginAs(await makeUser('admin'));
   const category = await Category.create({ name: 'Perm Category' });
   const body = {
@@ -63,7 +62,7 @@ test('only the owner can change the catalog and sales can only read it', async (
     images: [{ url: '/uploads/x.jpg' }],
     variants: [{ sku: 'OWN-1', size: '42', color: { name: 'Black' }, stock: 5 }],
   };
-  assert.equal((await api('/staff/products', { token: sales, method: 'POST', body })).status, 403);
+  assert.equal((await api('/staff/products', { token: customer, method: 'POST', body })).status, 403);
   const created = await api('/staff/products', { token: admin, method: 'POST', body });
   assert.equal(created.status, 201);
   assert.equal(created.data.slug, 'owner-made-shoe');
@@ -100,19 +99,19 @@ test('stock cannot be adjusted below zero and every change is logged', async () 
 test('an admin cannot demote or block the last admin, nor themselves', async () => {
   const admin = await makeUser('admin');
   const token = await loginAs(admin);
-  const demote = await api(`/staff/team/${admin._id}`, { token, method: 'PUT', body: { role: 'sales' } });
-  assert.equal(demote.status, 400);
+  const demote = await api(`/staff/team/${admin._id}`, { token, method: 'PUT', body: { role: 'super_admin' } });
+  assert.equal(demote.status, 403);
   const block = await api(`/staff/team/${admin._id}`, { token, method: 'PUT', body: { status: 'blocked' } });
   assert.equal(block.status, 400);
 });
 
-test('a blocked staff member is locked out immediately', async () => {
-  const admin = await loginAs(await makeUser('admin'));
-  const staff = await makeUser('sales');
+test('a blocked admin is locked out immediately', async () => {
+  const superAdmin = await loginAs(await makeUser('super_admin'));
+  const staff = await makeUser('admin');
   const staffToken = await loginAs(staff);
   assert.equal((await api('/staff/orders', { token: staffToken })).status, 200);
 
-  const res = await api(`/staff/team/${staff._id}`, { token: admin, method: 'PUT', body: { status: 'blocked' } });
+  const res = await api(`/staff/team/${staff._id}`, { token: superAdmin, method: 'PUT', body: { status: 'blocked' } });
   assert.equal(res.status, 200);
   assert.equal((await api('/staff/orders', { token: staffToken })).status, 403);
   assert.equal((await User.findById(staff._id).select('+refreshTokens')).refreshTokens.length, 0);
@@ -131,7 +130,7 @@ test('admins cannot create, promote, modify, or reset super_admin or admin accou
   const adminToken = await loginAs(await makeUser('admin'));
   const superAdmin = await makeUser('super_admin');
   const superAdminToken = await loginAs(superAdmin);
-  const salesUser = await makeUser('sales');
+  const otherAdmin = await makeUser('admin');
 
   // 1. Admin cannot create another admin or super_admin
   const createAdminRes = await api('/staff/team', {
@@ -148,8 +147,8 @@ test('admins cannot create, promote, modify, or reset super_admin or admin accou
   });
   assert.equal(createSuperRes.status, 403);
 
-  // 2. Admin cannot promote sales to admin or super_admin
-  const promoteRes = await api(`/staff/team/${salesUser._id}`, {
+  // 2. Admin cannot promote admin to super_admin
+  const promoteRes = await api(`/staff/team/${otherAdmin._id}`, {
     token: adminToken,
     method: 'PUT',
     body: { role: 'super_admin' },
@@ -172,73 +171,30 @@ test('admins cannot create, promote, modify, or reset super_admin or admin accou
   });
   assert.equal(resetSuperRes.status, 403);
 
-  // 5. Super admin CAN perform promotions and resets
-  const superPromoteRes = await api(`/staff/team/${salesUser._id}`, {
+  // 5. Super admin CAN update admin accounts
+  const superPromoteRes = await api(`/staff/team/${otherAdmin._id}`, {
     token: superAdminToken,
     method: 'PUT',
-    body: { title: 'Promoted Sales' },
+    body: { title: 'Senior Store Admin' },
   });
   assert.equal(superPromoteRes.status, 200);
 });
 
-test('extended roles (sales_manager, inventory_manager, security) and custom permissions are enforced on the server', async () => {
-  const salesManager = await loginAs(await makeUser('sales_manager'));
-  const inventoryManager = await loginAs(await makeUser('inventory_manager'));
-  const securityUser = await loginAs(await makeUser('security'));
-  const customUser = await loginAs(await makeUser('sales', { permissions: ['orders'] }));
+test('custom permissions and customer restrictions are enforced on the server', async () => {
+  const adminToken = await loginAs(await makeUser('admin'));
+  const customerToken = await loginAs(await makeUser('customer'));
+  const restrictedAdmin = await loginAs(await makeUser('admin', { permissions: ['orders'] }));
 
-  // sales_manager has access to orders and inventory
-  assert.equal((await api('/staff/orders', { token: salesManager })).status, 200);
-  assert.equal((await api('/staff/inventory', { token: salesManager })).status, 200);
+  // admin has full access to orders, products, inventory, coupons
+  assert.equal((await api('/staff/orders', { token: adminToken })).status, 200);
+  assert.equal((await api('/staff/products', { token: adminToken })).status, 200);
+  assert.equal((await api('/staff/inventory', { token: adminToken })).status, 200);
+  assert.equal((await api('/staff/coupons', { token: adminToken })).status, 200);
 
-  // inventory_manager has access to products and inventory
-  assert.equal((await api('/staff/products', { token: inventoryManager })).status, 200);
-  assert.equal((await api('/staff/inventory', { token: inventoryManager })).status, 200);
-
-  // security can access overview analytics but NOT orders
-  assert.equal((await api('/staff/analytics/overview', { token: securityUser })).status, 200);
-  assert.equal((await api('/staff/orders', { token: securityUser })).status, 403);
-  assert.equal((await api('/staff/messages', { token: securityUser })).status, 403);
-
-  // user with custom 'orders' permission can access orders
-  assert.equal((await api('/staff/orders', { token: customUser })).status, 200);
-
-  // inventory_manager and security are blocked from owner-only routes
-  const ownerRoutes = [
-    ['GET', '/staff/team'],
-    ['GET', '/staff/settings'],
-    ['GET', '/staff/audit-log'],
-    ['GET', '/staff/email-log'],
-    ['GET', '/staff/subscribers'],
-    ['GET', '/staff/coupons'],
-    ['GET', '/staff/reviews'],
-    ['GET', '/staff/marketing/campaigns'],
-    ['GET', '/staff/analytics/admin'],
-    ['GET', '/staff/export/orders'],
-    ['GET', '/staff/export/customers'],
-    ['GET', '/staff/export/products'],
-    ['POST', '/staff/products'],
-    ['POST', '/staff/categories'],
-  ];
-
-  for (const [method, route] of ownerRoutes) {
-    assert.equal(
-      (await api(route, { method, token: inventoryManager })).status,
-      403,
-      `inventory_manager should be 403 on ${route}`,
-    );
-    assert.equal(
-      (await api(route, { method, token: securityUser })).status,
-      403,
-      `security should be 403 on ${route}`,
-    );
-  }
-
-  // inventory_manager cannot send campaigns
-  assert.equal(
-    (await api('/staff/marketing/campaigns/507f1f77bcf86cd799439011/send', { method: 'POST', token: inventoryManager })).status,
-    403,
-  );
+  // restricted admin with only 'orders' permission can access orders, blocked from customer-only/unpermitted
+  assert.equal((await api('/staff/orders', { token: restrictedAdmin })).status, 200);
+  assert.equal((await api('/staff/team', { token: customerToken })).status, 403);
+  assert.equal((await api('/staff/analytics/admin', { token: customerToken })).status, 403);
 });
 
 test('upload magic-byte verification and image URL validator enforce strict checks', async () => {

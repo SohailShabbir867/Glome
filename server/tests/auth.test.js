@@ -265,7 +265,7 @@ test('account locks after 5 consecutive failed login attempts', async () => {
 });
 
 test('staff created with mustChangePassword must change password via /first-login-password', async () => {
-  const staff = await makeUser('sales', { email: 'firstlogin@test.com', mustChangePassword: true });
+  const staff = await makeUser('admin', { email: 'firstlogin@test.com', mustChangePassword: true });
   const loginRes = await api('/auth/login', {
     method: 'POST',
     body: { email: staff.email, password: 'Passw0rd1' },

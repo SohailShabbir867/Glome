@@ -103,8 +103,8 @@ test('customers only see their own orders', async () => {
 
 test('order status follows the allowed flow and cancelling restores stock', async () => {
   const buyer = await makeUser();
-  const sales = await makeUser('sales');
-  const [tb, ts] = await Promise.all([loginAs(buyer), loginAs(sales)]);
+  const staff = await makeUser('admin');
+  const [tb, ts] = await Promise.all([loginAs(buyer), loginAs(staff)]);
   const product = await makeProduct();
   const order = await api('/orders', { token: tb, method: 'POST', body: { items: [line(product, 0, 3)], address } });
   const id = order.data._id;
@@ -134,8 +134,8 @@ test('order status follows the allowed flow and cancelling restores stock', asyn
 
 test('delivering a cash-on-delivery order marks it paid; customers can cancel only early', async () => {
   const buyer = await makeUser();
-  const sales = await makeUser('sales');
-  const [tb, ts] = await Promise.all([loginAs(buyer), loginAs(sales)]);
+  const admin = await makeUser('admin');
+  const [tb, ts] = await Promise.all([loginAs(buyer), loginAs(admin)]);
   const product = await makeProduct();
   const order = await api('/orders', { token: tb, method: 'POST', body: { items: [line(product)], address } });
   const id = order.data._id;
@@ -172,11 +172,11 @@ test('invalid ids and malformed input are rejected cleanly', async () => {
   assert.equal(injection.status, 400, 'NoSQL operators are not accepted as credentials');
 });
 
-test('staff accounts cannot place orders and customer orders are assigned to salesmen in round-robin', async () => {
+test('admin accounts cannot place orders and customer orders are assigned to admins in round-robin', async () => {
   const product = await makeProduct();
 
-  // 1. Staff members get 403
-  for (const staffRole of ['sales', 'security', 'admin', 'super_admin']) {
+  // 1. Admin members get 403
+  for (const staffRole of ['admin', 'super_admin']) {
     const staffUser = await makeUser(staffRole);
     const staffToken = await loginAs(staffUser);
     const res = await api('/orders', {
@@ -185,19 +185,12 @@ test('staff accounts cannot place orders and customer orders are assigned to sal
       body: { items: [line(product)], address },
     });
     assert.equal(res.status, 403, `${staffRole} should not be allowed to place orders`);
-    assert.match(res.message, /staff members.*cannot place/i);
+    assert.match(res.message, /admin accounts.*cannot place/i);
   }
 
-  // 2. Round-robin assignment across salesmen
-  const sales1 = await makeUser('sales');
-  const sales2 = await makeUser('sales');
-  const buyer1 = await makeUser('customer');
-  const buyer2 = await makeUser('customer');
-  const buyer3 = await makeUser('customer');
-
-  const bToken1 = await loginAs(buyer1);
-  const bToken2 = await loginAs(buyer2);
-  const bToken3 = await loginAs(buyer3);
+  // 2. Round-robin assignment across active admins
+  await makeUser('admin');
+  await makeUser('admin');
 
   const prodForAssign = await makeProduct({
     variants: [
@@ -205,8 +198,8 @@ test('staff accounts cannot place orders and customer orders are assigned to sal
     ],
   });
 
-  const activeSales = await User.find({ role: { $in: ['sales', 'sales_manager'] }, status: 'active' }).sort({ _id: 1 });
-  const count = activeSales.length;
+  const activeAdmins = await User.find({ role: { $in: ['admin', 'super_admin'] }, status: 'active' }).sort({ _id: 1 });
+  const count = activeAdmins.length;
 
   const orders = [];
   for (let i = 0; i <= count; i += 1) {
@@ -219,22 +212,22 @@ test('staff accounts cannot place orders and customer orders are assigned to sal
     orders.push(dbOrder);
   }
 
-  // Check that every consecutive order has a different assigned salesman
+  // Check that every consecutive order has a different assigned admin
   for (let i = 0; i < count; i += 1) {
     assert.ok(orders[i].assignedTo, `order ${i} must have assignedTo`);
     assert.notEqual(orders[i].assignedTo.toString(), orders[i + 1].assignedTo.toString(), `consecutive orders ${i} and ${i + 1} must rotate`);
   }
   // Check that cycle repeats after `count` orders
-  assert.equal(orders[0].assignedTo.toString(), orders[count].assignedTo.toString(), `order ${count} must cycle back to salesman for order 0`);
+  assert.equal(orders[0].assignedTo.toString(), orders[count].assignedTo.toString(), `order ${count} must cycle back to admin for order 0`);
 });
 
-test('markPaid and refund require manager or owner role (SRV-005)', async () => {
+test('markPaid and refund require admin role (SRV-005)', async () => {
   const buyer = await makeUser();
   const token = await loginAs(buyer);
-  const salesRep = await makeUser('sales');
-  const salesRepToken = await loginAs(salesRep);
-  const salesManager = await makeUser('sales_manager');
-  const managerToken = await loginAs(salesManager);
+  const customer2 = await makeUser('customer');
+  const customer2Token = await loginAs(customer2);
+  const adminManager = await makeUser('admin');
+  const managerToken = await loginAs(adminManager);
   const product = await makeProduct();
 
   // Create an order
@@ -246,17 +239,17 @@ test('markPaid and refund require manager or owner role (SRV-005)', async () => 
   assert.equal(orderRes.status, 201);
   const orderId = orderRes.data._id;
 
-  // 1. Regular sales rep is forbidden from marking payment (403)
+  // 1. Customer is forbidden from marking payment (403)
   const forbiddenPaidRes = await api(`/staff/orders/${orderId}/paid`, {
-    token: salesRepToken,
+    token: customer2Token,
     method: 'POST',
     body: { reference: 'TXN-FAKE-1' },
   });
   assert.equal(forbiddenPaidRes.status, 403);
 
-  // 2. Regular sales rep is forbidden from issuing refund (403)
+  // 2. Customer is forbidden from issuing refund (403)
   const forbiddenRefundRes = await api(`/staff/orders/${orderId}/refund`, {
-    token: salesRepToken,
+    token: customer2Token,
     method: 'POST',
     body: { amount: 10, reason: 'unauthorized refund' },
   });
@@ -403,7 +396,7 @@ test('idempotency key prevents double orders on double-click and ensures atomici
 test('stock double-restore prevention: exchange received + order returned only restores ordered quantity once', async () => {
   const buyer = await makeUser('customer');
   const token = await loginAs(buyer);
-  const staff = await makeUser('sales');
+  const staff = await makeUser('admin');
   const staffToken = await loginAs(staff);
   const initialStock = 20;
   const product = await makeProduct({
@@ -500,7 +493,7 @@ test('order lines require a valid variantId; missing or invalid variant is rejec
   assert.equal(fakeRes.status, 400);
 });
 
-test('sales_manager and super_admin can claim orders and be assigned orders', async () => {
+test('admin and super_admin can claim orders and be assigned orders', async () => {
   const buyer = await makeUser();
   const custToken = await loginAs(buyer);
   const product = await makeProduct();
@@ -516,13 +509,13 @@ test('sales_manager and super_admin can claim orders and be assigned orders', as
   assert.equal(placed.status, 201);
   const orderId = placed.data._id;
 
-  // Create sales_manager and super_admin
-  const sm = await makeUser('sales_manager');
+  // Create admin and super_admin
+  const sm = await makeUser('admin');
   const smToken = await loginAs(sm);
   const superAdmin = await makeUser('super_admin');
   const superToken = await loginAs(superAdmin);
 
-  // Sales manager claims order
+  // Admin claims order
   const smClaim = await api(`/staff/orders/${orderId}/claim`, {
     token: smToken,
     method: 'POST',
@@ -538,7 +531,7 @@ test('sales_manager and super_admin can claim orders and be assigned orders', as
   assert.equal(superClaim.status, 200);
   assert.equal(superClaim.data.assignedTo, superAdmin._id.toString());
 
-  // Reassign via POST /staff/orders/:id/assign by sales_manager
+  // Reassign via POST /staff/orders/:id/assign by admin
   const reassignRes = await api(`/staff/orders/${orderId}/assign`, {
     token: smToken,
     method: 'POST',
@@ -568,13 +561,13 @@ test('parallel orders by same user with couponCode cannot exceed per-user limit 
   assert.equal(failCount, 1, 'Second parallel order is rejected for exceeding per-user limit');
 });
 
-test('return requests reject duplicate items and cap refunds with manager gate (SRV-006)', async () => {
+test('return requests reject duplicate items and cap refunds with admin gate (SRV-006)', async () => {
   const buyer = await makeUser();
   const buyerToken = await loginAs(buyer);
-  const salesRep = await makeUser('sales');
-  const salesRepToken = await loginAs(salesRep);
-  const salesManager = await makeUser('sales_manager');
-  const managerToken = await loginAs(salesManager);
+  const restrictedAdmin = await makeUser('admin', { permissions: ['orders'] });
+  const restrictedToken = await loginAs(restrictedAdmin);
+  const adminManager = await makeUser('admin');
+  const managerToken = await loginAs(adminManager);
 
   const productA = await makeProduct({ price: 100, variants: [{ sku: 'RET-A', size: '42', color: { name: 'Black' }, stock: 10 }] });
   const productB = await makeProduct({ price: 5, variants: [{ sku: 'RET-B', size: '42', color: { name: 'Brown' }, stock: 10 }] });
@@ -601,14 +594,14 @@ test('return requests reject duplicate items and cap refunds with manager gate (
   });
 
   // Advance order to delivered
-  await api(`/staff/orders/${orderId}/status`, { token: salesRepToken, method: 'POST', body: { status: 'confirmed' } });
-  await api(`/staff/orders/${orderId}/status`, { token: salesRepToken, method: 'POST', body: { status: 'processing' } });
+  await api(`/staff/orders/${orderId}/status`, { token: managerToken, method: 'POST', body: { status: 'confirmed' } });
+  await api(`/staff/orders/${orderId}/status`, { token: managerToken, method: 'POST', body: { status: 'processing' } });
   await api(`/staff/orders/${orderId}/status`, {
-    token: salesRepToken,
+    token: managerToken,
     method: 'POST',
     body: { status: 'shipped', tracking: { courier: 'TCS', trackingNumber: 'TCS123' } },
   });
-  await api(`/staff/orders/${orderId}/status`, { token: salesRepToken, method: 'POST', body: { status: 'delivered' } });
+  await api(`/staff/orders/${orderId}/status`, { token: managerToken, method: 'POST', body: { status: 'delivered' } });
 
   // 2. Submitting duplicate orderItemId lines is rejected with 400
   const dupRes = await api('/exchanges', {
@@ -640,30 +633,30 @@ test('return requests reject duplicate items and cap refunds with manager gate (
   assert.equal(validRes.status, 201);
   const ticketId = validRes.data._id;
 
-  // 4. Sales rep approves and receives return
+  // 4. Approve and receive return
   const approveRes = await api(`/staff/exchanges/${ticketId}`, {
-    token: salesRepToken,
+    token: managerToken,
     method: 'PUT',
     body: { status: 'approved' },
   });
   assert.equal(approveRes.status, 200);
 
   const receiveRes = await api(`/staff/exchanges/${ticketId}`, {
-    token: salesRepToken,
+    token: managerToken,
     method: 'PUT',
     body: { status: 'received' },
   });
   assert.equal(receiveRes.status, 200);
 
-  // 5. Sales rep attempting to complete return (issuing refund) is forbidden (403)
+  // 5. Restricted admin without orders.refund permission cannot complete return (403)
   const forbiddenComplete = await api(`/staff/exchanges/${ticketId}`, {
-    token: salesRepToken,
+    token: restrictedToken,
     method: 'PUT',
     body: { status: 'completed' },
   });
   assert.equal(forbiddenComplete.status, 403);
 
-  // 6. Sales manager completes return, refunding exactly $5 (item B price), not inflated
+  // 6. Store admin completes return, refunding exactly $5 (item B price), not inflated
   const managerComplete = await api(`/staff/exchanges/${ticketId}`, {
     token: managerToken,
     method: 'PUT',

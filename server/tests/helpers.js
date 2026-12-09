@@ -10,6 +10,22 @@ process.env.JWT_REFRESH_SECRET ||= 'test-refresh-secret-test-refresh-secret-1234
 import http from 'node:http';
 import mongoose from 'mongoose';
 
+const { env } = await import('../src/config/env.js');
+// Isolate tests from real external services even when local .env files contain credentials.
+for (const key of [
+  'SMTP_HOST',
+  'SMTP_USER',
+  'SMTP_PASS',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'CLOUDINARY_CLOUD_NAME',
+  'CLOUDINARY_API_KEY',
+  'CLOUDINARY_API_SECRET',
+]) {
+  env[key] = '';
+  process.env[key] = '';
+}
+
 const { default: app } = await import('../src/app.js');
 const { connectDB, disconnectDB } = await import('../src/config/db.js');
 const { ensureDefaults } = await import('../src/bootstrap.js');
@@ -22,8 +38,16 @@ export { User, Category, Product, mongoose };
 let server;
 let base;
 
+const assertTestDatabase = () => {
+  const dbName = mongoose.connection.name || '';
+  if (!dbName.includes('test')) {
+    throw new Error(`Refusing to drop non-test database "${dbName}". Check test import order so helpers.js loads first.`);
+  }
+};
+
 export const startApp = async () => {
   await connectDB();
+  assertTestDatabase();
   await mongoose.connection.dropDatabase();
   await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
   await ensureDefaults();
@@ -34,6 +58,7 @@ export const startApp = async () => {
 
 export const stopApp = async () => {
   await new Promise((resolve) => server.close(resolve));
+  assertTestDatabase();
   await mongoose.connection.dropDatabase();
   await disconnectDB();
 };

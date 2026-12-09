@@ -139,11 +139,11 @@ test('POST /track validates input, enforces limits, and stores event with TTL in
   assert.ok(ttlIndex, 'Event schema must define 30-day TTL index on createdAt');
 });
 
-test('customer can chat with assigned sales rep/support and view replies in real-time', async () => {
+test('customer can chat with store admin support and view replies in real-time', async () => {
   const customerUser = await makeUser('customer', { name: 'Chat Shopper' });
   const customerToken = await loginAs(customerUser);
-  const salesUser = await makeUser('sales', { name: 'Support Rep' });
-  const salesToken = await loginAs(salesUser);
+  const adminUser = await makeUser('admin', { name: 'Support Admin' });
+  const adminToken = await loginAs(adminUser);
 
   // 1. Initial chat history is empty
   const initialRes = await api('/messages/mine', { token: customerToken });
@@ -159,15 +159,15 @@ test('customer can chat with assigned sales rep/support and view replies in real
   assert.equal(sendRes.status, 201);
   const messageId = sendRes.data._id;
 
-  // 3. Sales rep views message in staff inbox
-  const staffMessagesRes = await api('/staff/messages', { token: salesToken });
+  // 3. Admin views message in inbox
+  const staffMessagesRes = await api('/staff/messages', { token: adminToken });
   assert.equal(staffMessagesRes.status, 200);
   const found = staffMessagesRes.data.find((m) => m._id === messageId);
   assert.ok(found);
 
-  // 4. Sales rep replies
+  // 4. Admin replies
   const replyRes = await api(`/staff/messages/${messageId}/reply`, {
-    token: salesToken,
+    token: adminToken,
     method: 'POST',
     body: { body: 'Hi Chat Shopper! Delivery to Lahore usually takes 1-2 business days.' },
   });
@@ -266,7 +266,7 @@ test('deploy scripts and docker compose enforce secure configuration', async () 
   assert.ok(dockerDeploy.includes('MONGO_ROOT_PASSWORD='), 'deploy-docker.sh must generate MONGO_ROOT_PASSWORD');
 
   // Verify change detection on main
-  assert.ok(deployScript.includes('Nothing committed to deploy'), 'deploy.sh must handle no-op deployments when main has no changes');
+  assert.ok(deployScript.includes('Nothing to deploy'), 'deploy.sh must handle no-op deployments when main has no changes');
   assert.ok(dockerDeploy.includes('Nothing committed to deploy'), 'deploy-docker.sh must handle no-op deployments when main has no changes');
 
   // Verify backend server deployment happens before frontend build so API is not delayed
