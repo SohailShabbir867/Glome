@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import ProductCard from '../components/ProductCard';
+import QuickViewModal from '../components/QuickViewModal';
+import { useCategories } from '../hooks';
 import { matchesCategoryOrAudience } from '../utils/categoryMatcher';
 import { get } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 
 export default function SalePage() {
   const [searchParams] = useSearchParams();
@@ -25,6 +27,8 @@ export default function SalePage() {
     queryFn: async () => (await get('/settings/public')).data,
     staleTime: 60000,
   });
+
+  const { data: apiCategories } = useCategories();
 
   const { data: rawProducts, isLoading: isProductsLoading } = useQuery({
     queryKey: ['saleProducts'],
@@ -73,8 +77,12 @@ export default function SalePage() {
         audience: p.audience || 'unisex',
         price: finalPrice,
         originalPrice: orig && orig > finalPrice ? orig : null,
-        images: p.images || [],
-        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+        discount:
+          orig && orig > finalPrice
+            ? `-${Math.round(((orig - finalPrice) / orig) * 100)}%`
+            : null,
+        images: (p.images || []).map((img) => (typeof img === 'string' ? imageUrl(img) : { ...img, url: imageUrl(img.url) })),
+        image: imageUrl(p.images?.[0]?.url || p.image),
         rating: p.rating || 4.8,
         reviewsCount: p.reviewsCount || 12,
         inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
@@ -86,15 +94,17 @@ export default function SalePage() {
 
     return list.filter((item) => {
       const hasDiscount = Boolean(item.originalPrice && item.originalPrice > item.price);
-      if (!hasDiscount && list.some((x) => x.originalPrice)) return false;
+      if (!hasDiscount) return false;
 
       // Category filter (CL-005)
-      if (!matchesCategoryOrAudience(item, selectedCategory)) {
+      if (!matchesCategoryOrAudience(item, selectedCategory, apiCategories)) {
         return false;
       }
 
       // Discount tier filter
-      const percentOff = Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100);
+      const percentOff = item.originalPrice
+        ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+        : 0;
       if (discountTier === 'major' && percentOff < 30) return false;
       if (discountTier === 'medium' && (percentOff < 20 || percentOff >= 30)) return false;
       if (discountTier === 'under50' && item.price >= 50) return false;
@@ -118,7 +128,7 @@ export default function SalePage() {
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       return 0;
     });
-  }, [rawProducts, selectedCategory, discountTier, searchKeyword, sortBy]);
+  }, [rawProducts, apiCategories, selectedCategory, discountTier, searchKeyword, sortBy]);
 
   const totalSaleItemsCount = saleProducts.length;
 
@@ -200,8 +210,8 @@ export default function SalePage() {
               <Tag className="h-3.5 w-3.5" />
             </span>
             <span>
-              <strong>Store Policy:</strong> All product discounts and promotions are set and verified
-              by Store Administrators. Sales representatives assist with orders, deliveries, and support.
+              <strong>Curated Store Offers:</strong> All product discounts and promotional codes are verified
+              by Store Administrators for guaranteed authenticity.
             </span>
           </div>
           <Link

@@ -12,9 +12,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDispatch } from 'react-redux';
-import { addToCart } from '@/features/cart/cartSlice';
+import { addToCart, MAX_QTY } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 
 export default function QuickViewModal({ product, onClose }) {
   const dispatch = useDispatch();
@@ -22,7 +22,7 @@ export default function QuickViewModal({ product, onClose }) {
   const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
   const isWishlisted = hasWishlist(prodId);
 
-  const [selectedImage, setSelectedImage] = useState(product?.image || '');
+  const [selectedImage, setSelectedImage] = useState(imageUrl(product?.image));
   const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || '');
   const [selectedColor, setSelectedColor] = useState(
     product?.colors?.[0]?.name || ''
@@ -33,6 +33,17 @@ export default function QuickViewModal({ product, onClose }) {
   // Detailing zoom states
   const [isZoomed, setIsZoomed] = useState(false);
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
+
+  useEffect(() => {
+    if (!product) return;
+    setSelectedImage(imageUrl(product.images?.[0]?.url || product.image || product.images?.[0]));
+    setSelectedSize(product.sizes?.[0] || product.variants?.[0]?.size || '');
+    setSelectedColor(product.colors?.[0]?.name || product.variants?.[0]?.color?.name || '');
+    setQuantity(1);
+    setJustAdded(false);
+    setIsZoomed(false);
+    setZoomPos({ x: 50, y: 50 });
+  }, [product]);
 
   const handleMouseMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -60,7 +71,15 @@ export default function QuickViewModal({ product, onClose }) {
 
   if (!product) return null;
 
-  const images = [product.image, product.secondaryImage].filter(Boolean);
+  const images = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(product.images) ? product.images.map((i) => (typeof i === 'string' ? imageUrl(i) : i?.url ? imageUrl(i.url) : null)) : []),
+        product.image ? imageUrl(product.image) : null,
+        product.secondaryImage ? imageUrl(product.secondaryImage) : null,
+      ].filter(Boolean)
+    )
+  );
 
   const handleAddToCart = () => {
     const matchedVariant =
@@ -322,8 +341,10 @@ export default function QuickViewModal({ product, onClose }) {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="h-7 w-7 rounded-lg hover:bg-white text-[#14211d] font-bold flex items-center justify-center transition-colors"
+                    disabled={quantity >= MAX_QTY}
+                    onClick={() => setQuantity(Math.min(MAX_QTY, quantity + 1))}
+                    aria-label="Increase quantity"
+                    className="h-7 w-7 rounded-lg hover:bg-white disabled:opacity-40 text-[#14211d] font-bold flex items-center justify-center transition-colors cursor-pointer"
                   >
                     +
                   </button>

@@ -19,9 +19,9 @@ import { motion } from 'framer-motion';
 import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';
-import { addToCart } from '@/features/cart/cartSlice';
+import { addToCart, MAX_QTY } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -46,10 +46,10 @@ export default function ProductDetailPage() {
     if (!raw) return null;
 
     const rawImages = Array.isArray(raw.images) && raw.images.length > 0
-      ? raw.images.map((img) => (typeof img === 'string' ? img : img.url || '/images/hero-fashion-rack.jpg'))
-      : [raw.image || '/images/hero-fashion-rack.jpg'];
+      ? raw.images.map((img) => imageUrl(typeof img === 'string' ? img : img.url))
+      : [imageUrl(raw.image)];
 
-    const primaryImg = raw.images?.[0]?.url || raw.image || rawImages[0] || '/images/hero-fashion-rack.jpg';
+    const primaryImg = imageUrl(raw.images?.[0]?.url || raw.image) || rawImages[0];
 
     // Normalize colors from variants or fallback
     const rawVariants = Array.isArray(raw.variants) ? raw.variants : [];
@@ -74,18 +74,37 @@ export default function ProductDetailPage() {
     const catName = typeof raw.category === 'object' ? raw.category?.name : (raw.category || 'Apparel');
     const catSlug = typeof raw.category === 'object' ? raw.category?.slug : (typeof raw.category === 'string' ? raw.category.toLowerCase() : 'shop');
 
+    const computedFinal =
+      raw.salePrice ||
+      raw.finalPrice ||
+      (raw.discountPercent > 0
+        ? Math.round(raw.price * (1 - raw.discountPercent / 100) * 100) / 100
+        : raw.price);
+    const basePrice = raw.originalPrice || raw.price;
+    const hasDiscount = Boolean(
+      (raw.discountPercent && raw.discountPercent > 0) ||
+      (basePrice && computedFinal < basePrice)
+    );
+    const discountPct = raw.discountPercent > 0
+      ? raw.discountPercent
+      : hasDiscount
+        ? Math.round(((basePrice - computedFinal) / basePrice) * 100)
+        : 0;
+
     return {
       ...raw,
       id: raw._id || raw.id,
       _id: raw._id || raw.id,
       slug: raw.slug || slug,
       name: raw.name,
-      price: raw.salePrice || raw.finalPrice || raw.price,
-      originalPrice: raw.price && raw.salePrice ? raw.price : raw.originalPrice,
-      rating: raw.rating || 4.8,
-      reviewsCount: raw.reviewsCount || raw.reviews || 84,
+      price: computedFinal,
+      finalPrice: computedFinal,
+      originalPrice: hasDiscount ? basePrice : null,
+      discount: discountPct > 0 ? `${discountPct}% OFF` : null,
+      rating: raw.ratingAverage || raw.rating || 4.8,
+      reviewsCount: raw.ratingCount || raw.reviewsCount || raw.reviews || 12,
       image: primaryImg,
-      images: rawImages.length > 1 ? rawImages : [primaryImg, raw.secondaryImage || primaryImg].filter(Boolean),
+      images: rawImages,
       sizes,
       colors,
       variants: rawVariants,
@@ -93,10 +112,12 @@ export default function ProductDetailPage() {
       categoryLabel: catName,
       categorySlug: catSlug,
       description: raw.description || 'Premium craftsmanship meets timeless style. Made with sustainably sourced materials and engineered for everyday comfort and lasting durability.',
-      inStock: raw.totalStock > 0 || rawVariants.some((v) => v.stock > 0) || raw.inStock !== false,
+      inStock: rawVariants.length > 0
+        ? rawVariants.some((v) => v.inStock !== undefined ? v.inStock : v.stock > 0)
+        : (raw.totalStock > 0 || Boolean(raw.inStock)),
       sku: raw.sku || `GLM-${(raw.slug || 'PRD').toUpperCase().slice(0, 8)}`,
     };
-  }, [serverProduct, fallbackProduct, slug]);
+  }, [serverProduct, slug]);
 
   const prodId = product?._id || product?.id;
   const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
@@ -177,19 +198,37 @@ export default function ProductDetailPage() {
       return rawRelated
         .filter((p) => p.slug !== slug && (p._id || p.id) !== product.id)
         .slice(0, 4)
-        .map((p) => ({
-          id: p._id || p.id,
-          _id: p._id,
-          slug: p.slug,
-          name: p.name,
-          price: p.salePrice || p.finalPrice || p.price,
-          image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
-          images: p.images || [],
-          rating: p.rating || 4.8,
-          reviewsCount: p.reviewsCount || 12,
-          badge: p.isFeatured ? 'FEATURED' : undefined,
-          inStock: p.totalStock > 0 || p.inStock,
-        }));
+        .map((p) => {
+          const relVars = Array.isArray(p.variants) ? p.variants : [];
+          const relSizes = [...new Set(relVars.map((v) => v.size).filter(Boolean))];
+          const relColorMap = new Map();
+          relVars.forEach((v) => {
+            if (v.color?.name && !relColorMap.has(v.color.name)) {
+              relColorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
+            }
+          });
+          const relFinal = p.finalPrice || p.salePrice || (p.discountPercent > 0 ? Math.round(p.price * (1 - p.discountPercent / 100) * 100) / 100 : p.price);
+          const hasDisc = (p.discountPercent > 0) || (relFinal < p.price);
+          return {
+            id: p._id || p.id,
+            _id: p._id,
+            slug: p.slug,
+            name: p.name,
+            brand: p.brand || 'Glome',
+            price: relFinal,
+            originalPrice: hasDisc ? p.price : null,
+            discount: p.discountPercent > 0 ? `-${p.discountPercent}%` : null,
+            image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+            images: p.images || [],
+            variants: relVars,
+            colors: relColorMap.size > 0 ? Array.from(relColorMap.values()) : [{ name: 'Default', hex: '#14211d' }],
+            sizes: relSizes.length > 0 ? relSizes : ['Standard'],
+            rating: p.ratingAverage || p.rating || 4.8,
+            reviewsCount: p.ratingCount || p.reviewsCount || 12,
+            badge: p.isFeatured ? 'FEATURED' : undefined,
+            inStock: p.totalStock > 0 || relVars.some((v) => v.inStock || v.stock > 0) || Boolean(p.inStock),
+          };
+        });
     }
 
     return [];
@@ -224,17 +263,22 @@ export default function ProductDetailPage() {
 
   const galleryImages = (product.images && product.images.length > 0 ? product.images : [product.image, product.secondaryImage]).filter(Boolean);
 
-  const handleAddToCart = () => {
-    const matchedVariant =
-      product?.variants?.find(
-        (v) =>
-          (!selectedSize || v.size === selectedSize) &&
-          (!selectedColor || v.color?.name === selectedColor)
-      ) ||
-      product?.variants?.find((v) => !selectedSize || v.size === selectedSize) ||
-      product?.variants?.find((v) => !selectedColor || v.color?.name === selectedColor) ||
-      product?.variants?.[0];
+  const matchedVariant =
+    product?.variants?.find(
+      (v) =>
+        (!selectedSize || v.size === selectedSize) &&
+        (!selectedColor || v.color?.name === selectedColor)
+    ) ||
+    product?.variants?.find((v) => !selectedSize || v.size === selectedSize) ||
+    product?.variants?.find((v) => !selectedColor || v.color?.name === selectedColor) ||
+    product?.variants?.[0];
 
+  const isSelectedInStock = matchedVariant
+    ? (matchedVariant.inStock !== undefined ? matchedVariant.inStock : matchedVariant.stock > 0)
+    : product.inStock;
+
+  const handleAddToCart = () => {
+    if (!isSelectedInStock) return;
     dispatch(
       addToCart({
         product,
@@ -511,8 +555,10 @@ export default function ProductDetailPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="h-8 w-8 rounded-xl hover:bg-gray-100 text-[#14211d] font-bold flex items-center justify-center transition-colors"
+                    disabled={quantity >= MAX_QTY || !isSelectedInStock}
+                    onClick={() => setQuantity(Math.min(MAX_QTY, quantity + 1))}
+                    aria-label="Increase quantity"
+                    className="h-8 w-8 rounded-xl hover:bg-gray-100 disabled:opacity-40 text-[#14211d] font-bold flex items-center justify-center transition-colors cursor-pointer"
                   >
                     +
                   </button>
@@ -521,11 +567,14 @@ export default function ProductDetailPage() {
                 {/* Add to Bag Button */}
                 <button
                   type="button"
+                  disabled={!isSelectedInStock}
                   onClick={handleAddToCart}
-                  className={`flex-1 flex items-center justify-center gap-2 rounded-full py-4 px-6 text-xs sm:text-sm font-bold text-white shadow-md transition-all active:scale-98 ${
+                  className={`flex-1 flex items-center justify-center gap-2 rounded-full py-4 px-6 text-xs sm:text-sm font-bold text-white shadow-md transition-all active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                     justAdded
                       ? 'bg-emerald-600'
-                      : 'bg-[#0b3b2c] hover:bg-[#124e3b]'
+                      : !isSelectedInStock
+                        ? 'bg-gray-400'
+                        : 'bg-[#0b3b2c] hover:bg-[#124e3b]'
                   }`}
                 >
                   {justAdded ? (
@@ -533,6 +582,8 @@ export default function ProductDetailPage() {
                       <Check className="h-4 w-4" />
                       <span>Added to Shopping Bag!</span>
                     </>
+                  ) : !isSelectedInStock ? (
+                    <span>Out of Stock</span>
                   ) : (
                     <>
                       <ShoppingBag className="h-4 w-4" />
@@ -740,9 +791,10 @@ export default function ProductDetailPage() {
 
         <button
           type="button"
+          disabled={!isSelectedInStock}
           onClick={handleAddToCart}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-full py-3 px-5 text-xs font-bold text-white shadow-md transition-all active:scale-98 cursor-pointer ${
-            justAdded ? 'bg-emerald-600' : 'bg-[#0b3b2c] active:bg-[#124e3b]'
+          className={`flex-1 flex items-center justify-center gap-2 rounded-full py-3 px-5 text-xs font-bold text-white shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer ${
+            justAdded ? 'bg-emerald-600' : !isSelectedInStock ? 'bg-gray-400' : 'bg-[#0b3b2c] active:bg-[#124e3b]'
           }`}
         >
           {justAdded ? (
@@ -750,6 +802,8 @@ export default function ProductDetailPage() {
               <Check className="h-4 w-4" />
               <span>Added to Bag!</span>
             </>
+          ) : !isSelectedInStock ? (
+            <span>Out of Stock</span>
           ) : (
             <>
               <ShoppingBag className="h-4 w-4" />

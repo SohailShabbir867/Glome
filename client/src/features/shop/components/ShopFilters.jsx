@@ -11,6 +11,11 @@ export default function ShopFilters({
   onFilterChange,
   onResetFilters,
   totalResultsCount,
+  categoryCounts = {},
+  availableBrands,
+  availableSizes,
+  availableColors,
+  priceCeiling = 500,
   isMobileDrawer = false,
   onCloseMobileDrawer,
 }) {
@@ -24,6 +29,10 @@ export default function ShopFilters({
     onlySale,
     onlyInStock,
   } = filters;
+
+  const brandList = availableBrands?.length ? availableBrands : SHOP_BRANDS;
+  const sizeList = availableSizes?.length ? availableSizes : SHOP_SIZES;
+  const colorList = availableColors?.length ? availableColors : SHOP_COLORS;
 
   const handleCategorySelect = (catId) => {
     onFilterChange('category', catId === category ? 'all' : catId);
@@ -52,8 +61,8 @@ export default function ShopFilters({
     selectedBrands.length > 0 ||
     selectedSizes.length > 0 ||
     selectedColor !== '' ||
-    minPrice > 20 ||
-    maxPrice < 200 ||
+    minPrice > 0 ||
+    maxPrice < priceCeiling ||
     onlySale ||
     onlyInStock;
 
@@ -99,13 +108,15 @@ export default function ShopFilters({
                 }`}
               >
                 <span>{cat.label}</span>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
-                  }`}
-                >
-                  {cat.count}
-                </span>
+                {(categoryCounts[cat.id] ?? cat.count) !== undefined && (
+                  <span
+                    className={`text-[11px] tabular px-2 py-0.5 rounded-full ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+                    }`}
+                  >
+                    {categoryCounts[cat.id] ?? cat.count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -118,15 +129,15 @@ export default function ShopFilters({
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#14211d]">
             Price Range
           </h4>
-          <span className="text-xs font-semibold text-[#0b3b2c]">
+          <span className="text-xs tabular font-semibold text-[#0b3b2c]">
             ${minPrice} - ${maxPrice}
           </span>
         </div>
 
         <input
           type="range"
-          min="20"
-          max="200"
+          min="0"
+          max={priceCeiling}
           step="5"
           value={maxPrice}
           onChange={(e) => onFilterChange('maxPrice', Number(e.target.value))}
@@ -139,10 +150,10 @@ export default function ShopFilters({
             <input
               type="number"
               min="0"
-              max={maxPrice - 5}
+              max={Math.max(0, maxPrice - 5)}
               value={minPrice}
-              onChange={(e) => onFilterChange('minPrice', Number(e.target.value))}
-              className="w-full bg-transparent font-medium text-[#14211d] focus:outline-none"
+              onChange={(e) => onFilterChange('minPrice', Math.max(0, Number(e.target.value) || 0))}
+              className="w-full bg-transparent tabular font-medium text-[#14211d] focus:outline-none"
             />
           </div>
           <span className="text-gray-400 text-xs">to</span>
@@ -151,10 +162,10 @@ export default function ShopFilters({
             <input
               type="number"
               min={minPrice + 5}
-              max="300"
+              max={priceCeiling}
               value={maxPrice}
-              onChange={(e) => onFilterChange('maxPrice', Number(e.target.value))}
-              className="w-full bg-transparent font-medium text-[#14211d] focus:outline-none"
+              onChange={(e) => onFilterChange('maxPrice', Math.min(priceCeiling, Number(e.target.value) || priceCeiling))}
+              className="w-full bg-transparent tabular font-medium text-[#14211d] focus:outline-none"
             />
           </div>
         </div>
@@ -177,14 +188,14 @@ export default function ShopFilters({
           )}
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {SHOP_SIZES.map((size) => {
+          {sizeList.map((size) => {
             const isSelected = selectedSizes.includes(size);
             return (
               <button
                 key={size}
                 type="button"
                 onClick={() => handleSizeToggle(size)}
-                className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                className={`py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                   isSelected
                     ? 'border-[#0b3b2c] bg-[#0b3b2c] text-white shadow-xs'
                     : 'border-gray-200 bg-white text-[#14211d] hover:border-gray-400 hover:bg-gray-50'
@@ -214,7 +225,7 @@ export default function ShopFilters({
           )}
         </div>
         <div className="flex flex-wrap gap-2.5">
-          {SHOP_COLORS.map((col) => {
+          {colorList.map((col) => {
             const isSelected = selectedColor === col.name;
             return (
               <button
@@ -222,7 +233,7 @@ export default function ShopFilters({
                 type="button"
                 onClick={() => handleColorSelect(col.name)}
                 title={col.name}
-                className={`group relative flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110 ${
+                className={`group relative flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110 cursor-pointer ${
                   isSelected ? 'ring-2 ring-[#0b3b2c] ring-offset-2' : ''
                 }`}
               >
@@ -252,7 +263,7 @@ export default function ShopFilters({
           Brands
         </h4>
         <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-          {SHOP_BRANDS.map((brand) => {
+          {brandList.map((brand) => {
             const isSelected = selectedBrands.includes(brand.id);
             return (
               <label
@@ -268,7 +279,9 @@ export default function ShopFilters({
                   />
                   <span>{brand.label}</span>
                 </div>
-                <span className="text-[11px] text-gray-400">({brand.count})</span>
+                {brand.count !== undefined && (
+                  <span className="text-[11px] tabular text-gray-400">({brand.count})</span>
+                )}
               </label>
             );
           })}

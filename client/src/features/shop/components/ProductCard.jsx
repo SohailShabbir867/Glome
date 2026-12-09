@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { useDispatch } from 'react-redux';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 
 export default function ProductCard({ product, onQuickView, onQuickAdd }) {
   const dispatch = useDispatch();
@@ -52,10 +52,11 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
     toggleWishlistAction(prodId);
   };
 
-  const displayImage =
+  const displayImage = imageUrl(
     isHovered && product.secondaryImage
       ? product.secondaryImage
-      : (product.images?.[0]?.url || product.image || product.images?.[0] || '/images/hero-fashion-rack.jpg');
+      : (product.images?.[0]?.url || product.image || product.images?.[0]),
+  );
 
   const productUrl = `/product/${product.slug || product.id}`;
 
@@ -68,7 +69,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
       transition={{ duration: 0.35 }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative flex flex-col justify-between rounded-2xl bg-white p-3 sm:p-4 border border-gray-100/90 shadow-2xs hover:shadow-md hover:border-gray-200/80 transition-all duration-300"
+      className="group relative flex flex-col justify-between rounded-2xl bg-white p-3 sm:p-4 border border-[#e4ded3]/90 shadow-2xs hover:shadow-lg hover:-translate-y-0.5 hover:border-[#012d1d]/20 transition-all duration-300"
     >
       <div>
         {/* Image Container */}
@@ -112,7 +113,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
             type="button"
             onClick={handleToggleWishlist}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-xs hover:scale-110 active:scale-95 transition-all"
+            className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer"
           >
             <Heart
               className={`h-4 w-4 transition-colors ${

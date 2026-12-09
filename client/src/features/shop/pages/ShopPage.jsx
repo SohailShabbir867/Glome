@@ -21,6 +21,7 @@ import { SHOP_CATEGORIES } from '../data/filterOptions';
 import { useCategories } from '../hooks';
 import { matchesCategoryOrAudience } from '../utils/categoryMatcher';
 import { get } from '@/lib/api';
+import { imageUrl } from '@/lib/format';
 
 const ITEMS_PER_PAGE = 9;
 
@@ -67,8 +68,9 @@ export default function ShopPage() {
         audience: p.audience || 'unisex',
         price: p.finalPrice || p.price,
         originalPrice: p.discountPercent > 0 ? p.price : null,
-        images: p.images || [],
-        image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
+        discount: p.discountPercent > 0 ? `-${p.discountPercent}%` : null,
+        images: (p.images || []).map((img) => (typeof img === 'string' ? imageUrl(img) : { ...img, url: imageUrl(img.url) })),
+        image: imageUrl(p.images?.[0]?.url || p.image),
         rating: p.rating || 4.8,
         reviewsCount: p.reviewsCount || 12,
         inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
@@ -94,15 +96,50 @@ export default function ShopPage() {
   const initialSearch = searchParams.get('search') || '';
   const initialFilter = searchParams.get('filter') || '';
 
+  // Compute dynamic catalog bounds & facet options
+  const priceCeiling = useMemo(() => {
+    const highest = catalogItems.reduce((acc, item) => Math.max(acc, Number(item.price) || 0), 0);
+    return Math.max(500, Math.ceil(highest / 50) * 50);
+  }, [catalogItems]);
+
+  const facetOptions = useMemo(() => {
+    const brandCounts = new Map();
+    const sizeSet = new Set();
+    const colorMap = new Map();
+
+    catalogItems.forEach((item) => {
+      if (item.brand) {
+        const existing = brandCounts.get(item.brandId) || { id: item.brandId, label: item.brand, count: 0 };
+        existing.count += 1;
+        brandCounts.set(item.brandId, existing);
+      }
+      (item.sizes || []).forEach((s) => {
+        if (s && s !== 'Standard') sizeSet.add(s);
+      });
+      (item.colors || []).forEach((c) => {
+        if (c?.name && c.name !== 'Default' && !colorMap.has(c.name.toLowerCase())) {
+          colorMap.set(c.name.toLowerCase(), { name: c.name, hex: c.hex || '#14211d' });
+        }
+      });
+    });
+
+    return {
+      brands: Array.from(brandCounts.values()).sort((a, b) => b.count - a.count),
+      sizes: Array.from(sizeSet),
+      colors: Array.from(colorMap.values()),
+    };
+  }, [catalogItems]);
+
   // Local filter states
   const [category, setCategory] = useState(initialCategory);
   const [searchKeyword, setSearchKeyword] = useState(initialSearch);
   const [selectedBrands, setSelectedBrands] = useState([]);
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedColor, setSelectedColor] = useState('');
-  const [minPrice, setMinPrice] = useState(20);
-  const [maxPrice, setMaxPrice] = useState(200);
+  const [minPrice, setMinPrice] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(null);
   const [onlySale, setOnlySale] = useState(initialFilter === 'sale');
+  const effectiveMaxPrice = maxPrice ?? priceCeiling;
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [sortBy, setSortBy] = useState('popular');
   const [gridCols, setGridCols] = useState(3); // 3 or 4 columns
@@ -117,7 +154,7 @@ export default function ShopPage() {
     const search = searchParams.get('search');
     if (search !== null) setSearchKeyword(search);
     const filter = searchParams.get('filter');
-    if (filter === 'sale') setOnlySale(true);
+    setOnlySale(filter === 'sale');
   }, [location.pathname, searchParams]);
 
   // Handle generic filter change
@@ -153,8 +190,8 @@ export default function ShopPage() {
     setSelectedBrands([]);
     setSelectedSizes([]);
     setSelectedColor('');
-    setMinPrice(20);
-    setMaxPrice(200);
+    setMinPrice(0);
+    setMaxPrice(null);
     setOnlySale(false);
     setOnlyInStock(false);
     setCurrentPage(1);
@@ -199,7 +236,7 @@ export default function ShopPage() {
         return false;
       }
       // 6. Price
-      if (item.price < minPrice || item.price > maxPrice) {
+      if (item.price < minPrice || item.price > effectiveMaxPrice) {
         return false;
       }
       // 7. On Sale
@@ -226,7 +263,7 @@ export default function ShopPage() {
     selectedSizes,
     selectedColor,
     minPrice,
-    maxPrice,
+    effectiveMaxPrice,
     onlySale,
     onlyInStock,
     sortBy,
@@ -267,7 +304,7 @@ export default function ShopPage() {
     selectedBrands.length > 0,
     selectedSizes.length > 0,
     selectedColor !== '',
-    minPrice > 20 || maxPrice < 200,
+    minPrice > 0 || effectiveMaxPrice < priceCeiling,
     onlySale,
     onlyInStock,
   ].filter(Boolean).length;
@@ -326,13 +363,18 @@ export default function ShopPage() {
                 selectedSizes,
                 selectedColor,
                 minPrice,
-                maxPrice,
+                maxPrice: effectiveMaxPrice,
                 onlySale,
                 onlyInStock,
               }}
               onFilterChange={handleFilterChange}
               onResetFilters={handleResetFilters}
               totalResultsCount={filteredProducts.length}
+              categoryCounts={categoryCounts}
+              availableBrands={facetOptions.brands}
+              availableSizes={facetOptions.sizes}
+              availableColors={facetOptions.colors}
+              priceCeiling={priceCeiling}
             />
           </div>
 
@@ -653,13 +695,18 @@ export default function ShopPage() {
               selectedSizes,
               selectedColor,
               minPrice,
-              maxPrice,
+              maxPrice: effectiveMaxPrice,
               onlySale,
               onlyInStock,
             }}
             onFilterChange={handleFilterChange}
             onResetFilters={handleResetFilters}
             totalResultsCount={filteredProducts.length}
+            categoryCounts={categoryCounts}
+            availableBrands={facetOptions.brands}
+            availableSizes={facetOptions.sizes}
+            availableColors={facetOptions.colors}
+            priceCeiling={priceCeiling}
             isMobileDrawer={true}
             onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
           />
