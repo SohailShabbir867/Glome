@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { User } from './models/User.model.js';
 import { Product } from './models/Product.model.js';
 import { Coupon } from './models/Coupon.model.js';

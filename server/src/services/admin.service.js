@@ -157,7 +157,7 @@ export const updateStaff = async (id, data, actor) => {
     throw ApiError.badRequest('You cannot block your own account');
   }
   // The store must always keep an owner or super admin.
-  if ((user.role === ROLES.ADMIN || user.role === ROLES.SUPER_ADMIN) && (data.role === ROLES.SALES || data.status === USER_STATUS.BLOCKED)) {
+  if ((user.role === ROLES.ADMIN || user.role === ROLES.SUPER_ADMIN) && (data.status === USER_STATUS.BLOCKED || (data.role && data.role === ROLES.CUSTOMER))) {
     const otherAdmins = await User.countDocuments({
       role: { $in: [ROLES.ADMIN, ROLES.SUPER_ADMIN] },
       status: USER_STATUS.ACTIVE,

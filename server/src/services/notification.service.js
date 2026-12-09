@@ -17,7 +17,6 @@ export const notify = async ({ user, userId, role, type, title, body, link }) =>
 const visibleTo = (user) => {
   const roles = [user.role];
   if (user.role === ROLES.SUPER_ADMIN) roles.push(ROLES.ADMIN);
-  if (user.role === ROLES.SALES_MANAGER) roles.push(ROLES.SALES);
   return {
     $or: [{ user: user._id }, { role: { $in: roles } }],
   };

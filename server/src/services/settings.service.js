@@ -1,5 +1,4 @@
 import { Setting } from '../models/Setting.model.js';
-import { env } from '../config/env.js';
 
 // Card payments require full Stripe Elements and webhook infrastructure.
 // Until real Stripe is wired, card payments remain disabled to prevent accepting raw/fake card data.

@@ -1,17 +1,9 @@
 // Single source of truth for roles. Never type these strings by hand elsewhere.
-//   customer          -> buys things
-//   sales             -> handles orders, fulfilment, exchanges and customer messages
-//   sales_manager     -> leads sales team, order dispatch and commission oversight
-//   inventory_manager -> controls warehouse stock, restock and catalog
-//   security          -> monitors live CCTV surveillance, NVR playback and security alerts
-//   admin             -> the store owner: products, reports, discounts, settings
-//   super_admin       -> supreme owner authority across all store modules & staff management
+//   customer    -> buys things
+//   admin       -> store administrator: products, stocks, offers, orders, reports, customers, settings
+//   super_admin -> supreme owner authority across all store modules & team management
 export const ROLES = Object.freeze({
   CUSTOMER: 'customer',
-  SALES: 'sales',
-  SALES_MANAGER: 'sales_manager',
-  INVENTORY_MANAGER: 'inventory_manager',
-  SECURITY: 'security',
   ADMIN: 'admin',
   SUPER_ADMIN: 'super_admin',
 });
@@ -20,35 +12,23 @@ export const ROLE_LIST = Object.values(ROLES);
 
 export const ROLE_LABELS = Object.freeze({
   [ROLES.CUSTOMER]: 'Customer',
-  [ROLES.SALES]: 'Sales Representative',
-  [ROLES.SALES_MANAGER]: 'Sales Manager',
-  [ROLES.INVENTORY_MANAGER]: 'Inventory Controller',
-  [ROLES.SECURITY]: 'Chief Security Officer',
   [ROLES.ADMIN]: 'Store Administrator',
   [ROLES.SUPER_ADMIN]: 'Super Administrator',
 });
 
 export const ROLE_DESCRIPTIONS = Object.freeze({
-  [ROLES.SUPER_ADMIN]: 'Ultimate platform owner with supreme authority over all modules, staff management, and system configurations.',
-  [ROLES.ADMIN]: 'Store administrator responsible for products, warehouse stock, orders, reports, discounts, and customer support.',
-  [ROLES.SALES_MANAGER]: 'Leads sales team, manages customer orders, packing fulfillment, courier deliveries, and returns.',
-  [ROLES.INVENTORY_MANAGER]: 'Controls warehouse inventory, restock alerts, suppliers, catalog items, and fulfillment packing.',
-  [ROLES.SECURITY]: 'Monitors multi-zone live CCTV camera systems, configures IP streams, investigates security alerts, and inspects video recordings.',
-  [ROLES.SALES]: 'Customer-facing sales representative handling daily order verification, dispatching, and customer exchange requests.',
-  [ROLES.CUSTOMER]: 'Registered customer with shopping cart, orders history, and wishlist privileges.',
+  [ROLES.SUPER_ADMIN]: 'Full platform owner with authority over all store modules, stock, offers, team accounts, and system settings.',
+  [ROLES.ADMIN]: 'Store administrator responsible for managing products, warehouse stock, offers & coupons, orders, reports, and customer support.',
+  [ROLES.CUSTOMER]: 'Registered customer with shopping cart, order history, and wishlist privileges.',
 });
 
-// Roles that can enter the staff dashboards.
-export const STAFF_ROLES = [
-  ROLES.SALES,
-  ROLES.SALES_MANAGER,
-  ROLES.INVENTORY_MANAGER,
-  ROLES.SECURITY,
-  ROLES.ADMIN,
+// Roles that can enter the admin dashboard.
+export const STAFF_ROLES = Object.freeze([
   ROLES.SUPER_ADMIN,
-];
+  ROLES.ADMIN,
+]);
 
-// Roles allowed to access the admin portal (store owners only)
+// Roles allowed to access the admin portal
 export const ADMIN_ROLES = Object.freeze([
   ROLES.SUPER_ADMIN,
   ROLES.ADMIN,
@@ -64,10 +44,12 @@ export const OWNER_ROLES = Object.freeze([
 export const INVENTORY_ROLES = Object.freeze([
   ROLES.SUPER_ADMIN,
   ROLES.ADMIN,
-  ROLES.INVENTORY_MANAGER,
 ]);
 
-// Dedicated fine-grained permission keys - decoupled from UI tab keys
+// Legacy alias kept for route/service compatibility (strictly admin-only)
+export const SALES_ROLES = ADMIN_ROLES;
+
+// Dedicated fine-grained permission keys
 export const PERMISSIONS = Object.freeze({
   STORE_SETTINGS: 'store.settings',
   STAFF_MANAGE: 'staff.manage',
@@ -86,57 +68,19 @@ export const PERMISSIONS = Object.freeze({
   INVENTORY_ADJUST: 'inventory.adjust',
 });
 
-// Roles allowed to access the sales portal
-export const SALES_ROLES = [
-  ROLES.SUPER_ADMIN,
-  ROLES.ADMIN,
-  ROLES.SALES_MANAGER,
-  ROLES.SALES,
-  ROLES.INVENTORY_MANAGER,
-];
-
-// Roles allowed to access CCTV and Security surveillance streams
-export const SECURITY_ROLES = [
-  ROLES.SECURITY,
-  ROLES.ADMIN,
-  ROLES.SUPER_ADMIN,
+const ADMIN_PERMISSIONS = [
+  'dashboard', 'orders', 'exchanges', 'products', 'inventory', 'reviews',
+  'customers', 'messages', 'reports', 'payments', 'discounts', 'marketing',
+  'automations', 'settings',
+  'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
+  'coupons.manage', 'orders.assign', 'orders.refund', 'payments.record',
+  'customers.block', 'reviews.delete', 'logs.view',
+  'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
 ];
 
 export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
-  [ROLES.SUPER_ADMIN]: [
-    'dashboard', 'security', 'orders', 'packing', 'deliveries', 'exchanges',
-    'earnings', 'products', 'inventory', 'customers', 'messages', 'reports',
-    'payments', 'discounts', 'automations', 'staff', 'settings',
-    'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
-    'coupons.manage', 'orders.assign', 'orders.refund', 'payments.record',
-    'customers.block', 'reviews.delete', 'logs.view',
-    'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
-  ],
-  [ROLES.ADMIN]: [
-    'dashboard', 'security', 'orders', 'packing', 'deliveries', 'exchanges',
-    'earnings', 'products', 'inventory', 'customers', 'messages', 'reports',
-    'payments', 'discounts', 'automations', 'settings',
-    'store.settings', 'marketing.send', 'marketing.manage', 'staff.manage',
-    'coupons.manage', 'orders.assign', 'orders.refund', 'payments.record',
-    'customers.block', 'reviews.delete', 'logs.view',
-    'reports.view', 'exports.manage', 'products.manage', 'inventory.adjust',
-  ],
-  [ROLES.SECURITY]: [
-    'dashboard', 'security',
-  ],
-  [ROLES.SALES_MANAGER]: [
-    'dashboard', 'orders', 'packing', 'deliveries', 'exchanges',
-    'earnings', 'inventory', 'customers', 'messages', 'reports',
-    'orders.assign', 'orders.refund', 'payments.record',
-  ],
-  [ROLES.INVENTORY_MANAGER]: [
-    'dashboard', 'products', 'inventory', 'packing', 'deliveries',
-    'orders', 'reports', 'inventory.adjust',
-  ],
-  [ROLES.SALES]: [
-    'dashboard', 'orders', 'packing', 'deliveries', 'exchanges',
-    'inventory', 'messages', 'earnings',
-  ],
+  [ROLES.SUPER_ADMIN]: [...ADMIN_PERMISSIONS, 'staff'],
+  [ROLES.ADMIN]: ADMIN_PERMISSIONS,
   [ROLES.CUSTOMER]: [],
 });
 
@@ -155,4 +99,3 @@ export const USER_STATUS = Object.freeze({
   ACTIVE: 'active',
   BLOCKED: 'blocked',
 });
-
