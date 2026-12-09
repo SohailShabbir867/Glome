@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Download, MessageSquare, RefreshCcw, ShoppingBag } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Download, MessageSquare, Package, Percent, RefreshCcw, ShoppingBag, Warehouse } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, Skeleton, Table } from '@/components/ui';
 import { get } from '@/lib/api';
-import { compactMoney, money, num, percent, timeAgo } from '@/lib/format';
+import { compactMoney, imageUrl, money, num, percent, timeAgo } from '@/lib/format';
 import { useSelector } from 'react-redux';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { BarList, DonutChart, Funnel, Heatmap, MiniBars, RangeSelect, RevenueChart, StatCard, PALETTE } from '@/features/dashboard/charts';
@@ -21,12 +22,6 @@ export default function AdminOverviewPage() {
     queryFn: async () => (await get('/staff/analytics/admin', { params: { range } })).data,
     placeholderData: (p) => p,
   });
-  // The work queue comes from the same endpoint the sales team uses.
-  const queue = useQuery({
-    queryKey: ['sales-dashboard', 'queue'],
-    queryFn: async () => (await get('/staff/analytics/sales', { params: { range: '7d' } })).data,
-    refetchInterval: 60 * 1000,
-  });
 
   if (dash.isError) return <ErrorState error={dash.error} onRetry={dash.refetch} />;
   if (dash.isPending || !dash.data?.overview) return <OverviewSkeleton />;
@@ -34,19 +29,55 @@ export default function AdminOverviewPage() {
   const d = dash.data;
   const k = d.overview.kpis || {};
   const spark = (key) => (d.overview.series || []).map((r) => ({ v: r[key] }));
-  const q = queue.data?.queue;
+  const q = d.queue || {};
+  const offers = d.offers || { activeCoupons: 0, discountedProducts: 0, topOffers: [] };
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const margin = k.revenue?.value ? ((k.profit?.value || 0) / k.revenue.value) * 100 : 0;
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="space-y-6"
+    >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-bold text-forest">{greeting}, {(user?.name || 'Admin').split(' ')[0]}</h1>
-          <p className="mt-1 text-ink-muted">Here is how the store is doing compared with the previous period.</p>
+          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-caramel">
+            Unified Store Control
+          </span>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-forest">
+            {greeting}, {(user?.name || 'Admin').split(' ')[0]}
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Monitor sales performance, manage warehouse stock, and launch storewide offers from one dashboard.
+          </p>
         </div>
-        <RangeSelect value={range} onChange={setRange} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/admin/inventory"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest hover:border-forest transition-colors"
+          >
+            <Warehouse className="h-3.5 w-3.5 text-caramel" />
+            Manage Stock
+          </Link>
+          <Link
+            to="/admin/offers"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-light transition-colors shadow-xs"
+          >
+            <Percent className="h-3.5 w-3.5 text-gold" />
+            Put Offer / Coupon
+          </Link>
+          <Link
+            to="/admin/products"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest hover:border-forest transition-colors"
+          >
+            <Package className="h-3.5 w-3.5 text-forest" />
+            Products
+          </Link>
+          <RangeSelect value={range} onChange={setRange} />
+        </div>
       </div>
 
       {/* KPIs */}
@@ -109,7 +140,7 @@ export default function AdminOverviewPage() {
               <ul className="space-y-2.5">
                 {d.funnel.mostViewed.map((p) => (
                   <li key={p._id} className="flex items-center gap-3 text-sm">
-                    <img src={p.image} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                    <img src={imageUrl(p.image)} alt="" className="h-9 w-9 rounded-lg object-cover" />
                     <Link to={`/product/${p.slug}`} target="_blank" className="min-w-0 flex-1 truncate font-semibold text-forest hover:text-caramel">{p.name}</Link>
                     <span className="tabular text-ink-muted">{num(p.views)} views</span>
                   </li>
@@ -147,12 +178,12 @@ export default function AdminOverviewPage() {
           <BarList rows={d.breakdowns.byCity} labelKey="city" valueKey="revenue" color={PALETTE[2]} sub={(r) => `${r.orders} orders`} />
         </Card>
         <Card className="lg:col-span-2 2xl:col-span-1">
-          <CardHeader title="Sales team" description="Orders handled in this period" />
+          <CardHeader title="Admin fulfillment" description="Orders handled in this period" />
           {d.team.length === 0 ? (
-            <EmptyState title="No handled orders yet" description="Orders show up here once your team confirms them." />
+            <EmptyState title="No handled orders yet" description="Orders show up here once an admin confirms them." />
           ) : (
             <Table
-              caption="Sales team performance"
+              caption="Admin fulfillment performance"
               rowKey="_id"
               rows={d.team}
               columns={[
@@ -166,11 +197,11 @@ export default function AdminOverviewPage() {
         </Card>
       </div>
 
-      {/* Stock + marketing */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Stock + Active Offers + Marketing */}
+      <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
         <Card>
-          <CardHeader title="Inventory health" action={<Link to="/admin/inventory" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Open inventory <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <CardHeader title="Inventory health" action={<Link to="/admin/inventory" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Manage stock <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-2">
             <Mini label="Units in stock" value={num(d.inventory.units)} />
             <Mini label="Stock at cost" value={compactMoney(d.inventory.costValue)} />
             <Mini label="Stock at retail" value={compactMoney(d.inventory.retailValue)} />
@@ -180,7 +211,7 @@ export default function AdminOverviewPage() {
             <ul className="mt-5 divide-y divide-line border-t border-line">
               {d.inventory.lowProducts.slice(0, 5).map((p) => (
                 <li key={p._id} className="flex items-center gap-3 py-2.5">
-                  <img src={p.image} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                  <img src={imageUrl(p.image)} alt="" className="h-9 w-9 rounded-lg object-cover" />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-forest">{p.name}</span>
                   <Badge tone={p.totalStock === 0 ? 'danger' : 'warning'}>{p.totalStock === 0 ? 'Sold out' : `${p.totalStock} left`}</Badge>
                 </li>
@@ -189,17 +220,47 @@ export default function AdminOverviewPage() {
           )}
           {d.inventory.deadStock.length > 0 && (
             <p className="mt-4 rounded-xl bg-cream p-3 text-sm text-ink-muted">
-              <strong className="text-forest">Slow movers:</strong> {d.inventory.deadStock.map((p) => p.name).join(', ')} have barely sold in 45+ days. Consider a discount.
+              <strong className="text-forest">Slow movers:</strong> {d.inventory.deadStock.map((p) => p.name).join(', ')} have barely sold in 45+ days. Consider a markdown offer.
             </p>
           )}
         </Card>
 
         <Card>
+          <CardHeader title="Offers & markdowns" action={<Link to="/admin/offers" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Manage offers <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
+          <dl className="grid grid-cols-2 gap-3">
+            <Mini label="Products on sale" value={num(offers.discountedProducts || 0)} />
+            <Mini label="Active coupons" value={num(offers.activeCoupons || 0)} />
+          </dl>
+          <p className="mb-2 mt-5 text-sm font-semibold text-forest">Top active product offers</p>
+          {(!offers.topOffers || offers.topOffers.length === 0) ? (
+            <div className="rounded-xl bg-cream p-4 text-sm text-ink-muted">
+              No products currently discounted. Visit <Link to="/admin/offers" className="font-semibold text-caramel hover:underline">Offers &amp; Coupons</Link> to launch a markdown.
+            </div>
+          ) : (
+            <ul className="divide-y divide-line border-t border-line">
+              {offers.topOffers.map((p) => {
+                const sale = Math.round((p.price * (1 - p.discountPercent / 100)) * 100) / 100;
+                return (
+                  <li key={p._id} className="flex items-center gap-3 py-2.5 text-sm">
+                    <img src={imageUrl(p.images?.[0]?.url)} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-forest">{p.name}</span>
+                      <span className="text-xs text-ink-muted tabular">{money(sale)} <span className="line-through opacity-60">{money(p.price)}</span></span>
+                    </div>
+                    <Badge tone="info">-{p.discountPercent}%</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="lg:col-span-2 2xl:col-span-1">
           <CardHeader title="Marketing" action={<Link to="/admin/campaigns" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Campaigns <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
           <dl className="grid grid-cols-3 gap-3">
             <Mini label="Newsletter subscribers" value={num(d.marketing.subscribers.subscribed || 0)} />
-            <Mini label="Customers who opted in" value={num(d.marketing.optedInCustomers)} />
-            <Mini label="Average rating" value={d.ratings.count ? `${d.ratings.average.toFixed(1)} ★` : 'None'} />
+            <Mini label="Opted in" value={num(d.marketing.optedInCustomers)} />
+            <Mini label="Avg rating" value={d.ratings.count ? `${d.ratings.average.toFixed(1)} / 5` : 'None'} />
           </dl>
           <p className="mb-2 mt-5 text-sm font-semibold text-forest">Recent campaigns</p>
           {d.marketing.recentCampaigns.length === 0 ? (
@@ -222,9 +283,9 @@ export default function AdminOverviewPage() {
       </div>
 
       <div className="flex justify-end">
-        <button onClick={() => downloadFile('/staff/export/orders', 'orders.csv')} className="flex items-center gap-2 text-sm font-semibold text-caramel hover:underline"><Download className="h-4 w-4" aria-hidden /> Download all orders (CSV)</button>
+        <button onClick={() => downloadFile('/staff/export/orders', 'orders.csv')} className="flex items-center gap-2 text-sm font-semibold text-caramel hover:underline cursor-pointer"><Download className="h-4 w-4" aria-hidden /> Download all orders (CSV)</button>
       </div>
-    </div>
+    </motion.div>
   );
 }
 

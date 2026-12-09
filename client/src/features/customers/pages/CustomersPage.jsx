@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Mail, Users } from 'lucide-react';
@@ -83,7 +83,7 @@ export default function CustomersPage() {
 function CustomerDrawer({ id, onClose, canBlock }) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const base = useLocation().pathname.startsWith('/admin') ? '/admin' : '/sales';
+  const base = '/admin';
   const detail = useQuery({ queryKey: ['customer', id], queryFn: async () => (await get(`/staff/customers/${id}`)).data, enabled: Boolean(id) });
 
   const setStatus = useMutation({

@@ -23,11 +23,8 @@ import { selectCurrentUser } from '@/features/auth/authSlice';
 import PageHeader from '@/features/dashboard/PageHeader';
 
 const DISPLAY_ROLES = [
+  ROLES.SUPER_ADMIN,
   ROLES.ADMIN,
-  ROLES.SALES_MANAGER,
-  ROLES.INVENTORY_MANAGER,
-  ROLES.SECURITY,
-  ROLES.SALES,
 ];
 
 export default function TeamPage() {
@@ -43,16 +40,16 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Team & Access Control"
-        description="The people who run your store. Staff handle orders, inventory, surveillance, and customer support. Administrators maintain storewide operations."
+        title="Admin Team & Access Control"
+        description="Manage store administrators who run products, stock, offers, orders, and customer support."
         actions={
           <Button onClick={() => setModal({ type: 'new' })}>
-            <Plus className="h-4 w-4" aria-hidden /> Add team member
+            <Plus className="h-4 w-4" aria-hidden /> Add admin
           </Button>
         }
       />
 
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid gap-4 sm:grid-cols-2">
         {DISPLAY_ROLES.map((r) => (
           <div key={r} className="rounded-2xl border border-line bg-white p-5 shadow-card transition-all hover:border-forest/20">
             <dt className="flex items-center justify-between">
@@ -230,7 +227,7 @@ function PersonModal({ person, isSelf, currentUserRole, onSuccessCredentials, on
     name: person?.name || '',
     email: person?.email || '',
     password: '',
-    role: person?.role || ROLES.SALES,
+    role: person?.role || ROLES.ADMIN,
     phone: person?.phone || '',
     title: person?.title || '',
     status: person?.status || 'active',
@@ -343,10 +340,6 @@ function PersonModal({ person, isSelf, currentUserRole, onSuccessCredentials, on
           disabled={isSelf}
           hint={ROLE_DESCRIPTIONS[form.role]}
         >
-          <option value={ROLES.SALES}>Sales Representative</option>
-          <option value={ROLES.SALES_MANAGER}>Sales Manager</option>
-          <option value={ROLES.INVENTORY_MANAGER}>Inventory Controller</option>
-          <option value={ROLES.SECURITY}>Chief Security Officer</option>
           <option value={ROLES.ADMIN}>Store Administrator</option>
           {isSuperAdmin && (
             <option value={ROLES.SUPER_ADMIN}>Super Administrator</option>

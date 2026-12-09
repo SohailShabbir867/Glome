@@ -41,7 +41,7 @@ export default function ExchangesPage() {
   const rows = list.data?.data || [];
 
   const close = () => setActive(null);
-  const done = () => { close(); queryClient.invalidateQueries({ queryKey: ['exchanges'] }); queryClient.invalidateQueries({ queryKey: ['sales-dashboard'] }); };
+  const done = () => { close(); queryClient.invalidateQueries({ queryKey: ['exchanges'] }); queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }); };
 
   return (
     <div className="space-y-5">
