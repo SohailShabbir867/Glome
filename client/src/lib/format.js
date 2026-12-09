@@ -74,4 +74,20 @@ export const sortSizes = (sizes = []) =>
   });
 
 // Images uploaded to the server come back as "/uploads/x.jpg"; remote images are absolute.
-export const imageUrl = (url) => url || '/images/hero-fashion-rack.jpg';
+export const imageUrl = (url) => {
+  if (!url) return '/images/hero-fashion-rack.jpg';
+  if (url.startsWith('/uploads/')) {
+    const apiBase = import.meta.env?.VITE_API_URL || '';
+    if (/^https?:\/\//i.test(apiBase)) {
+      try {
+        return `${new URL(apiBase).origin}${url}`;
+      } catch {
+        return url;
+      }
+    }
+    if (import.meta.env?.DEV && typeof window !== 'undefined' && window.location.port === '5173') {
+      return `http://${window.location.hostname}:5000${url}`;
+    }
+  }
+  return url;
+};
