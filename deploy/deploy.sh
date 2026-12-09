@@ -145,7 +145,7 @@ pm2 save > /dev/null
 
 healthy=0
 for _ in $(seq 1 40); do
-  if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$API_PORT/health"; then healthy=1; break; fi
+  if curl -fs -m 3 -o /dev/null "http://127.0.0.1:$API_PORT/health"; then healthy=1; break; fi
   sleep 1
 done
 if [ "$healthy" -ne 1 ]; then

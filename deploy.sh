@@ -402,8 +402,8 @@ if [ ! -f "$APP_DIR/.env" ]; then
     cat > .env <<EOF
 NODE_ENV=production
 PORT=5007
-CLIENT_URL=https://glome.deveolpersohail.online
-APP_URL=https://glome.deveolpersohail.online
+CLIENT_URL=https://glome.devsohail.tech
+APP_URL=https://glome.devsohail.tech
 MONGO_ROOT_USER=glome_admin
 MONGO_ROOT_PASSWORD=${mongo_password}
 MONGO_URI=mongodb://glome_admin:${mongo_password}@127.0.0.1:27019/glome?authSource=admin
@@ -412,11 +412,12 @@ JWT_REFRESH_SECRET=$(random_hex 32)
 JWT_ACCESS_EXPIRES=15m
 JWT_REFRESH_EXPIRES=7d
 CRON_ENABLED=true
+ALLOW_SIMULATED_EMAIL=true
 SMTP_HOST=
 SMTP_PORT=465
 SMTP_USER=
 SMTP_PASS=
-EMAIL_FROM="Glome <orders@glome.deveolpersohail.online>"
+EMAIL_FROM="Glome <orders@glome.devsohail.tech>"
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
 ADMIN_NAME=
@@ -434,7 +435,7 @@ fi
 
 CLIENT_URL="$(env_get CLIENT_URL)"
 CLIENT_URL="${CLIENT_URL%%,*}"
-[ -n "$CLIENT_URL" ] || CLIENT_URL="https://glome.deveolpersohail.online"
+[ -n "$CLIENT_URL" ] || CLIENT_URL="https://glome.devsohail.tech"
 
 APP_URL="$(env_get APP_URL)"
 APP_URL="${APP_URL%%,*}"
@@ -471,6 +472,13 @@ if [ -z "$(env_get MONGO_URI)" ]; then
   fi
 fi
 
+if [ -z "$(env_get SMTP_HOST)" ] || [ -z "$(env_get SMTP_USER)" ] || [ -z "$(env_get SMTP_PASS)" ]; then
+  if [ -z "$(env_get ALLOW_SIMULATED_EMAIL)" ]; then
+    env_set ALLOW_SIMULATED_EMAIL true
+  fi
+  warn "SMTP is not configured: running with ALLOW_SIMULATED_EMAIL=true (emails logged only until SMTP_* is set)."
+fi
+
 if [ -d "$APP_DIR/server" ]; then
   cp "$APP_DIR/.env" "$APP_DIR/server/.env" 2>/dev/null \
     || warn "Could not refresh server/.env (owned by another user?)."
@@ -479,10 +487,6 @@ fi
 
 if [ ! -f "$APP_DIR/client/.env" ]; then
   printf 'VITE_API_URL=/api/v1\n' > "$APP_DIR/client/.env"
-fi
-
-if [ -z "$(env_get SMTP_HOST)" ] || [ -z "$(env_get SMTP_USER)" ] || [ -z "$(env_get SMTP_PASS)" ]; then
-  warn "SMTP is not configured: password-reset, order and review e-mails will only be logged, not delivered."
 fi
 
 API_PORT="$(env_get PORT)"
@@ -516,7 +520,7 @@ if command -v docker > /dev/null 2>&1; then
     MONGO_ROOT_USER="${MONGO_ROOT_USER:-glome_admin}"
     MONGO_APP_USER="${MONGO_APP_USER:-glome_app}"
     MONGO_APP_PASSWORD="${MONGO_APP_PASSWORD:-$MONGO_ROOT_PASSWORD}"
-    docker exec glome-mongo mongosh admin --quiet --eval "
+    docker exec glome-mongo mongosh admin -u "${MONGO_ROOT_USER}" -p "${MONGO_ROOT_PASSWORD}" --authenticationDatabase admin --quiet --eval "
       try {
         db.createUser({ user: '${MONGO_ROOT_USER}', pwd: '${MONGO_ROOT_PASSWORD}', roles: [{ role: 'root', db: 'admin' }] });
       } catch(e) {
@@ -576,7 +580,7 @@ if [ "$RUN_BACKEND" -eq 1 ]; then
 
   healthy=0
   for _ in $(seq 1 30); do
-    if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:${API_PORT}/health"; then
+    if curl -fs -m 3 -o /dev/null "http://127.0.0.1:${API_PORT}/health"; then
       healthy=1
       break
     fi
@@ -595,7 +599,7 @@ if [ "$RUN_BACKEND" -eq 1 ]; then
       fi
       pm2 reload ecosystem.config.cjs --update-env > /dev/null 2>&1 || true
       for _ in $(seq 1 20); do
-        if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:${API_PORT}/health"; then
+        if curl -fs -m 3 -o /dev/null "http://127.0.0.1:${API_PORT}/health"; then
           warn "Rollback complete: the previous API version answers again."
           break
         fi
@@ -632,7 +636,7 @@ if command -v nginx > /dev/null 2>&1 && [ "$RUN_BACKEND" -eq 1 ]; then
       fi
     done
     if [ -z "$CONF_FILE" ]; then
-      CONF_FILE="$(grep -l "glome.deveolpersohail.online" /etc/nginx/sites-enabled/* 2>/dev/null | head -n 1 || true)"
+      CONF_FILE="$(grep -l "glome.devsohail.tech" /etc/nginx/sites-enabled/* 2>/dev/null | head -n 1 || true)"
     fi
 
     if [ -n "$CONF_FILE" ] && [ -f "$CONF_FILE" ]; then

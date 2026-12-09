@@ -14,7 +14,7 @@ deploy/
 ├── ecosystem.config.cjs                     # Production PM2 process configuration
 ├── docker-compose.yml                       # Production MongoDB database container
 ├── nginx/
-│   └── glome.deveolpersohail.online.conf   # Production Nginx reverse proxy & HTTPS configuration
+│   └── glome.devsohail.tech.conf   # Production Nginx reverse proxy & HTTPS configuration
 ├── env/
 │   ├── root.env.example                     # Environment template for repository root .env
 │   └── server.env.production.example        # Environment template for server/.env
@@ -73,7 +73,7 @@ bash deploy/deploy.sh
 
 ## Nginx Updates
 
-If you modify `deploy/nginx/glome.deveolpersohail.online.conf`, apply changes instantly:
+If you modify `deploy/nginx/glome.devsohail.tech.conf`, apply changes instantly:
 
 ```bash
 sudo bash deploy/setup-server.sh --nginx
