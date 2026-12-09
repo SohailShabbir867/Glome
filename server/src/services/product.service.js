@@ -36,8 +36,14 @@ const sanitizePublicProduct = (p) => {
   const clean = { ...p };
   delete clean.costPrice;
   delete clean.createdBy;
-  const inStock = clean.totalStock > 0 || clean.inStock || false;
+  const variantHasStock = Array.isArray(clean.variants)
+    ? clean.variants.some((v) => (v.stock !== undefined ? v.stock > 0 : Boolean(v.inStock)))
+    : false;
+  const inStock = (clean.totalStock ?? 0) > 0 || Boolean(clean.inStock) || variantHasStock;
   clean.inStock = inStock;
+  if (clean.finalPrice === undefined && typeof clean.price === 'number') {
+    clean.finalPrice = Math.round(clean.price * (1 - (clean.discountPercent || 0) / 100) * 100) / 100;
+  }
   delete clean.totalStock;
 
   if (Array.isArray(clean.variants)) {
@@ -182,6 +188,15 @@ export const getRelated = async (slug, limit = 4) => {
 
 // ---- Admin / staff ----------------------------------------------------------------------
 
+const withComputedProductFields = (p) => {
+  const totalStock = Array.isArray(p.variants)
+    ? p.variants.reduce((sum, v) => sum + (v.stock || 0), 0)
+    : 0;
+  const finalPrice = Math.round((p.price || 0) * (1 - (p.discountPercent || 0) / 100) * 100) / 100;
+  const isLowStock = totalStock <= (p.lowStockThreshold ?? 5);
+  return { ...p, totalStock, finalPrice, isLowStock };
+};
+
 export const adminListProducts = async (q) => {
   const filter = {};
   if (q.q) filter.$or = [{ name: new RegExp(escapeRegex(q.q), 'i') }, { 'variants.sku': new RegExp(escapeRegex(q.q), 'i') }];
@@ -190,6 +205,9 @@ export const adminListProducts = async (q) => {
   if (q.status === 'archived') filter.isActive = false;
   if (q.featured) filter.isFeatured = true;
   if (q.trending) filter.isTrending = true;
+  if (q.lowStock) {
+    filter.$expr = { $lte: [{ $sum: '$variants.stock' }, '$lowStockThreshold'] };
+  }
 
   const [items, total] = await Promise.all([
     Product.find(filter)
@@ -197,18 +215,20 @@ export const adminListProducts = async (q) => {
       .skip((q.page - 1) * q.limit)
       .limit(q.limit)
       .populate('category', 'name slug')
-      .lean({ virtuals: true }),
+      .lean(),
     Product.countDocuments(filter),
   ]);
 
-  const mapped = q.lowStock ? items.filter((p) => p.totalStock <= p.lowStockThreshold) : items;
-  return { items: mapped, meta: { page: q.page, limit: q.limit, total, pages: Math.ceil(total / q.limit) } };
+  return {
+    items: items.map(withComputedProductFields),
+    meta: { page: q.page, limit: q.limit, total, pages: Math.ceil(total / q.limit) },
+  };
 };
 
 export const getProductById = async (id) => {
-  const product = await Product.findById(id).populate('category', 'name slug').lean({ virtuals: true });
+  const product = await Product.findById(id).populate('category', 'name slug').lean();
   if (!product) throw ApiError.notFound('Product not found');
-  return product;
+  return withComputedProductFields(product);
 };
 
 
