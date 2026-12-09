@@ -1,82 +1,58 @@
 import {
+  Activity,
   BarChart3,
-  Boxes,
-  ClipboardList,
-  History,
   LayoutDashboard,
-  Mail,
+  Megaphone,
   MessageSquare,
   Package,
-  RefreshCcw,
+  Percent,
+  RefreshCw,
   Settings,
+  ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Star,
-  Tag,
   Users,
-  UserCog,
-  Workflow,
+  Warehouse,
 } from 'lucide-react';
 
-// The sidebar for each role. `end` makes the link active only on the exact path (for the overview).
-export const ADMIN_NAV = [
+// Navigation sections rendered in the unified Admin Dashboard sidebar.
+export const ADMIN_NAV_GROUPS = [
   {
+    title: 'Overview & Orders',
     items: [
-      { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-      { to: '/admin/orders', label: 'Orders', icon: ShoppingBag },
-      { to: '/admin/exchanges', label: 'Exchanges', icon: RefreshCcw },
+      { to: '/admin', end: true, label: 'Overview', icon: LayoutDashboard, permissionKey: 'dashboard' },
+      { to: '/admin/orders', label: 'Orders', icon: ShoppingBag, badgeKey: 'openOrders', permissionKey: 'orders' },
+      { to: '/admin/exchanges', label: 'Exchanges', icon: RefreshCw, badgeKey: 'exchanges', permissionKey: 'exchanges' },
     ],
   },
   {
-    title: 'Catalog',
+    title: 'Stock & Catalog',
     items: [
-      { to: '/admin/products', label: 'Products', icon: Package },
-      { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
-      { to: '/admin/reviews', label: 'Reviews', icon: Star },
+      { to: '/admin/inventory', label: 'Stock & Inventory', icon: Warehouse, badgeKey: 'lowStock', permissionKey: 'inventory' },
+      { to: '/admin/products', label: 'Products', icon: Package, permissionKey: 'products' },
+      { to: '/admin/reviews', label: 'Reviews', icon: Star, permissionKey: 'reviews' },
     ],
   },
   {
-    title: 'Customers',
+    title: 'Offers & Growth',
     items: [
-      { to: '/admin/customers', label: 'Customers', icon: Users },
-      { to: '/admin/messages', label: 'Messages', icon: MessageSquare },
+      { to: '/admin/offers', label: 'Offers & Coupons', icon: Percent, permissionKey: 'discounts' },
+      { to: '/admin/campaigns', label: 'Campaigns', icon: Megaphone, permissionKey: 'marketing' },
+      { to: '/admin/automations', label: 'Automations', icon: Sparkles, permissionKey: 'automations' },
     ],
   },
   {
-    title: 'Marketing',
+    title: 'Store & Team',
     items: [
-      { to: '/admin/campaigns', label: 'Email campaigns', icon: Mail },
-      { to: '/admin/automations', label: 'Automations', icon: Workflow },
-      { to: '/admin/coupons', label: 'Coupons', icon: Tag },
-    ],
-  },
-  {
-    title: 'Store',
-    items: [
-      { to: '/admin/reports', label: 'Reports and exports', icon: BarChart3 },
-      { to: '/admin/team', label: 'Team', icon: UserCog },
-      { to: '/admin/activity', label: 'Activity log', icon: History },
-      { to: '/admin/settings', label: 'Settings', icon: Settings },
+      { to: '/admin/customers', label: 'Customers', icon: Users, permissionKey: 'customers' },
+      { to: '/admin/messages', label: 'Messages', icon: MessageSquare, badgeKey: 'unreadChat', permissionKey: 'messages' },
+      { to: '/admin/reports', label: 'Reports', icon: BarChart3, permissionKey: 'reports' },
+      { to: '/admin/team', label: 'Team', icon: ShieldCheck, permissionKey: 'staff' },
+      { to: '/admin/activity', label: 'Activity Log', icon: Activity, permissionKey: 'dashboard' },
+      { to: '/admin/settings', label: 'Settings', icon: Settings, permissionKey: 'settings' },
     ],
   },
 ];
 
-export const SALES_NAV = [
-  {
-    items: [
-      { to: '/sales', label: 'Today', icon: LayoutDashboard, end: true },
-      { to: '/sales/orders', label: 'Orders', icon: ClipboardList },
-      { to: '/sales/exchanges', label: 'Exchanges', icon: RefreshCcw },
-    ],
-  },
-  {
-    title: 'Customers',
-    items: [
-      { to: '/sales/messages', label: 'Messages', icon: MessageSquare },
-      { to: '/sales/customers', label: 'Customers', icon: Users },
-    ],
-  },
-  {
-    title: 'Stock',
-    items: [{ to: '/sales/inventory', label: 'Inventory', icon: Boxes }],
-  },
-];
+export const ADMIN_NAV = ADMIN_NAV_GROUPS.flatMap((group) => group.items);

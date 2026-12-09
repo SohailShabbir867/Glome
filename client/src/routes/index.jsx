@@ -4,7 +4,7 @@ import RootLayout from '@/app/RootLayout';
 import StoreLayout from '@/layouts/StoreLayout';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import RoleRoute from '@/routes/RoleRoute';
-import { ADMIN_ROLES, SALES_ROLES, SECURITY_ROLES } from '@/constants/roles';
+import { ADMIN_ROLES } from '@/constants/roles';
 
 import LandingPage from '@/features/landing/pages/LandingPage';
 import ShopPage from '@/features/shop/pages/ShopPage';
@@ -35,7 +35,7 @@ import AddressesPage from '@/features/account/pages/AddressesPage';
 import ProfilePage from '@/features/account/pages/ProfilePage';
 import AccountWishlistPage from '@/features/account/pages/WishlistPage';
 
-// Real Admin & Sales Sub-Pages
+// Admin Sub-Pages
 import AdminOverviewPage from '@/features/admin/pages/AdminOverviewPage';
 import StaffOrdersPage from '@/features/orders/pages/StaffOrdersPage';
 import ExchangesPage from '@/features/community/pages/ExchangesPage';
@@ -51,9 +51,6 @@ import ReportsPage from '@/features/admin/pages/ReportsPage';
 import TeamPage from '@/features/admin/pages/TeamPage';
 import ActivityPage from '@/features/admin/pages/ActivityPage';
 import SettingsPage from '@/features/admin/pages/SettingsPage';
-
-import SalesOverviewPage from '@/features/sales/pages/SalesOverviewPage';
-import SecurityDashboardPage from '@/features/security/pages/SecurityDashboardPage';
 
 export const router = createBrowserRouter([
   {
@@ -124,27 +121,7 @@ export const router = createBrowserRouter([
       { path: '/first-login', element: <FirstLoginPage /> },
       { path: '/force-change-password', element: <FirstLoginPage /> },
 
-      // Sales dashboard: sales, admin, super admin
-      {
-        element: <RoleRoute allowedRoles={SALES_ROLES} />,
-        children: [
-          {
-            path: '/sales',
-            element: <DashboardLayout title="Sales" />,
-            children: [
-              { index: true, element: <SalesOverviewPage /> },
-              { path: 'orders', element: <StaffOrdersPage /> },
-              { path: 'exchanges', element: <ExchangesPage /> },
-              { path: 'customers', element: <CustomersPage /> },
-              { path: 'messages', element: <MessagesPage /> },
-              { path: 'inventory', element: <InventoryPage /> },
-              { path: 'settings', element: <SettingsPage /> },
-            ],
-          },
-        ],
-      },
-
-      // Admin dashboard: admin, super admin
+      // Unified Admin dashboard: admin, super admin
       {
         element: <RoleRoute allowedRoles={ADMIN_ROLES} />,
         children: [
@@ -162,24 +139,13 @@ export const router = createBrowserRouter([
               { path: 'messages', element: <MessagesPage /> },
               { path: 'campaigns', element: <CampaignsPage /> },
               { path: 'automations', element: <AutomationsPage /> },
+              { path: 'offers', element: <CouponsPage /> },
               { path: 'coupons', element: <CouponsPage /> },
               { path: 'reports', element: <ReportsPage /> },
               { path: 'team', element: <TeamPage /> },
               { path: 'activity', element: <ActivityPage /> },
               { path: 'settings', element: <SettingsPage /> },
             ],
-          },
-        ],
-      },
-
-      // Security Surveillance dashboard: security, admin, super admin
-      {
-        element: <RoleRoute allowedRoles={SECURITY_ROLES} />,
-        children: [
-          {
-            path: '/security',
-            element: <DashboardLayout title="Security" />,
-            children: [{ index: true, element: <SecurityDashboardPage /> }],
           },
         ],
       },
