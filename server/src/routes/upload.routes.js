@@ -14,11 +14,18 @@ import { env } from '../config/env.js';
 export const UPLOAD_DIR = path.resolve(import.meta.dirname, '../../uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-if (env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET) {
+const isCloudinaryConfigured = () =>
+  Boolean(
+    env.CLOUDINARY_CLOUD_NAME?.trim() &&
+      env.CLOUDINARY_API_KEY?.trim() &&
+      env.CLOUDINARY_API_SECRET?.trim(),
+  );
+
+if (isCloudinaryConfigured()) {
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    cloud_name: env.CLOUDINARY_CLOUD_NAME.trim(),
+    api_key: env.CLOUDINARY_API_KEY.trim(),
+    api_secret: env.CLOUDINARY_API_SECRET.trim(),
     secure: true,
   });
 }
@@ -93,9 +100,7 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.files?.length) throw ApiError.badRequest('Choose at least one image');
 
-    const hasCloudinary = Boolean(
-      env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET,
-    );
+    const hasCloudinary = isCloudinaryConfigured();
 
     const data = [];
     for (const f of req.files) {

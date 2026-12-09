@@ -17,6 +17,20 @@ const normalizeError = (err) => {
     return ApiError.badRequest('Malformed JSON request body');
   }
 
+  if (err?.type === 'entity.too.large') {
+    return new ApiError(413, 'Request payload is too large');
+  }
+
+  if (err?.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return ApiError.badRequest('Image is too large (maximum 5MB per file)');
+    }
+    if (err.code === 'LIMIT_FILE_COUNT') {
+      return ApiError.badRequest('Too many images (maximum 8 files per upload)');
+    }
+    return ApiError.badRequest(err.message || 'Invalid file upload');
+  }
+
   if (err instanceof ZodError) {
     return ApiError.badRequest('Validation failed', err.flatten().fieldErrors);
   }

@@ -7,14 +7,16 @@ import { z } from 'zod';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Search and load from candidate .env locations (supports repo root, server dir, cwd)
-const candidateEnvPaths = [
-  path.resolve(process.cwd(), '.env'),
-  path.resolve(process.cwd(), '..', '.env'),
-  path.resolve(process.cwd(), 'server', '.env'),
-  path.resolve(__dirname, '../../../.env'),
-  path.resolve(__dirname, '../../.env'),
-];
+// Search and load from candidate .env locations (preferring server/.env over repo root .env for local execution)
+const candidateEnvPaths = Array.from(
+  new Set([
+    path.resolve(process.cwd(), 'server', '.env'),
+    path.resolve(__dirname, '../../.env'),
+    path.resolve(process.cwd(), '.env'),
+    path.resolve(process.cwd(), '..', '.env'),
+    path.resolve(__dirname, '../../../.env'),
+  ]),
+);
 
 for (const envPath of candidateEnvPaths) {
   if (fs.existsSync(envPath)) {
@@ -76,7 +78,10 @@ export const envSchema = z
     JWT_REFRESH_EXPIRES: z.string().default('7d'),
 
     SMTP_HOST: z.string().optional(),
-    SMTP_PORT: z.coerce.number().int().positive().optional(),
+    SMTP_PORT: z.preprocess(
+      (v) => (v === '' || v === null || v === undefined ? undefined : v),
+      z.coerce.number().int().positive().optional(),
+    ),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
