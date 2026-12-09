@@ -50,14 +50,14 @@ if (!process.env.CLIENT_URL) {
   if (process.env.APP_URL) {
     process.env.CLIENT_URL = process.env.APP_URL;
   } else if (process.env.NODE_ENV === 'production') {
-    process.env.CLIENT_URL = 'https://glome.deveolpersohail.online';
+    process.env.CLIENT_URL = 'https://glome.devsohail.tech';
   } else {
     process.env.CLIENT_URL = 'http://localhost:5717,http://localhost:5173';
   }
 }
 
 // Ensure APP_URL is strictly a single URL (never a comma-separated list of origins)
-process.env.APP_URL = (process.env.APP_URL || process.env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+process.env.APP_URL = (process.env.APP_URL || process.env.CLIENT_URL || 'https://glome.devsohail.tech')
   .split(',')[0]
   .trim()
   .replace(/\/$/, '');
@@ -68,7 +68,7 @@ export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
     PORT: z.coerce.number().int().positive().default(5000),
-    CLIENT_URL: z.string().min(1, 'CLIENT_URL is required').default('https://glome.deveolpersohail.online'),
+    CLIENT_URL: z.string().min(1, 'CLIENT_URL is required').default('https://glome.devsohail.tech'),
 
     MONGO_URI: z.string().min(1, 'MONGO_URI is required').default('mongodb://127.0.0.1:27019/glome'),
 
@@ -99,7 +99,7 @@ export const envSchema = z
       .default('true')
       .transform((v) => v === 'true'),
     // Public URL of the shop, used for links inside emails.
-    APP_URL: z.string().url().default('https://glome.deveolpersohail.online'),
+    APP_URL: z.string().url().default('https://glome.devsohail.tech'),
   })
   .superRefine((data, ctx) => {
     // In production, validate mandatory SMTP configuration unless explicitly bypassed for staging (INF-015)

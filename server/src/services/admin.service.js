@@ -111,7 +111,7 @@ export const createStaff = async ({ name, email, password, role, phone, title, p
     marketingOptIn: false,
   });
 
-  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.devsohail.tech')
     .split(',')[0]
     .trim()
     .replace(/\/$/, '');
@@ -193,7 +193,7 @@ export const resetStaffPassword = async (id, password, actor) => {
   user.refreshTokens = [];
   await user.save();
 
-  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.devsohail.tech')
     .split(',')[0]
     .trim()
     .replace(/\/$/, '');

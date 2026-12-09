@@ -246,7 +246,7 @@ export const forgotPassword = async (email) => {
   user.passwordResetExpires = new Date(Date.now() + 30 * 60 * 1000);
   await user.save({ validateBeforeSave: false });
 
-  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.deveolpersohail.online')
+  const baseUrl = (env.APP_URL || env.CLIENT_URL || 'https://glome.devsohail.tech')
     .split(',')[0]
     .trim()
     .replace(/\/$/, '');
