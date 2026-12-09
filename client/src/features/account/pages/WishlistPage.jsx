@@ -12,14 +12,33 @@ export default function WishlistPage() {
 
   if (list.isError) return <ErrorState error={list.error} onRetry={list.refetch} />;
 
-  // The wishlist endpoint returns slim products; cards need the computed fields too.
-  const items = (list.data || []).map((p) => ({
-    ...p,
-    finalPrice: Math.round(p.price * (1 - (p.discountPercent || 0) / 100) * 100) / 100,
-    totalStock: p.variants.reduce((s, v) => s + v.stock, 0),
-    inStock: p.variants.some((v) => v.stock > 0),
-    onSale: p.discountPercent > 0,
-  }));
+  // The wishlist endpoint returns slim products; map computed card + modal fields cleanly.
+  const items = (list.data || []).map((p) => {
+    const rawVariants = Array.isArray(p.variants) ? p.variants : [];
+    const derivedSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
+    const colorMap = new Map();
+    rawVariants.forEach((v) => {
+      if (v.color?.name && !colorMap.has(v.color.name)) {
+        colorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
+      }
+    });
+    const finalPrice = Math.round(p.price * (1 - (p.discountPercent || 0) / 100) * 100) / 100;
+    const totalStock = rawVariants.reduce((s, v) => s + (v.stock || 0), 0);
+    return {
+      ...p,
+      id: p._id,
+      image: p.images?.[0]?.url || '/images/hero-fashion-rack.jpg',
+      price: finalPrice,
+      finalPrice,
+      originalPrice: p.discountPercent > 0 ? p.price : null,
+      discount: p.discountPercent > 0 ? `-${p.discountPercent}%` : null,
+      colors: colorMap.size > 0 ? Array.from(colorMap.values()) : [{ name: 'Default', hex: '#14211d' }],
+      sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
+      totalStock,
+      inStock: totalStock > 0 || rawVariants.some((v) => v.inStock || v.stock > 0),
+      onSale: p.discountPercent > 0,
+    };
+  });
 
   return (
     <section aria-labelledby="wl-h">

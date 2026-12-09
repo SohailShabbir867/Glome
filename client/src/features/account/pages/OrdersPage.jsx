@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Package } from 'lucide-react';
 import { Button, Card, EmptyState, ErrorState, OrderStatusBadge, Pagination, Skeleton } from '@/components/ui';
 import { get } from '@/lib/api';
-import { dateLong, money } from '@/lib/format';
+import { dateLong, imageUrl, money } from '@/lib/format';
 
 export default function OrdersPage() {
   const [page, setPage] = useState(1);
@@ -42,7 +42,7 @@ export default function OrdersPage() {
                 <div className="mt-4 flex items-center justify-between gap-4">
                   <ul className="flex -space-x-3" aria-label={`${o.items.length} items`}>
                     {o.items.slice(0, 4).map((i) => (
-                      <li key={i._id}><img src={i.image} alt={i.name} className="h-14 w-14 rounded-xl border-2 border-white bg-cream-surface object-cover" /></li>
+                      <li key={i._id}><img src={imageUrl(i.image)} alt={i.name} className="h-14 w-14 rounded-xl border-2 border-white bg-cream-surface object-cover" /></li>
                     ))}
                     {o.items.length > 4 && <li className="grid h-14 w-14 place-items-center rounded-xl border-2 border-white bg-cream-surface text-sm font-semibold text-forest">+{o.items.length - 4}</li>}
                   </ul>

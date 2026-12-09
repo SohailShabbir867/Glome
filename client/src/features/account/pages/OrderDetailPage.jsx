@@ -5,7 +5,7 @@ import { ArrowLeft, Check, Download, Package, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, Card, ErrorState, Modal, OrderStatusBadge, PageLoader, PaymentBadge, Select, Textarea, useConfirm } from '@/components/ui';
 import { api, get, post, getErrorMessage } from '@/lib/api';
-import { dateLong, dateTime, money } from '@/lib/format';
+import { dateLong, dateTime, imageUrl, money } from '@/lib/format';
 
 const STEPS = [
   ['pending', 'Placed'],
@@ -122,7 +122,7 @@ export default function OrderDetailPage() {
         <ul className="mt-2 divide-y divide-line">
           {o.items.map((i) => (
             <li key={i._id} className="flex items-center gap-4 py-4">
-              <img src={i.image} alt="" className="h-16 w-16 rounded-xl bg-cream-surface object-cover" />
+              <img src={imageUrl(i.image)} alt="" className="h-16 w-16 rounded-xl bg-cream-surface object-cover" />
               <div className="min-w-0 flex-1">
                 <Link to={`/product/${i.slug}`} className="font-semibold text-forest hover:text-caramel">{i.name}</Link>
                 <p className="text-sm text-ink-muted">{[i.color, i.size].filter(Boolean).join(' · ')} · Qty {i.quantity}</p>
@@ -254,7 +254,7 @@ function ExchangeModal({ open, onClose, order }) {
               <li key={i._id}>
                 <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line p-3 hover:border-forest/50">
                   <input type="checkbox" checked={Boolean(selected[i._id])} onChange={(e) => setSelected((s) => ({ ...s, [i._id]: e.target.checked }))} className="h-5 w-5 accent-forest" />
-                  <img src={i.image} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                  <img src={imageUrl(i.image)} alt="" className="h-10 w-10 rounded-lg object-cover" />
                   <span className="text-sm font-semibold text-forest">{i.name} <span className="font-normal text-ink-muted">· {i.size}</span></span>
                 </label>
               </li>

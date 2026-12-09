@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { MailCheck, CheckCircle2, AlertCircle, Loader2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Input } from '@/components/ui';
@@ -15,10 +15,16 @@ export function ForgotPasswordPage() {
 
   const submit = async (e) => {
     e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError('Enter a valid email address');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
-      await post('/auth/forgot-password', { email });
+      await post('/auth/forgot-password', { email: trimmed });
+      setEmail(trimmed);
       setSent(true);
     } catch (err) {
       setError(getFieldErrors(err).email || getErrorMessage(err));
@@ -58,7 +64,9 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
-  const { token } = useParams();
+  const { token: paramToken } = useParams();
+  const [searchParams] = useSearchParams();
+  const token = paramToken || searchParams.get('token') || '';
   const [status, setStatus] = useState('verifying'); // 'verifying' | 'verified' | 'invalid' | 'success'
   const [errorMessage, setErrorMessage] = useState('');
   const [password, setPassword] = useState('');

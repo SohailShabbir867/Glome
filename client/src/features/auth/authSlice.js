@@ -88,8 +88,8 @@ export const bootstrapSession = () => async (dispatch) => {
     const result = await Promise.race([refreshPromise, timeoutPromise]);
     const { accessToken, user } = result || {};
     if (accessToken && user) {
-      dispatch(setCredentials({ accessToken, user }));
       dispatch({ type: 'cart/setCartUser', payload: user._id || user.id });
+      dispatch(setCredentials({ accessToken, user }));
     } else {
       dispatch(setAuthReady(true));
     }

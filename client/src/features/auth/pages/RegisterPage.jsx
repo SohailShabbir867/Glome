@@ -88,13 +88,13 @@ export default function RegisterPage() {
         marketingOptIn,
       });
       const { accessToken, user } = res.data;
+      dispatch(setCartUser(user._id || user.id));
       dispatch(
         setCredentials({
           user,
           accessToken,
         })
       );
-      dispatch(setCartUser(user._id || user.id));
       navigate('/');
     } catch (err) {
       setError(getErrorMessage(err));

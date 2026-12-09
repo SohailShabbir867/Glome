@@ -78,10 +78,9 @@ export default function LoginPage() {
     try {
       const res = await post('/auth/login', { email: trimmedEmail, password, rememberMe });
       const { accessToken, user } = res.data;
-      dispatch(setCredentials({ accessToken, user }));
-      // Switch cart scope to this user's ID immediately after login
-      // so their cart is isolated from any other user on this browser.
+      // Switch cart scope before setting credentials so routes immediately see user's bag.
       dispatch(setCartUser(user._id || user.id));
+      dispatch(setCredentials({ accessToken, user }));
       if (user.mustChangePassword) {
         navigate('/first-login', { replace: true });
         return;

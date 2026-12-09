@@ -28,10 +28,6 @@ export default function AccountLayout() {
                     ? 'bg-amber-100 text-amber-900 border border-amber-300'
                     : user?.role === ROLES.ADMIN
                     ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                    : user?.role === ROLES.SECURITY
-                    ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                    : user?.role === ROLES.SALES
-                    ? 'bg-purple-100 text-purple-900 border border-purple-300'
                     : 'bg-white text-forest border border-line'
                 }`}>
                   {user?.role === ROLES.SUPER_ADMIN ? 'Super Admin' : user?.role || 'Member'}
@@ -48,24 +44,6 @@ export default function AccountLayout() {
             >
               <LayoutDashboard className="h-4 w-4" />
               <span>Admin Dashboard</span>
-            </Link>
-          )}
-          {user?.role === ROLES.SECURITY && (
-            <Link
-              to="/security"
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-800 transition-colors"
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              <span>Security Dashboard</span>
-            </Link>
-          )}
-          {user?.role === ROLES.SALES && (
-            <Link
-              to="/sales"
-              className="inline-flex items-center gap-2 rounded-xl bg-purple-900 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-purple-800 transition-colors"
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              <span>Sales Portal</span>
             </Link>
           )}
         </div>
