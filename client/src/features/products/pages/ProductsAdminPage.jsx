@@ -4,7 +4,7 @@ import { Archive, ArchiveRestore, Package, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, Card, EmptyState, ErrorState, Pagination, SearchBox, Skeleton, Table, Tabs, useConfirm } from '@/components/ui';
 import { get, post, getErrorMessage } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 import PageHeader from '@/features/dashboard/PageHeader';
 import ProductEditor from '../components/ProductEditor';
 
@@ -58,7 +58,7 @@ export default function ProductsAdminPage() {
               rows={rows}
               onRowClick={(p) => setEditing(p._id)}
               columns={[
-                { key: 'name', header: 'Product', render: (p) => <span className="flex items-center gap-3"><img src={p.images?.[0]?.url} alt="" className="h-12 w-12 rounded-lg object-cover" /><span><span className="block font-semibold text-forest">{p.name}</span><span className="text-xs text-ink-muted">{p.brand}</span></span></span> },
+                { key: 'name', header: 'Product', render: (p) => <span className="flex items-center gap-3"><img src={imageUrl(p.images?.[0]?.url)} alt="" className="h-12 w-12 rounded-lg object-cover" /><span><span className="block font-semibold text-forest">{p.name}</span><span className="text-xs text-ink-muted">{p.brand}</span></span></span> },
                 { key: 'category', header: 'Category', render: (p) => <span className="text-ink-muted">{p.category?.name}</span> },
                 { key: 'price', header: 'Price', align: 'right', render: (p) => <span><strong className="text-forest">{money(p.finalPrice)}</strong>{p.discountPercent > 0 && <span className="block text-xs text-ink-light line-through">{money(p.price)}</span>}</span> },
                 { key: 'stock', header: 'Stock', align: 'right', render: (p) => <strong className={p.totalStock === 0 ? 'text-danger' : p.totalStock <= p.lowStockThreshold ? 'text-warning' : 'text-forest'}>{p.totalStock}</strong> },

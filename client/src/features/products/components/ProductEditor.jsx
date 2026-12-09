@@ -5,7 +5,7 @@ import { ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Drawer, Input, Modal, Select, Spinner, Textarea, Toggle } from '@/components/ui';
 import { api, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl as resolveImageUrl, money } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { OWNER_ROLES } from '@/constants/roles';
 
@@ -54,8 +54,10 @@ export default function ProductEditor({ productId, onClose }) {
     try {
       const body = new FormData();
       [...files].forEach((f) => body.append('images', f));
-      const { data } = await api.post('/staff/uploads', body, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setForm((f) => ({ ...f, images: [...f.images, ...data.data.map((d) => ({ url: d.url }))] }));
+      const { data } = await api.post('/staff/uploads', body);
+      const uploaded = data.data || [];
+      setForm((f) => ({ ...f, images: [...f.images, ...uploaded.map((d) => ({ url: d.url }))] }));
+      if (uploaded.length) toast.success(`Uploaded ${uploaded.length} image${uploaded.length > 1 ? 's' : ''}`);
     } catch (e) {
       toast.error(getErrorMessage(e));
     } finally {
@@ -178,7 +180,7 @@ export default function ProductEditor({ productId, onClose }) {
             <ul className="flex flex-wrap gap-3">
               {form.images.map((img, i) => (
                 <li key={img.url + i} className="group relative">
-                  <img src={img.url} alt="" className="h-24 w-24 rounded-xl border border-line object-cover" />
+                  <img src={resolveImageUrl(img.url)} alt="" className="h-24 w-24 rounded-xl border border-line object-cover" />
                   {i === 0 && <span className="absolute bottom-1 left-1 rounded-full bg-forest px-2 py-0.5 text-xs font-semibold text-white">Main</span>}
                   <button type="button" onClick={() => setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }))} aria-label="Remove image" className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-danger text-white shadow"><X className="h-4 w-4" /></button>
                   {i > 0 && (
