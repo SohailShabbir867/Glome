@@ -67,15 +67,12 @@ export const DEMO = {
     email: process.env.ADMIN_EMAIL || 'admin@glome.com',
     password: process.env.ADMIN_PASSWORD || 'Admin@123456',
   },
-  security: { email: process.env.DEMO_SECURITY_EMAIL || 'security@glome.com', password: process.env.DEMO_SECURITY_PASSWORD || 'Security@123' },
-  sales: { email: process.env.DEMO_SALES_EMAIL || 'sales@glome.com', password: process.env.DEMO_SALES_PASSWORD || 'Sales@12345' },
   customer: { email: process.env.DEMO_CUSTOMER_EMAIL || 'customer@glome.com', password: process.env.DEMO_CUSTOMER_PASSWORD || 'Customer@123' },
 };
 
-const SALES_TEAM = [
-  { name: 'Ali Raza', email: 'sales@glome.com', title: 'Lead Sales Representative', phone: '+92 300 1122334' },
-  { name: 'Usman Khan', email: 'usman@glome.com', title: 'Senior Sales Representative', phone: '+92 301 4455667' },
-  { name: 'Zainab Malik', email: 'zainab@glome.com', title: 'Sales Representative', phone: '+92 304 2233445' },
+const ADMIN_TEAM = [
+  { name: 'Ayesha Siddiqui', email: 'manager@glome.com', title: 'Store Operations Admin', phone: '+92 300 1122334' },
+  { name: 'Usman Khan', email: 'inventory@glome.com', title: 'Inventory & Offers Admin', phone: '+92 301 4455667' },
 ];
 
 const FIRST = ['Ayesha', 'Bilal', 'Sara', 'Hamza', 'Fatima', 'Omar', 'Hira', 'Daniyal', 'Maryam', 'Talha', 'Noor', 'Saad', 'Iqra', 'Faisal', 'Zoya', 'Kamran', 'Anum', 'Waleed', 'Mahnoor', 'Shayan', 'Rabia', 'Adeel', 'Sana', 'Imran', 'Laiba', 'Haris', 'Amna', 'Junaid', 'Komal', 'Rizwan'];
@@ -191,10 +188,8 @@ const seedProducts = async (categories, adminId) => {
 
 const seedUsers = async () => {
   const hash = async (pw) => bcrypt.hash(pw, 10);
-  const [adminPw, secPw, salesPw, customerPw] = await Promise.all([
+  const [adminPw, customerPw] = await Promise.all([
     hash(DEMO.admin.password),
-    hash(DEMO.security.password),
-    hash(DEMO.sales.password),
     hash(DEMO.customer.password),
   ]);
 
@@ -222,37 +217,17 @@ const seedUsers = async () => {
     adminId = admin._id;
   }
 
-  const existingSec = await User.findOne({ email: DEMO.security.email });
-  if (!existingSec) {
-    await User.collection.insertOne({
-      name: 'Tariq Mehmood',
-      email: DEMO.security.email,
-      password: secPw,
-      role: ROLES.SECURITY,
-      title: 'Chief Security Officer',
-      phone: '+92 300 1234567',
-      status: 'active',
-      isEmailVerified: true,
-      marketingOptIn: false,
-      addresses: [],
-      wishlist: [],
-      stats: { orderCount: 0, totalSpent: 0 },
-      createdAt: new Date(Date.now() - 180 * DAY),
-      updatedAt: new Date(),
-    });
-  }
-
-  const sales = [];
-  for (const s of SALES_TEAM) {
-    const existingSales = await User.findOne({ email: s.email });
-    if (!existingSales) {
+  const staffIds = [adminId];
+  for (const s of ADMIN_TEAM) {
+    const existingStaff = await User.findOne({ email: s.email });
+    if (!existingStaff) {
       const r = await User.collection.insertOne({
-        ...s, password: salesPw, role: ROLES.SALES, status: 'active', isEmailVerified: true, marketingOptIn: false,
+        ...s, password: adminPw, role: ROLES.ADMIN, status: 'active', isEmailVerified: true, marketingOptIn: false,
         addresses: [], wishlist: [], stats: { orderCount: 0, totalSpent: 0 }, createdAt: new Date(Date.now() - 150 * DAY), updatedAt: new Date(),
       });
-      sales.push(r.insertedId);
+      staffIds.push(r.insertedId);
     } else {
-      sales.push(existingSales._id);
+      staffIds.push(existingStaff._id);
     }
   }
 
@@ -288,7 +263,7 @@ const seedUsers = async () => {
   await User.deleteMany({ email: { $in: customers.map((c) => c.email) } });
   const result = await User.collection.insertMany(customers);
   const ids = Object.values(result.insertedIds);
-  return { adminId, salesIds: sales, customers: customers.map((c, i) => ({ ...c, _id: ids[i] })) };
+  return { adminId, salesIds: staffIds, customers: customers.map((c, i) => ({ ...c, _id: ids[i] })) };
 };
 
 const statusForAge = (ageDays) => {
@@ -537,7 +512,7 @@ const seedMarketing = async ({ users, orders }) => {
 
   await Notification.insertMany([
     { role: ROLES.ADMIN, type: 'stock', title: 'Several products need restocking', body: 'Check the inventory page for low and sold-out sizes.', link: '/admin/inventory' },
-    { role: ROLES.SALES, type: 'order', title: 'New orders are waiting to be confirmed', link: '/sales/orders' },
+    { role: ROLES.ADMIN, type: 'order', title: 'New orders are waiting to be confirmed', link: '/admin/orders' },
   ]);
 };
 
@@ -556,7 +531,6 @@ const run = async () => {
     return;
   }
 
-  await ensureDefaults();
   logger.info('Seeding demo store...');
 
   const users = await seedUsers();
@@ -567,11 +541,11 @@ const run = async () => {
   await seedReviews({ orders, users });
   await seedEvents({ products, orders });
   await seedMarketing({ users, orders });
+  await ensureDefaults();
 
   logger.info(`Done: ${products.length} products, ${orders.length} orders, ${users.customers.length} customers.`);
   logger.info('---- Demo logins ----');
   logger.info(`Owner (admin):  ${DEMO.admin.email} / ${DEMO.admin.password}`);
-  logger.info(`Sales:          ${DEMO.sales.email} / ${DEMO.sales.password}`);
   logger.info(`Customer:       ${DEMO.customer.email} / ${DEMO.customer.password}`);
   await disconnectDB();
 };

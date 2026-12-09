@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { User } from '../models/User.model.js';
 import { ROLES } from '../constants/roles.js';
@@ -43,6 +42,9 @@ const run = async () => {
     user.role = ROLES.SUPER_ADMIN;
     user.status = 'active';
     user.isEmailVerified = true;
+    user.mustChangePassword = false;
+    user.loginAttempts = 0;
+    user.lockUntil = null;
     if (resetPassword) {
       user.password = password;
       logger.info(`Password updated for existing user: ${normalizedEmail}`);
