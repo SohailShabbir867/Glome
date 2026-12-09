@@ -10,6 +10,7 @@ import {
   Tag,
   Check,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
@@ -21,7 +22,7 @@ import {
 } from '@/features/cart/cartSlice';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -137,8 +138,9 @@ export default function CartPage() {
                   <span className="font-semibold text-[#14211d] flex items-center gap-1.5">
                     <Truck className="h-4 w-4 text-[#0b3b2c]" />
                     {subtotal >= freeShippingThreshold ? (
-                      <span className="text-emerald-700 font-bold">
-                        🎉 You&apos;ve unlocked Free Express Shipping!
+                      <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
+                        <Sparkles className="h-3.5 w-3.5 text-[#cf7a3a]" />
+                        You&apos;ve unlocked Free Express Shipping!
                       </span>
                     ) : (
                       <span>
@@ -173,7 +175,7 @@ export default function CartPage() {
                     <div className="flex items-center gap-4">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#f8f7f5] border border-gray-100">
                         <img
-                          src={item.image}
+                          src={imageUrl(item.image)}
                           alt={item.name}
                           className="h-full w-full object-cover"
                         />

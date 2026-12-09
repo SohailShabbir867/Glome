@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import { Button, Card, PageLoader } from '@/components/ui';
 import { get } from '@/lib/api';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 
 export default function OrderSuccessPage() {
   const { id } = useParams();
@@ -57,7 +57,7 @@ export default function OrderSuccessPage() {
           <ul className="divide-y divide-line">
             {data.items.map((i) => (
               <li key={i._id} className="flex items-center gap-3 py-3">
-                <img src={i.image} alt="" className="h-14 w-14 rounded-lg bg-cream-surface object-cover" />
+                <img src={imageUrl(i.image)} alt="" className="h-14 w-14 rounded-lg bg-cream-surface object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-forest">{i.name}</p>
                   <p className="text-xs text-ink-muted">{[i.color, i.size].filter(Boolean).join(' · ')} · Qty {i.quantity}</p>

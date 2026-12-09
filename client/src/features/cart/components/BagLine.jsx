@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { Minus, Plus, Trash2 } from 'lucide-react';
-import { money } from '@/lib/format';
+import { imageUrl, money } from '@/lib/format';
 import { MAX_QTY, removeItem, setQuantity } from '../cartSlice';
 
 // One line of the bag. Used in the slide-out bag and on the full bag page.
@@ -13,7 +13,7 @@ export default function BagLine({ item, compact = false }) {
   return (
     <li className="flex gap-4 py-5">
       <Link to={`/product/${item.slug}`} className="shrink-0">
-        <img src={item.image} alt="" className={`${compact ? 'h-20 w-20' : 'h-28 w-28'} rounded-xl bg-cream-surface object-cover`} />
+        <img src={imageUrl(item.image)} alt="" className={`${compact ? 'h-20 w-20' : 'h-28 w-28'} rounded-xl bg-cream-surface object-cover`} />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">

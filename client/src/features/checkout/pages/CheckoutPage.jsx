@@ -13,15 +13,18 @@ import {
   Copy,
   AlertTriangle,
   UserCheck,
+  ShoppingBag,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'sonner';
 import {
   selectCartItems,
   selectCartSubtotal,
   clearCart,
 } from '@/features/cart/cartSlice';
-import { selectCurrentUser } from '@/features/auth/authSlice';
+import { selectCurrentUser, selectIsAuthReady } from '@/features/auth/authSlice';
 import { api } from '@/lib/api';
+import { imageUrl } from '@/lib/format';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -31,6 +34,7 @@ export default function CheckoutPage() {
   const cartItems = useSelector(selectCartItems);
   const cartSubtotal = useSelector(selectCartSubtotal);
   const currentUser = useSelector(selectCurrentUser);
+  const isAuthReady = useSelector(selectIsAuthReady);
 
   // Settings from server
   const [settings, setSettings] = useState({
@@ -101,12 +105,26 @@ export default function CheckoutPage() {
     [settings?.currency]
   );
 
-  // Redirect if cart is empty and not confirmed
+  // Sync contact fields if session hydrates after initial mount
   useEffect(() => {
+    if (!currentUser) return;
+    const parts = (currentUser.name || '').trim().split(/\s+/).filter(Boolean);
+    setFormData((prev) => ({
+      ...prev,
+      email: prev.email || currentUser.email || '',
+      phone: prev.phone || currentUser.phone || '',
+      firstName: prev.firstName || parts[0] || '',
+      lastName: prev.lastName || parts.slice(1).join(' ') || '',
+    }));
+  }, [currentUser]);
+
+  // Redirect if cart is empty and not confirmed (wait for session + user cart hydration first)
+  useEffect(() => {
+    if (!isAuthReady) return;
     if (cartItems.length === 0 && !orderConfirmed) {
       navigate('/cart');
     }
-  }, [cartItems, orderConfirmed, navigate]);
+  }, [isAuthReady, cartItems, orderConfirmed, navigate]);
 
   // Load public settings from backend
   useEffect(() => {
@@ -154,13 +172,14 @@ export default function CheckoutPage() {
         const res = await api.post('/orders/quote', payload);
         if (res.data?.data) {
           const data = res.data.data;
+          const resolvedCode = data.coupon?.code || data.couponCode || '';
           setQuote({
             subtotal: data.subtotal,
             discount: data.discount,
             shippingFee: data.shippingFee,
             tax: data.tax,
             total: data.total,
-            coupon: data.coupon,
+            coupon: resolvedCode ? { code: resolvedCode, description: data.coupon?.description } : null,
             couponError: data.couponError,
           });
           setQuoteError(null);
@@ -171,11 +190,18 @@ export default function CheckoutPage() {
           if (codeToEvaluate) {
             if (data.couponError) {
               setCouponFeedback({ type: 'error', message: data.couponError });
-            } else if (data.coupon) {
-              setAppliedCoupon(codeToEvaluate);
+              if (appliedCoupon === codeToEvaluate) {
+                setAppliedCoupon('');
+              }
+            } else if (resolvedCode) {
+              if (appliedCoupon !== resolvedCode) {
+                setAppliedCoupon(resolvedCode);
+              }
               setCouponFeedback({
                 type: 'success',
-                message: `Coupon "${data.coupon.code}" applied: ${data.coupon.description || 'Discount activated'}`,
+                message: data.coupon?.description
+                  ? `Coupon "${resolvedCode}" applied: ${data.coupon.description}`
+                  : `Coupon "${resolvedCode}" applied! Discount activated.`,
               });
             }
           } else {
@@ -233,7 +259,7 @@ export default function CheckoutPage() {
 
     if (isStaff) {
       setSubmitError(
-        `Staff accounts (${currentUser.role}) are prohibited from purchasing store items. Please log in with a customer account.`
+        'Admin accounts cannot place store orders. Please sign in with a customer account.'
       );
       return;
     }
@@ -263,7 +289,7 @@ export default function CheckoutPage() {
           variantId: item.variantId || undefined,
           quantity: item.quantity,
         })),
-        couponCode: quote.coupon?.code || appliedCoupon || undefined,
+        couponCode: quote?.coupon?.code || undefined,
         paymentMethod: paymentMethod === 'bank_transfer' ? 'bank_transfer' : 'cod',
         address: {
           fullName: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
@@ -313,6 +339,17 @@ export default function CheckoutPage() {
       setTimeout(() => setCopiedOrderId(false), 2000);
     }
   };
+
+  if (!isAuthReady) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#faf7f2]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0b3b2c] border-t-transparent" />
+          <span className="text-xs font-semibold text-[#596b63]">Preparing checkout...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#faf7f2] text-[#14211d]">
@@ -629,7 +666,7 @@ export default function CheckoutPage() {
               {paymentMethod === 'bank_transfer' && (
                 <div className="p-4 rounded-2xl bg-stone-50 border border-gray-200 text-xs text-stone-800 space-y-2">
                   <p className="font-bold text-gray-900">Official Store Bank Details:</p>
-                  {settings.bankDetails ? (
+                  {settings.bankDetails && (settings.bankDetails.bankName || settings.bankDetails.accountTitle || settings.bankDetails.accountNumber || settings.bankDetails.iban) ? (
                     <>
                       <div className="font-mono text-[11px] space-y-1 text-gray-700">
                         {settings.bankDetails.bankName && <p><strong>Bank:</strong> {settings.bankDetails.bankName}</p>}
@@ -669,7 +706,7 @@ export default function CheckoutPage() {
                     className="flex items-center gap-3.5 pt-3 first:pt-0"
                   >
                     <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-stone-100 border border-gray-200 shrink-0">
-                      <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                      <img src={imageUrl(item.image)} alt={item.name} className="h-full w-full object-cover" />
                       <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] font-bold text-white shadow-2xs">
                         {item.quantity}
                       </span>
