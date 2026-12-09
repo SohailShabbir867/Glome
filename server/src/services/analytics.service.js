@@ -1,5 +1,6 @@
 import { Order } from '../models/Order.model.js';
 import { Product } from '../models/Product.model.js';
+import { Coupon } from '../models/Coupon.model.js';
 import { User } from '../models/User.model.js';
 import { Event } from '../models/Event.model.js';
 import { Exchange } from '../models/Exchange.model.js';
@@ -367,9 +368,43 @@ export const getRatingsSummary = async () => {
   return { average: round2(row?.avg), count: row?.count || 0 };
 };
 
+export const getWorkQueue = async () => {
+  const [queue, exchangesOpen, messagesOpen] = await Promise.all([
+    Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Exchange.countDocuments({ status: { $in: [EXCHANGE_STATUS.REQUESTED, EXCHANGE_STATUS.APPROVED, EXCHANGE_STATUS.RECEIVED] } }),
+    ContactMessage.countDocuments({ status: MESSAGE_STATUS.OPEN }),
+  ]);
+  const counts = Object.fromEntries(queue.map((q) => [q._id, q.count]));
+  return {
+    toConfirm: counts[ORDER_STATUS.PENDING] || 0,
+    toPack: counts[ORDER_STATUS.CONFIRMED] || 0,
+    toShip: counts[ORDER_STATUS.PROCESSING] || 0,
+    inTransit: (counts[ORDER_STATUS.SHIPPED] || 0) + (counts[ORDER_STATUS.OUT_FOR_DELIVERY] || 0),
+    exchangesOpen,
+    messagesOpen,
+  };
+};
+
+export const getOffersSummary = async () => {
+  const now = new Date();
+  const [activeCoupons, discountedProducts, topOffers] = await Promise.all([
+    Coupon.countDocuments({
+      isActive: true,
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+    }),
+    Product.countDocuments({ isActive: true, discountPercent: { $gt: 0 } }),
+    Product.find({ isActive: true, discountPercent: { $gt: 0 } })
+      .sort({ discountPercent: -1, soldCount: -1 })
+      .limit(5)
+      .select('name slug price discountPercent images')
+      .lean(),
+  ]);
+  return { activeCoupons, discountedProducts, topOffers };
+};
+
 // Everything the owner's home screen needs in one round trip.
 export const getAdminDashboard = async (range) => {
-  const [overview, breakdowns, heatmap, customers, funnel, inventory, team, marketing, ratings, returns] =
+  const [overview, breakdowns, heatmap, customers, funnel, inventory, team, marketing, ratings, returns, queue, offers] =
     await Promise.all([
       getOverview(range),
       getBreakdowns(range),
@@ -381,8 +416,10 @@ export const getAdminDashboard = async (range) => {
       getMarketingSummary(),
       getRatingsSummary(),
       returnRate(range),
+      getWorkQueue(),
+      getOffersSummary(),
     ]);
-  return { overview, breakdowns, heatmap, customers, funnel, inventory, team, marketing, ratings, returns };
+  return { overview, breakdowns, heatmap, customers, funnel, inventory, team, marketing, ratings, returns, queue, offers };
 };
 
 const returnRate = async (range) => {
