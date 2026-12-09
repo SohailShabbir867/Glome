@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
+import { OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as ctrl from '../controllers/marketing.controller.js';
 

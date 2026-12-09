@@ -2,18 +2,16 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
-import { ROLES, SALES_ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
+import { OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import * as v from '../validators/order.validator.js';
 import * as ctrl from '../controllers/order.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(SALES_ROLES, 'orders')];
-const assignRoles = [...OWNER_ROLES, ROLES.SALES_MANAGER];
-const canAssign = [protect, authorize(assignRoles, PERMISSIONS.ORDERS_ASSIGN)];
-const financeRoles = [...OWNER_ROLES, ROLES.SALES_MANAGER];
-const canRecordPayment = [protect, authorize(financeRoles, PERMISSIONS.PAYMENTS_RECORD)];
-const canRefund = [protect, authorize(financeRoles, PERMISSIONS.ORDERS_REFUND)];
+const staff = [protect, authorize(OWNER_ROLES, 'orders')];
+const canAssign = [protect, authorize(OWNER_ROLES, PERMISSIONS.ORDERS_ASSIGN)];
+const canRecordPayment = [protect, authorize(OWNER_ROLES, PERMISSIONS.PAYMENTS_RECORD)];
+const canRefund = [protect, authorize(OWNER_ROLES, PERMISSIONS.ORDERS_REFUND)];
 const ownerCoupons = [protect, authorize(OWNER_ROLES, PERMISSIONS.COUPONS_MANAGE)];
 
 const orderPlaceLimiter = rateLimit({

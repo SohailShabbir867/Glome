@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES, SALES_ROLES, OWNER_ROLES, INVENTORY_ROLES, PERMISSIONS } from '../constants/roles.js';
+import { OWNER_ROLES, INVENTORY_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams, slugParams } from '../validators/common.js';
 import * as v from '../validators/product.validator.js';
 import * as ctrl from '../controllers/catalog.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(SALES_ROLES, 'products', 'inventory')];
+const staff = [protect, authorize(OWNER_ROLES, 'products', 'inventory')];
 const owner = [protect, authorize(OWNER_ROLES, PERMISSIONS.PRODUCTS_MANAGE)];
 
 // ---- Public ---------------------------------------------------------

@@ -2,13 +2,13 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
-import { ROLES, SALES_ROLES, OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
+import { OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams, slugParams } from '../validators/common.js';
 import * as v from '../validators/misc.validator.js';
 import * as ctrl from '../controllers/community.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(SALES_ROLES, 'customers', 'messages')];
+const staff = [protect, authorize(OWNER_ROLES, 'customers', 'messages')];
 const ownerStaff = [protect, authorize(OWNER_ROLES, PERMISSIONS.STAFF_MANAGE)];
 const ownerSettings = [protect, authorize(OWNER_ROLES, PERMISSIONS.STORE_SETTINGS)];
 const ownerLogs = [protect, authorize(OWNER_ROLES, PERMISSIONS.LOGS_VIEW)];

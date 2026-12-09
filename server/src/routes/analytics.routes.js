@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize, optionalAuth } from '../middlewares/auth.middleware.js';
-import { ROLES, OWNER_ROLES, SALES_ROLES, STAFF_ROLES, PERMISSIONS } from '../constants/roles.js';
+import { OWNER_ROLES, STAFF_ROLES, PERMISSIONS } from '../constants/roles.js';
 import * as ctrl from '../controllers/analytics.controller.js';
 
 const router = Router();
@@ -27,7 +27,7 @@ router.get(
 router.get(
   '/staff/analytics/sales',
   protect,
-  authorize(SALES_ROLES, 'earnings', 'orders'),
+  authorize(OWNER_ROLES, 'earnings', 'orders'),
   validate({ query: ctrl.rangeQuery }),
   ctrl.salesDashboard,
 );

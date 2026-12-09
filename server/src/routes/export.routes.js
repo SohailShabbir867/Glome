@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middlewares/validate.middleware.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { ROLES, OWNER_ROLES, SALES_ROLES, PERMISSIONS } from '../constants/roles.js';
+import { OWNER_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { idParams } from '../validators/common.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -42,7 +42,7 @@ router.get(
 router.get(
   '/staff/orders/:id/invoice',
   protect,
-  authorize(SALES_ROLES, 'orders'),
+  authorize(OWNER_ROLES, 'orders'),
   validate({ params: idParams }),
   asyncHandler(async (req, res) => {
     const order = await Order.findById(req.params.id).lean();
