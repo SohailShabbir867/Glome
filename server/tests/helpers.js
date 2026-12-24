@@ -21,6 +21,7 @@ for (const key of [
   'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY',
   'CLOUDINARY_API_SECRET',
+  'GEMINI_API_KEY',
 ]) {
   env[key] = '';
   process.env[key] = '';
