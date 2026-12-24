@@ -65,9 +65,9 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-gray-100">
+    <header className="sticky top-0 z-50 w-full bg-[#F7F4EE]/92 backdrop-blur-md border-b border-[#e5dcd0]/80">
       {/* Main Classical Navbar */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4 lg:gap-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-4 lg:gap-8">
         {/* Brand Logo - GLOME */}
         <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0b3b2c] text-white shadow-sm group-hover:bg-[#124e3b] transition-colors">

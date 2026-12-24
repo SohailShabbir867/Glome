@@ -1,7 +1,7 @@
-import HeroSection from '../components/HeroSection';
-import Sneaker3DShowcase from '../components/Sneaker3DShowcase';
+import HangingRackHero from '../components/HangingRackHero';
 import CircleCategories from '../components/CircleCategories';
 import BestSellersSection from '../components/BestSellersSection';
+import Sneaker3DShowcase from '../components/Sneaker3DShowcase';
 import PromoBannersSection from '../components/PromoBannersSection';
 import TrendingNowSection from '../components/TrendingNowSection';
 import BrandLogosBar from '../components/BrandLogosBar';
@@ -9,17 +9,17 @@ import BrandLogosBar from '../components/BrandLogosBar';
 export default function LandingPage() {
   return (
     <main className="min-h-screen bg-white">
-      {/* 1. Hero with 3D Interactive Cards & Model Showcase */}
-      <HeroSection />
+      {/* 1. Viral 3D Hanging Clothes Rack Hero (pendulum swing physics + clouds + click-to-inspect lightbox) */}
+      <HangingRackHero />
 
-      {/* 2. Interactive 3D Sneaker Atelier (Three.js / React Three Fiber) */}
-      <Sneaker3DShowcase />
-
-      {/* 3. Shop by Category (8 Circle Categories) */}
+      {/* 2. Shop by Category (8 circular 3D medallions) */}
       <CircleCategories />
 
-      {/* 4. Featured Products - Best Sellers with 3D Tilt & Color Swatches */}
+      {/* 3. Featured Products - Best Sellers with 3D Tilt & Color Swatches */}
       <BestSellersSection />
+
+      {/* 4. Interactive 3D Sneaker Atelier (Three.js / React Three Fiber) */}
+      <Sneaker3DShowcase />
 
       {/* 5. Promotional Triple 3D Banners */}
       <PromoBannersSection />
