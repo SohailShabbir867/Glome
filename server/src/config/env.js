@@ -93,6 +93,13 @@ export const envSchema = z
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
 
+    // Gemini AI Shopping Guide + Vector Embedding RAG
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_CHAT_MODEL: z.string().default('gemini-3.5-flash-lite'),
+    GEMINI_FALLBACK_CHAT_MODEL: z.string().default('gemini-3.1-flash-lite'),
+    GEMINI_EMBEDDING_MODEL: z.string().default('gemini-embedding-001'),
+    GEMINI_EMBEDDING_DIMS: z.coerce.number().int().min(128).max(3072).default(768),
+
     // Background automations (abandoned carts, low stock, digests...). Turn off for tests / extra instances.
     CRON_ENABLED: z
       .enum(['true', 'false'])

@@ -7,6 +7,8 @@ import { verifyConnection } from './services/email/mailer.js';
 import { logger } from './utils/logger.js';
 import { ROLES } from './constants/roles.js';
 import { seedCatalogue } from './seed/seed-catalogue.js';
+import { env } from './config/env.js';
+import { syncKnowledgeBase } from './services/rag.service.js';
 
 // Things the store needs in order to work, created once if they are missing.
 export const ensureDefaults = async () => {
@@ -92,6 +94,13 @@ export const ensureDefaults = async () => {
     }
   } catch (err) {
     logger.warn(`Could not verify trending products on startup: ${err.message}`);
+  }
+
+  // Warm up Gemini RAG vector embeddings in the background (non-blocking)
+  if (process.env.NODE_ENV !== 'test' && env.GEMINI_API_KEY) {
+    syncKnowledgeBase().catch((err) => {
+      logger.warn(`[RAG] Initial knowledge base sync skipped: ${err.message}`);
+    });
   }
 
   logger.info('Store defaults ready');

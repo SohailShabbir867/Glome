@@ -8,6 +8,7 @@ import analyticsRoutes from './analytics.routes.js';
 import marketingRoutes from './marketing.routes.js';
 import uploadRoutes from './upload.routes.js';
 import exportRoutes from './export.routes.js';
+import assistantRoutes from './assistant.routes.js';
 
 const router = Router();
 
@@ -20,6 +21,7 @@ router.get('/health', (req, res) => {
 
 router.use('/auth', authRoutes);
 router.use('/account', accountRoutes);
+router.use('/assistant', assistantRoutes);
 router.use('/', catalogRoutes);
 router.use('/', exportRoutes);
 router.use('/', orderRoutes);

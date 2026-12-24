@@ -4,6 +4,7 @@ import { Category } from '../models/Category.model.js';
 import { StockMovement } from '../models/StockMovement.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
+import { scheduleRagSync } from './rag.service.js';
 
 const NEW_PRODUCT_DAYS = 30;
 
@@ -261,6 +262,7 @@ export const createProduct = async (data, userId) => {
       by: userId,
     })),
   );
+  scheduleRagSync();
   return product;
 };
 
@@ -317,18 +319,21 @@ export const updateProduct = async (id, data, userId) => {
     }
   }
 
+  scheduleRagSync();
   return product;
 };
 
 export const archiveProduct = async (id) => {
   const product = await Product.findByIdAndUpdate(id, { isActive: false }, { returnDocument: 'after' });
   if (!product) throw ApiError.notFound('Product not found');
+  scheduleRagSync();
   return product;
 };
 
 export const restoreProduct = async (id) => {
   const product = await Product.findByIdAndUpdate(id, { isActive: true }, { returnDocument: 'after' });
   if (!product) throw ApiError.notFound('Product not found');
+  scheduleRagSync();
   return product;
 };
 
@@ -361,6 +366,7 @@ export const adjustStock = async ({ productId, variantId, delta, set, reason, no
     note,
     by: userId,
   });
+  scheduleRagSync();
   return updated;
 };
 
