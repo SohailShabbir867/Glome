@@ -27,6 +27,9 @@ const DEFAULT_STARTER_PROMPTS = [
   '14-day returns & promo codes',
 ];
 
+const MARKDOWN_LINK_RE =
+  /(\[[^\]]+\]\(\/(?:products?\/[a-z0-9-]+|shop(?:\?[a-z0-9=&_-]+)?|sale|sales-deals|men|women|shoes|accessories|cart|wishlist|shipping|returns|faqs|track-order|contact|about|register|login|account\/orders)\))/gi;
+
 const INTERNAL_ROUTE_RE =
   /(\/(?:products?\/[a-z0-9-]+|shop(?:\?[a-z0-9=&_-]+)?|sale|sales-deals|men|women|shoes|accessories|cart|wishlist|shipping|returns|faqs|track-order|contact|about|register|login|account\/orders))/gi;
 
@@ -41,35 +44,52 @@ const loadSavedAiMessages = () => {
   }
 };
 
-// Renders bold text (**...**) and clickable internal Glome storefront links safely without innerHTML.
+// Renders **bold**, markdown links [Label](/route), and bare /route paths safely without innerHTML.
 function RichLine({ text, onNavigate }) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((segment, idx) => {
-    if (segment.startsWith('**') && segment.endsWith('**') && segment.length > 4) {
+  const mdParts = text.split(MARKDOWN_LINK_RE);
+  return mdParts.map((mdSeg, mIdx) => {
+    const mdMatch = mdSeg.match(/^\[([^\]]+)\]\((\/[^)]+)\)$/);
+    if (mdMatch) {
       return (
-        <strong key={idx} className="font-semibold text-[#012D1D]">
-          {segment.slice(2, -2)}
-        </strong>
+        <Link
+          key={`md-${mIdx}`}
+          to={mdMatch[2]}
+          onClick={onNavigate}
+          className="inline-flex items-center gap-0.5 font-medium text-[#8E4E14] underline decoration-[#8E4E14]/40 underline-offset-2 hover:text-[#012D1D]"
+        >
+          {mdMatch[1]}
+        </Link>
       );
     }
 
-    const linkPieces = segment.split(INTERNAL_ROUTE_RE);
-    return linkPieces.map((piece, j) => {
-      if (piece && piece.startsWith('/') && INTERNAL_ROUTE_RE.test(piece)) {
-        INTERNAL_ROUTE_RE.lastIndex = 0;
+    const parts = mdSeg.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((segment, idx) => {
+      if (segment.startsWith('**') && segment.endsWith('**') && segment.length > 4) {
         return (
-          <Link
-            key={`${idx}-${j}`}
-            to={piece}
-            onClick={onNavigate}
-            className="inline-flex items-center gap-0.5 font-medium text-[#8E4E14] underline decoration-[#8E4E14]/40 underline-offset-2 hover:text-[#012D1D]"
-          >
-            {piece}
-          </Link>
+          <strong key={`${mIdx}-${idx}`} className="font-semibold text-[#012D1D]">
+            {segment.slice(2, -2)}
+          </strong>
         );
       }
-      INTERNAL_ROUTE_RE.lastIndex = 0;
-      return <span key={`${idx}-${j}`}>{piece}</span>;
+
+      const linkPieces = segment.split(INTERNAL_ROUTE_RE);
+      return linkPieces.map((piece, j) => {
+        if (piece && piece.startsWith('/') && INTERNAL_ROUTE_RE.test(piece)) {
+          INTERNAL_ROUTE_RE.lastIndex = 0;
+          return (
+            <Link
+              key={`${mIdx}-${idx}-${j}`}
+              to={piece}
+              onClick={onNavigate}
+              className="inline-flex items-center gap-0.5 font-medium text-[#8E4E14] underline decoration-[#8E4E14]/40 underline-offset-2 hover:text-[#012D1D]"
+            >
+              {piece}
+            </Link>
+          );
+        }
+        INTERNAL_ROUTE_RE.lastIndex = 0;
+        return <span key={`${mIdx}-${idx}-${j}`}>{piece}</span>;
+      });
     });
   });
 }
