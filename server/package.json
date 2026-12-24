@@ -11,7 +11,7 @@
     "seed:catalogue": "node src/seed/seed-catalogue.js",
     "create-admin": "node src/scripts/create-admin.js",
     "lint": "eslint src",
-    "test": "node --max-old-space-size=4096 --test --test-concurrency=1 \"tests/**/*.test.js\""
+    "test": "node --max-old-space-size=4096 --test --test-concurrency=1 tests"
   },
   "engines": {
     "node": ">=20"
