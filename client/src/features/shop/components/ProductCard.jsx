@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, ShoppingBag, Star, Check } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { useDispatch } from 'react-redux';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
 import { imageUrl, money } from '@/lib/format';
+import TiltCard3D from '@/components/motion/TiltCard3D';
 
 export default function ProductCard({ product, onQuickView, onQuickAdd }) {
   const dispatch = useDispatch();
@@ -61,15 +61,18 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
   const productUrl = `/product/${product.slug || product.id}`;
 
   return (
-    <motion.div
+    <TiltCard3D
       layout
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.35 }}
+      maxTilt={6}
+      scaleOnHover={1.018}
+      glareColor="rgba(255, 171, 105, 0.16)"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative flex flex-col justify-between rounded-2xl bg-white p-3 sm:p-4 border border-[#e4ded3]/90 shadow-2xs hover:shadow-lg hover:-translate-y-0.5 hover:border-[#012d1d]/20 transition-all duration-300"
+      className="group relative flex flex-col justify-between rounded-2xl bg-white p-3 sm:p-4 border border-[#e4ded3]/90 shadow-2xs hover:shadow-2xl hover:shadow-[#0b3b2c]/12 hover:border-[#012d1d]/25 transition-all duration-300"
     >
       <div>
         {/* Image Container */}
@@ -202,7 +205,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
         <button
           type="button"
           onClick={handleAddToCart}
-          className={`flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 ${
+          className={`btn-shine flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
             justAdded
               ? 'bg-emerald-600 text-white'
               : 'bg-[#0b3b2c] text-white hover:bg-[#124e3b] shadow-xs'
@@ -221,6 +224,6 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
           )}
         </button>
       </div>
-    </motion.div>
+    </TiltCard3D>
   );
 }

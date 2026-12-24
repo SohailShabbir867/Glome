@@ -1,4 +1,5 @@
 import HeroSection from '../components/HeroSection';
+import Sneaker3DShowcase from '../components/Sneaker3DShowcase';
 import CircleCategories from '../components/CircleCategories';
 import BestSellersSection from '../components/BestSellersSection';
 import PromoBannersSection from '../components/PromoBannersSection';
@@ -8,22 +9,25 @@ import BrandLogosBar from '../components/BrandLogosBar';
 export default function LandingPage() {
   return (
     <main className="min-h-screen bg-white">
-      {/* 1. Hero with Model Showcase & 3 Side Cards */}
+      {/* 1. Hero with 3D Interactive Cards & Model Showcase */}
       <HeroSection />
 
-      {/* 2. Shop by Category (8 Circle Categories) */}
+      {/* 2. Interactive 3D Sneaker Atelier (Three.js / React Three Fiber) */}
+      <Sneaker3DShowcase />
+
+      {/* 3. Shop by Category (8 Circle Categories) */}
       <CircleCategories />
 
-      {/* 3. Featured Products - Best Sellers with Color Swatches */}
+      {/* 4. Featured Products - Best Sellers with 3D Tilt & Color Swatches */}
       <BestSellersSection />
 
-      {/* 4. Promotional Triple Banners */}
+      {/* 5. Promotional Triple 3D Banners */}
       <PromoBannersSection />
 
-      {/* 5. Trending Now - Popular Right Now */}
+      {/* 6. Trending Now - Popular Right Now */}
       <TrendingNowSection />
 
-      {/* 6. Partner Brand Trust Bar */}
+      {/* 7. Partner Brand Infinite Luxury Marquee */}
       <BrandLogosBar />
     </main>
   );

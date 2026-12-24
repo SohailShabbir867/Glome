@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Heart, Star, ArrowRight, Flame } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 import { imageUrl, money } from '@/lib/format';
 import { useWishlist } from '@/features/shop/hooks';
+import TiltCard3D from '@/components/motion/TiltCard3D';
+import { ScrollReveal } from '@/components/motion/ScrollReveal';
 
 export default function TrendingNowSection() {
   const { has: hasWishlist, toggle: toggleWishlistAction } = useWishlist();
@@ -57,7 +58,7 @@ export default function TrendingNowSection() {
     <section className="bg-white py-16 sm:py-20 border-b border-gray-100">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-12">
+        <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-12">
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#cf7a3a]">
               <Flame className="h-3.5 w-3.5 text-[#cf7a3a]" />
@@ -78,7 +79,7 @@ export default function TrendingNowSection() {
             <span>View All Products</span>
             <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
           </Link>
-        </div>
+        </ScrollReveal>
 
         {/* Carousel / Grid with Controls */}
         <div className="relative">
@@ -130,11 +131,12 @@ export default function TrendingNowSection() {
                 (product.salePrice && product.salePrice < product.price);
 
               return (
-                <motion.div
+                <TiltCard3D
                   key={prodKey}
-                  whileHover={{ y: -5 }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-                  className="group flex flex-col rounded-2xl bg-white p-3 border border-gray-100 hover:border-[#e8ded0] hover:shadow-lg hover:shadow-black/5 transition-all"
+                  maxTilt={7}
+                  scaleOnHover={1.022}
+                  glareColor="rgba(255, 171, 105, 0.18)"
+                  className="group flex flex-col rounded-2xl bg-white p-3 border border-gray-100 hover:border-[#e8ded0] hover:shadow-2xl hover:shadow-[#0b3b2c]/10 transition-all"
                 >
                   {/* Image */}
                   <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#faf7f2] p-3 flex items-center justify-center">
@@ -218,7 +220,7 @@ export default function TrendingNowSection() {
                       </div>
                     </div>
                   </div>
-                </motion.div>
+                </TiltCard3D>
               );
             })}
           </div>

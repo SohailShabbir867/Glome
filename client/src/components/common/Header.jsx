@@ -91,7 +91,7 @@ export default function Header() {
               <Link
                 key={item.label}
                 to={item.href}
-                className={`whitespace-nowrap text-sm font-medium transition-colors py-2 flex items-center gap-1.5 ${
+                className={`relative whitespace-nowrap text-sm font-medium transition-colors py-2 flex items-center gap-1.5 ${
                   isActive ? 'text-[#0b3b2c] font-semibold' : 'text-[#14211d] hover:text-[#0b3b2c]'
                 }`}
               >
@@ -100,6 +100,13 @@ export default function Header() {
                   <span className="px-1.5 py-0.2 rounded-full bg-[#cf7a3a] text-[9px] font-extrabold text-white uppercase tracking-wider shadow-2xs">
                     {item.badgeText || 'Sale'}
                   </span>
+                )}
+                {isActive && (
+                  <motion.span
+                    layoutId="header-active-nav"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#0b3b2c] to-[#cf7a3a]"
+                  />
                 )}
               </Link>
             );

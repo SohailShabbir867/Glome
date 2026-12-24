@@ -9,6 +9,8 @@ import { get } from '@/lib/api';
 import { imageUrl, money } from '@/lib/format';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
+import TiltCard3D from '@/components/motion/TiltCard3D';
+import { ScrollReveal } from '@/components/motion/ScrollReveal';
 
 export default function BestSellersSection() {
   const dispatch = useDispatch();
@@ -96,7 +98,7 @@ export default function BestSellersSection() {
     <section className="bg-[#faf7f2] py-16 sm:py-20 border-b border-[#e8ded0]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex items-center justify-between mb-8 sm:mb-12">
+        <ScrollReveal className="flex items-center justify-between mb-8 sm:mb-12">
           <div>
             <div className="flex items-center gap-3 mb-1.5">
               <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#596b63]">
@@ -118,7 +120,7 @@ export default function BestSellersSection() {
               type="button"
               onClick={() => handleScroll('left')}
               aria-label="Previous products"
-              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-[#0b3b2c] hover:text-white hover:border-[#0b3b2c] text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -126,12 +128,12 @@ export default function BestSellersSection() {
               type="button"
               onClick={() => handleScroll('right')}
               aria-label="Next products"
-              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="p-2 rounded-full border border-gray-300 bg-white hover:bg-[#0b3b2c] hover:text-white hover:border-[#0b3b2c] text-[#14211d] shadow-2xs hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-        </div>
+        </ScrollReveal>
 
         {/* 6 Products Grid */}
         <div
@@ -176,11 +178,12 @@ export default function BestSellersSection() {
               (product.salePrice && product.salePrice < product.price);
 
             return (
-              <motion.div
+              <TiltCard3D
                 key={prodKey}
-                whileHover={{ y: -6 }}
-                transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-                className="group flex flex-col rounded-2xl bg-white p-3 shadow-xs hover:shadow-xl hover:shadow-black/5 border border-[#e8ded0] transition-all duration-300"
+                maxTilt={7}
+                scaleOnHover={1.022}
+                glareColor="rgba(255, 171, 105, 0.18)"
+                className="group flex flex-col rounded-2xl bg-white p-3 shadow-xs hover:shadow-2xl hover:shadow-[#0b3b2c]/12 border border-[#e8ded0] hover:border-[#0b3b2c]/25 transition-all duration-300"
               >
                 {/* Product Image Box */}
                 <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f8f6f0] p-3 flex items-center justify-center">
@@ -284,12 +287,12 @@ export default function BestSellersSection() {
                     whileTap={{ scale: 0.96 }}
                     type="button"
                     onClick={() => handleAddToCart(product)}
-                    className="mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all bg-[#0b3b2c] text-white hover:bg-[#124e3b] cursor-pointer"
+                    className="btn-shine mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all bg-[#0b3b2c] text-white hover:bg-[#124e3b] cursor-pointer"
                   >
                     Add to Cart
                   </motion.button>
                 </div>
-              </motion.div>
+              </TiltCard3D>
             );
           })}
         </div>
