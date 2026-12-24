@@ -42,9 +42,9 @@ function HangerGarment({
         zIndex: isHovered ? 40 : garment.isCenterpiece ? 20 : 10 + Math.abs(3 - index),
         perspective: 1100,
       }}
-      initial={prefersReduced ? false : { opacity: 0, y: -26 }}
+      initial={prefersReduced ? false : { opacity: 1, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.75, delay: 0.08 * index, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.6, delay: 0.04 * index, ease: [0.16, 1, 0.3, 1] }}
       onPointerEnter={() => onHoverStart(index)}
       onPointerLeave={() => onHoverEnd(index)}
     >
@@ -65,17 +65,17 @@ function HangerGarment({
           mass: 0.85,
         }}
         style={{ transformStyle: 'preserve-3d' }}
-        className="group relative block w-[124px] sm:w-[154px] lg:w-[178px] xl:w-[198px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3b2c] rounded-xl -mx-3 sm:-mx-4 lg:-mx-5 xl:-mx-4"
+        className="group relative block w-[118px] sm:w-[142px] lg:w-[158px] xl:w-[172px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3b2c] rounded-xl -mx-2.5 sm:-mx-3 lg:-mx-3.5 xl:-mx-2.5"
       >
         {/* Crisp White Boutique Price Tag hanging just below the hook */}
         <motion.span
           animate={{
-            opacity: isHovered || garment.isCenterpiece ? 1 : 0.9,
+            opacity: isHovered || garment.isCenterpiece ? 1 : 0.92,
             rotateZ: isHovered ? -4 : index % 2 === 0 ? -6 : 5,
             scale: isHovered ? 1.08 : 1,
           }}
           transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-          className="pointer-events-none absolute top-[15%] left-[52%] z-20 inline-flex items-center rounded-[3px] border border-[#d6cfc4] bg-white px-1.5 py-0.5 font-mono text-[9.5px] sm:text-[10.5px] font-bold text-[#141715] shadow-md"
+          className="pointer-events-none absolute top-[14%] left-[53%] z-20 inline-flex items-center rounded-[3px] border border-[#d6cfc4] bg-white px-1.5 py-0.5 font-mono text-[9px] sm:text-[10px] font-bold text-[#141715] shadow-md"
         >
           <span className="mr-1 h-1 w-1 rounded-full bg-[#b5ada1]" />
           {money(livePrice, { compact: true })}
@@ -254,41 +254,41 @@ export default function HangingRackHero() {
         </span>
       </div>
 
-      {/* Side Editorial Callouts (desktop) */}
-      <div className="pointer-events-none absolute left-6 xl:left-12 top-[39%] z-30 hidden lg:flex flex-col items-start select-none">
-        <span className="font-serif italic text-2xl text-[#3c3832] leading-none -mb-1.5 ml-0.5">
+      {/* Side Editorial Callouts (desktop, framed cleanly outside the outer jackets) */}
+      <div className="pointer-events-none absolute left-5 xl:left-10 top-[38%] z-30 hidden lg:flex flex-col items-start select-none">
+        <span className="font-serif italic text-2xl xl:text-[26px] text-[#3c3832] leading-none -mb-1.5 ml-0.5">
           looks
         </span>
-        <span className="font-display uppercase text-2xl xl:text-3xl tracking-tight text-[#4c463e]">
+        <span className="font-display uppercase text-2xl xl:text-[32px] tracking-tight text-[#4c463e]">
           STUNNING
         </span>
       </div>
 
       <Link
         to="/shop"
-        className="group absolute right-6 xl:right-12 top-[39%] z-30 hidden lg:flex flex-col items-end hover:scale-105 transition-transform"
+        className="group absolute right-5 xl:right-10 top-[38%] z-30 hidden lg:flex flex-col items-end hover:scale-105 transition-transform"
       >
-        <span className="font-serif italic text-2xl text-[#3c3832] leading-none -mb-1.5 mr-1 group-hover:text-[#0b3b2c] transition-colors">
+        <span className="font-serif italic text-2xl xl:text-[26px] text-[#3c3832] leading-none -mb-1.5 mr-1 group-hover:text-[#0b3b2c] transition-colors">
           Just
         </span>
-        <span className="font-display uppercase text-2xl xl:text-3xl tracking-tight text-[#4c463e] group-hover:text-[#0b3b2c] transition-colors">
+        <span className="font-display uppercase text-2xl xl:text-[32px] tracking-tight text-[#4c463e] group-hover:text-[#0b3b2c] transition-colors">
           BUY NOW
         </span>
       </Link>
 
       {/* Spacer pushing the hanging rail to the exact golden-ratio position over "GLOME" */}
-      <div className="h-[130px] sm:h-[160px] lg:h-[22vh] shrink-0" />
+      <div className="h-[130px] sm:h-[155px] lg:h-[21vh] shrink-0" />
 
       {/* MAIN CHROME HANGING RAIL + 7 INTERACTIVE PENDULUM GARMENTS */}
       <div className="relative z-10 w-full flex-1 flex items-start justify-center">
-        {/* Full-Width Brushed Chrome Metallic Rod */}
+        {/* Full-Width Brushed Chrome Metallic Rod (sits right inside the top curve of every hook) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-[18px] sm:top-[22px] lg:top-[26px] inset-x-0 z-[5] h-[5px] sm:h-[6px] bg-gradient-to-b from-[#d8d8d6] via-[#f7f7f5] to-[#7f7e7b] shadow-[0_6px_14px_rgba(0,0,0,0.22)]"
+          className="pointer-events-none absolute top-[12px] sm:top-[15px] lg:top-[17px] inset-x-0 z-[5] h-[5px] sm:h-[6px] bg-gradient-to-b from-[#d8d8d6] via-[#f9f9f7] to-[#7c7b77] shadow-[0_6px_14px_rgba(0,0,0,0.20)]"
         />
 
-        {/* Rack Items Row (scrollable on mobile, centered fan on desktop) */}
-        <div className="relative z-10 flex w-full items-start justify-start sm:justify-center overflow-x-auto sm:overflow-visible px-10 sm:px-4 pb-10 pt-0.5 thin-scroll">
+        {/* Rack Items Row (scrollable on mobile, centered fan on desktop inside side callouts) */}
+        <div className="relative z-10 flex w-full max-w-[1160px] items-start justify-start sm:justify-center overflow-x-auto sm:overflow-visible px-10 sm:px-6 pb-10 pt-0.5 thin-scroll">
           {RACK_GARMENTS.map((garment, idx) => {
             const livePrice = catalogMap.get(garment.catalogSlug)?.finalPrice || garment.price;
             return (
@@ -335,8 +335,8 @@ export default function HangingRackHero() {
       />
 
       {/* Bottom Caption & Shop Link */}
-      <div className="relative z-30 flex flex-col items-center justify-center text-center px-4 pb-5 pt-2">
-        <p className="text-[11px] sm:text-xs font-medium text-[#4a453f] max-w-md leading-relaxed">
+      <div className="relative z-30 flex flex-col items-center justify-center text-center px-4 pb-6 pt-2">
+        <p className="rounded-full bg-[#F7F4EE]/70 backdrop-blur-xs px-4 py-1.5 text-[11px] sm:text-xs font-medium text-[#3c3832] max-w-lg leading-relaxed shadow-2xs">
           Down-inspired puffer jackets in seven signature colors, cut roomy and styled for everyday life.
           <span className="hidden sm:inline"> Hover to turn · Click any garment to inspect.</span>
         </p>
