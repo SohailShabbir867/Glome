@@ -98,6 +98,8 @@ export const listProducts = async (q) => {
   if (q.inStock) afterCompute.totalStock = { $gt: 0 };
 
   const sort = textSearch && !q.sort ? { score: { $meta: 'textScore' } } : SORTS[q.sort || 'popular'];
+  // A stable tie-breaker prevents products with equal sort values from moving between pages.
+  const stableSort = { ...sort, _id: 1 };
   const skip = (q.page - 1) * q.limit;
 
   const [result] = await Product.aggregate([
@@ -108,7 +110,7 @@ export const listProducts = async (q) => {
     {
       $facet: {
         items: [
-          { $sort: sort },
+          { $sort: stableSort },
           { $skip: skip },
           { $limit: q.limit },
           { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'category' } },

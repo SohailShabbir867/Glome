@@ -33,7 +33,7 @@ export default function SalePage() {
   const { data: rawProducts, isLoading: isProductsLoading } = useQuery({
     queryKey: ['saleProducts'],
     queryFn: async () => {
-      const res = await get('/products?limit=100');
+      const res = await get('/products?onSale=true&limit=100');
       return res?.data || [];
     },
     staleTime: 30000,
@@ -71,9 +71,9 @@ export default function SalePage() {
         slug: p.slug,
         name: p.name,
         brand: p.brand || 'Glome Atelier',
-        category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
+        category: p.category?.slug || p.category?.name?.toLowerCase() || '',
         categorySlug: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
-        categoryLabel: p.category?.name || 'Footwear',
+        categoryLabel: p.category?.name || 'Collection',
         audience: p.audience || 'unisex',
         price: finalPrice,
         originalPrice: orig && orig > finalPrice ? orig : null,
@@ -83,9 +83,9 @@ export default function SalePage() {
             : null,
         images: (p.images || []).map((img) => (typeof img === 'string' ? imageUrl(img) : { ...img, url: imageUrl(img.url) })),
         image: imageUrl(p.images?.[0]?.url || p.image),
-        rating: p.rating || 4.8,
-        reviewsCount: p.reviewsCount || 12,
-        inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
+        rating: p.ratingAverage ?? 0,
+        reviewsCount: p.ratingCount ?? 0,
+        inStock: Boolean(p.inStock),
         variants: rawVariants,
         colors: derivedColors,
         sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, ShoppingBag, Star, Check } from 'lucide-react';
+import { toast } from 'sonner';
 import { useDispatch } from 'react-redux';
 import { addToCart } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
@@ -14,21 +15,23 @@ export default function ProductCard({ product, onQuickView, onQuickAdd }) {
   const isWishlisted = hasWishlist(prodId);
   const handleQuickAction = onQuickView || onQuickAdd;
 
-  const primaryVariant = product.variants?.find((v) => v.stock > 0) || product.variants?.[0];
+  const primaryVariant = product.variants?.find((v) => v.inStock ?? v.stock > 0);
   const [selectedColor, setSelectedColor] = useState(
-    product.colors?.[0]?.name || primaryVariant?.color?.name || ''
+    primaryVariant?.color?.name || product.colors?.[0]?.name || ''
   );
   const [isHovered, setIsHovered] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
   const handleAddToCart = (e) => {
     e.stopPropagation();
-    const chosenVariant =
-      product.variants?.find(
-        (v) => (!selectedColor || v.color?.name === selectedColor) && v.stock > 0
-      ) ||
-      product.variants?.find((v) => !selectedColor || v.color?.name === selectedColor) ||
-      primaryVariant;
+    // Public variants expose inStock, not exact inventory quantities.
+    const chosenVariant = product.variants?.find(
+      (v) => (!selectedColor || v.color?.name === selectedColor) && (v.inStock ?? v.stock > 0)
+    );
+    if (!chosenVariant) {
+      toast.error('This color is currently out of stock');
+      return;
+    }
 
     dispatch(
       addToCart({

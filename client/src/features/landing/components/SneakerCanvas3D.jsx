@@ -295,14 +295,16 @@ export default function SneakerCanvas3D({
   activeView = 'hero',
   autoRotate = true,
   isVisible = true,
+  reducedMotion = false,
 }) {
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
+      // Cap pixel density to reduce GPU load on high-density phones.
+      dpr={[1, 1.5]}
       frameloop={isVisible ? 'always' : 'demand'}
       camera={{ position: CAMERA_PRESETS.hero, fov: 36 }}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: true, alpha: true, powerPreference: 'default' }}
       className="h-full w-full cursor-grab active:cursor-grabbing"
     >
       {/* Procedural Studio Softbox Lighting (100% CSP-safe, zero external HDR network fetches) */}
@@ -347,7 +349,7 @@ export default function SneakerCanvas3D({
 
       <CameraRig activeView={activeView} />
 
-      <Float speed={2} rotationIntensity={0.32} floatIntensity={0.48} floatingRange={[-0.08, 0.1]}>
+      <Float speed={reducedMotion ? 0 : 2} rotationIntensity={0.32} floatIntensity={0.48} floatingRange={[-0.08, 0.1]}>
         <GlomeSneakerMesh colors={colors} finish={finish} />
       </Float>
 
@@ -355,7 +357,7 @@ export default function SneakerCanvas3D({
         count={28}
         scale={[4.8, 2.8, 4.8]}
         size={2.2}
-        speed={0.35}
+        speed={reducedMotion ? 0 : 0.35}
         opacity={0.45}
         color="#FFAB69"
       />
@@ -370,6 +372,7 @@ export default function SneakerCanvas3D({
       />
 
       <OrbitControls
+        target={[0, 0.2, 0]}
         enableZoom={false}
         enablePan={false}
         autoRotate={autoRotate && isVisible}

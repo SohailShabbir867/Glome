@@ -18,8 +18,7 @@ import ShopFilters from '../components/ShopFilters';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import { SHOP_CATEGORIES } from '../data/filterOptions';
-import { useCategories } from '../hooks';
-import { matchesCategoryOrAudience } from '../utils/categoryMatcher';
+import { useCategories, useFacets } from '../hooks';
 import { get } from '@/lib/api';
 import { imageUrl } from '@/lib/format';
 
@@ -31,17 +30,63 @@ export default function ShopPage() {
   const navigate = useNavigate();
   const productsContainerRef = useRef(null);
 
-  const { data: apiProducts, isLoading: isProductsLoading } = useQuery({
-    queryKey: ['shopProducts'],
-    queryFn: async () => {
-      const res = await get('/products?limit=100');
-      return res.data;
-    },
+  const { data: apiCategories = [] } = useCategories();
+
+  // Read URL query or pathname
+  const getCategoryFromLocation = () => {
+    if (location.pathname === '/men') return 'men';
+    if (location.pathname === '/women') return 'women';
+    if (location.pathname === '/shoes') return 'shoes';
+    if (location.pathname === '/accessories') return 'accessories';
+    return searchParams.get('cat') || searchParams.get('category') || 'all';
+  };
+
+  const initialCategory = getCategoryFromLocation();
+  const initialSearch = searchParams.get('search') || '';
+  const initialFilter = searchParams.get('filter') || '';
+
+  // Local filter states
+  const [category, setCategory] = useState(initialCategory);
+  const [searchKeyword, setSearchKeyword] = useState(initialSearch);
+  const [selectedBrands, setSelectedBrands] = useState([]);
+  const [selectedSizes, setSelectedSizes] = useState([]);
+  const [selectedColor, setSelectedColor] = useState('');
+  const [minPrice, setMinPrice] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(null);
+  const [onlySale, setOnlySale] = useState(initialFilter === 'sale');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [sortBy, setSortBy] = useState('popular');
+  const [gridCols, setGridCols] = useState(3); // 3 or 4 columns
+  const [currentPage, setCurrentPage] = useState(1);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
+
+  // Ask the database to filter and paginate the complete catalogue, not just its first page.
+  const audience = ['men', 'women', 'kids'].includes(category) ? category : undefined;
+  const categorySlug = category !== 'all' && !audience ? category : undefined;
+  const { data: facets } = useFacets({ params: { category: categorySlug, audience } });
+  const priceCeiling = Math.max(500, Math.ceil((facets?.price?.max || 0) / 50) * 50);
+  const effectiveMaxPrice = maxPrice ?? priceCeiling;
+  const facetOptions = {
+    brands: (facets?.brands || []).map((brand) => ({ id: brand.name.toLowerCase().replace(/\s+/g, '-'), label: brand.name, count: brand.count })),
+    sizes: facets?.sizes || [],
+    colors: facets?.colors || [],
+  };
+  const params = {
+    page: currentPage, limit: ITEMS_PER_PAGE, category: categorySlug, audience,
+    q: searchKeyword.trim() || undefined,
+    brand: selectedBrands.map((id) => facetOptions.brands.find((brand) => brand.id === id)?.label).filter(Boolean).join(',') || undefined,
+    size: selectedSizes.join(',') || undefined, color: selectedColor || undefined,
+    minPrice: minPrice || undefined, maxPrice: maxPrice ?? undefined,
+    onSale: onlySale || undefined, inStock: onlyInStock || undefined,
+    sort: ({ 'price-low': 'price_asc', 'price-high': 'price_desc' })[sortBy] || sortBy,
+  };
+  const { data: productResponse, isLoading: isProductsLoading, isError: isProductsError } = useQuery({
+    queryKey: ['shopProducts', params],
+    queryFn: () => get('/products', { params }),
     staleTime: 30000,
   });
-
-  const { data: apiCategories } = useCategories();
-
+  const apiProducts = productResponse?.data || [];
   const catalogItems = useMemo(() => {
     if (!apiProducts || apiProducts.length === 0) return [];
     return apiProducts.map((p) => {
@@ -62,20 +107,20 @@ export default function ShopPage() {
         name: p.name,
         brand: p.brand || 'GLOME Atelier',
         brandId: (p.brand || 'glome').toLowerCase().replace(/\s+/g, '-'),
-        category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
-        categorySlug: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
-        categoryLabel: p.category?.name || 'Footwear',
+        category: p.category?.slug || p.category?.name?.toLowerCase() || '',
+        categorySlug: p.category?.slug || p.category?.name?.toLowerCase() || '',
+        categoryLabel: p.category?.name || 'Collection',
         audience: p.audience || 'unisex',
-        price: p.finalPrice || p.price,
+        price: p.finalPrice ?? p.price,
         originalPrice: p.discountPercent > 0 ? p.price : null,
         discount: p.discountPercent > 0 ? `-${p.discountPercent}%` : null,
         images: (p.images || []).map((img) => (typeof img === 'string' ? imageUrl(img) : { ...img, url: imageUrl(img.url) })),
         image: imageUrl(p.images?.[0]?.url || p.image),
-        rating: p.rating || 4.8,
-        reviewsCount: p.reviewsCount || 12,
-        inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
+        rating: p.ratingAverage ?? 0,
+        reviewsCount: p.ratingCount ?? 0,
+        inStock: Boolean(p.inStock),
         isBestSeller: p.soldCount > 10,
-        isNew: p.isFeatured || false,
+        isNew: Boolean(p.isNew),
         variants: rawVariants,
         colors: derivedColors,
         sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
@@ -83,74 +128,19 @@ export default function ShopPage() {
     });
   }, [apiProducts]);
 
-  // Read URL query or pathname
-  const getCategoryFromLocation = () => {
-    if (location.pathname === '/men') return 'men';
-    if (location.pathname === '/women') return 'women';
-    if (location.pathname === '/shoes') return 'shoes';
-    if (location.pathname === '/accessories') return 'accessories';
-    return searchParams.get('cat') || searchParams.get('category') || 'all';
-  };
 
-  const initialCategory = getCategoryFromLocation();
-  const initialSearch = searchParams.get('search') || '';
-  const initialFilter = searchParams.get('filter') || '';
+  const totalProducts = productResponse?.meta?.total || 0;
+  const totalPages = Math.max(1, productResponse?.meta?.pages || 1);
+  const paginatedProducts = catalogItems;
+  // Parent category counts come from the API; audience counts are not fabricated.
+  const categoryCounts = Object.fromEntries(apiCategories.map((item) => [item.slug, item.productCount]));
 
-  // Compute dynamic catalog bounds & facet options
-  const priceCeiling = useMemo(() => {
-    const highest = catalogItems.reduce((acc, item) => Math.max(acc, Number(item.price) || 0), 0);
-    return Math.max(500, Math.ceil(highest / 50) * 50);
-  }, [catalogItems]);
-
-  const facetOptions = useMemo(() => {
-    const brandCounts = new Map();
-    const sizeSet = new Set();
-    const colorMap = new Map();
-
-    catalogItems.forEach((item) => {
-      if (item.brand) {
-        const existing = brandCounts.get(item.brandId) || { id: item.brandId, label: item.brand, count: 0 };
-        existing.count += 1;
-        brandCounts.set(item.brandId, existing);
-      }
-      (item.sizes || []).forEach((s) => {
-        if (s && s !== 'Standard') sizeSet.add(s);
-      });
-      (item.colors || []).forEach((c) => {
-        if (c?.name && c.name !== 'Default' && !colorMap.has(c.name.toLowerCase())) {
-          colorMap.set(c.name.toLowerCase(), { name: c.name, hex: c.hex || '#14211d' });
-        }
-      });
-    });
-
-    return {
-      brands: Array.from(brandCounts.values()).sort((a, b) => b.count - a.count),
-      sizes: Array.from(sizeSet),
-      colors: Array.from(colorMap.values()),
-    };
-  }, [catalogItems]);
-
-  // Local filter states
-  const [category, setCategory] = useState(initialCategory);
-  const [searchKeyword, setSearchKeyword] = useState(initialSearch);
-  const [selectedBrands, setSelectedBrands] = useState([]);
-  const [selectedSizes, setSelectedSizes] = useState([]);
-  const [selectedColor, setSelectedColor] = useState('');
-  const [minPrice, setMinPrice] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(null);
-  const [onlySale, setOnlySale] = useState(initialFilter === 'sale');
-  const effectiveMaxPrice = maxPrice ?? priceCeiling;
-  const [onlyInStock, setOnlyInStock] = useState(false);
-  const [sortBy, setSortBy] = useState('popular');
-  const [gridCols, setGridCols] = useState(3); // 3 or 4 columns
-  const [currentPage, setCurrentPage] = useState(1);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   // Sync state when URL pathname or search params change
   useEffect(() => {
     const activeCat = getCategoryFromLocation();
     setCategory(activeCat);
+    setCurrentPage(1);
     const search = searchParams.get('search');
     if (search !== null) setSearchKeyword(search);
     const filter = searchParams.get('filter');
@@ -164,7 +154,7 @@ export default function ShopPage() {
       setCategory(value);
       if (['/men', '/women', '/shoes', '/accessories'].includes(location.pathname)) {
         if (value === 'all') navigate('/shop');
-        else navigate(`/${value}`);
+        else navigate(`/explore?cat=${encodeURIComponent(value)}`);
       } else {
         const newParams = new URLSearchParams(searchParams);
         if (value === 'all') {
@@ -202,94 +192,6 @@ export default function ShopPage() {
     }
   };
 
-  // Filter and sort items
-  const filteredProducts = useMemo(() => {
-    return catalogItems.filter((item) => {
-      // 1. Category & Audience Hierarchy Filter (CL-005)
-      if (!matchesCategoryOrAudience(item, category, apiCategories)) {
-        return false;
-      }
-      // 2. Search
-      if (searchKeyword.trim()) {
-        const query = searchKeyword.toLowerCase();
-        const matchesName = item.name.toLowerCase().includes(query);
-        const matchesBrand = item.brand.toLowerCase().includes(query);
-        const matchesCategory = item.categoryLabel.toLowerCase().includes(query);
-        if (!matchesName && !matchesBrand && !matchesCategory) return false;
-      }
-      // 3. Brands
-      if (selectedBrands.length > 0 && !selectedBrands.includes(item.brandId)) {
-        return false;
-      }
-      // 4. Sizes
-      if (
-        selectedSizes.length > 0 &&
-        !selectedSizes.some((size) => item.sizes?.includes(size))
-      ) {
-        return false;
-      }
-      // 5. Color
-      if (
-        selectedColor &&
-        !item.colors?.some((c) => c.name.toLowerCase() === selectedColor.toLowerCase())
-      ) {
-        return false;
-      }
-      // 6. Price
-      if (item.price < minPrice || item.price > effectiveMaxPrice) {
-        return false;
-      }
-      // 7. On Sale
-      if (onlySale && !item.originalPrice) {
-        return false;
-      }
-      // 8. In Stock
-      if (onlyInStock && !item.inStock) {
-        return false;
-      }
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === 'price-low') return a.price - b.price;
-      if (sortBy === 'price-high') return b.price - a.price;
-      if (sortBy === 'rating') return b.rating - a.rating;
-      if (sortBy === 'newest') return (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0);
-      // default: popular
-      return (b.isBestSeller ? 1 : 0) - (a.isBestSeller ? 1 : 0) || b.reviewsCount - a.reviewsCount;
-    });
-  }, [
-    category,
-    searchKeyword,
-    selectedBrands,
-    selectedSizes,
-    selectedColor,
-    minPrice,
-    effectiveMaxPrice,
-    onlySale,
-    onlyInStock,
-    sortBy,
-    catalogItems,
-    apiCategories,
-  ]);
-
-  // Compute live item counts for category chips
-  const categoryCounts = useMemo(() => {
-    const counts = { all: catalogItems.length };
-    SHOP_CATEGORIES.forEach((cat) => {
-      if (cat.id === 'all') return;
-      counts[cat.id] = catalogItems.filter((item) =>
-        matchesCategoryOrAudience(item, cat.id, apiCategories)
-      ).length;
-    });
-    return counts;
-  }, [catalogItems, apiCategories]);
-
-  // Pagination calculation
-  const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE) || 1;
-  const paginatedProducts = useMemo(() => {
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredProducts.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [filteredProducts, currentPage]);
-
   const handlePageChange = (page) => {
     setCurrentPage(page);
     if (productsContainerRef.current) {
@@ -309,14 +211,15 @@ export default function ShopPage() {
     onlyInStock,
   ].filter(Boolean).length;
 
-  const activeCategoryObj = SHOP_CATEGORIES.find((c) => c.id === category);
+  const activeCategoryObj = SHOP_CATEGORIES.find((c) => c.id === category) ||
+    (apiCategories.find((c) => c.slug === category) ? { label: apiCategories.find((c) => c.slug === category).name } : null);
 
   return (
     <div className="min-h-screen bg-[#faf7f2]">
       {/* 1. Shop Hero Banner */}
       <ShopBanner
         activeCategoryName={activeCategoryObj?.label}
-        totalCount={filteredProducts.length}
+        totalCount={totalProducts}
       />
 
       {/* 2. Top Quick Category Chips Bar */}
@@ -342,7 +245,7 @@ export default function ShopPage() {
                       isSelected ? 'bg-white/20 text-white' : 'bg-white text-gray-500'
                     }`}
                   >
-                    {categoryCounts[cat.id] ?? 0}
+                    {categoryCounts[cat.id] ?? ''}
                   </span>
                 </button>
               );
@@ -369,7 +272,7 @@ export default function ShopPage() {
               }}
               onFilterChange={handleFilterChange}
               onResetFilters={handleResetFilters}
-              totalResultsCount={filteredProducts.length}
+              totalResultsCount={totalProducts}
               categoryCounts={categoryCounts}
               availableBrands={facetOptions.brands}
               availableSizes={facetOptions.sizes}
@@ -388,7 +291,7 @@ export default function ShopPage() {
                 </span>
                 <div>
                   <h3 className="text-xs sm:text-sm font-bold">Looking for Seasonal Discounts?</h3>
-                  <p className="text-[11px] text-[#dce7e2]">Browse admin-approved markdown deals, save up to 50% on luxury essentials.</p>
+                  <p className="text-[11px] text-[#dce7e2]">Browse current markdowns across the collection.</p>
                 </div>
               </div>
               <Link
@@ -448,7 +351,7 @@ export default function ShopPage() {
               {/* Right: Count, Sort Dropdown & Grid View Toggle */}
               <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
                 <span className="text-xs text-[#708077] hidden md:inline">
-                  Showing <strong className="text-[#14211d]">{filteredProducts.length}</strong> products
+                  Showing <strong className="text-[#14211d]">{totalProducts}</strong> products
                 </span>
 
                 {/* Sort Dropdown */}
@@ -458,7 +361,7 @@ export default function ShopPage() {
                   </span>
                   <select
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
+                    onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
                     className="rounded-xl border border-gray-200 bg-[#f8f9fa] py-2 px-3 text-xs font-semibold text-[#14211d] focus:border-[#0b3b2c] focus:outline-none cursor-pointer"
                   >
                     <option value="popular">Popular</option>
@@ -599,6 +502,8 @@ export default function ShopPage() {
                   </div>
                 ))}
               </div>
+            ) : isProductsError ? (
+              <p role="alert" className="rounded-2xl bg-white p-6 text-[#793b25]">Products could not be loaded. Please try again.</p>
             ) : paginatedProducts.length > 0 ? (
               <div
                 className={`grid grid-cols-2 ${
@@ -655,7 +560,7 @@ export default function ShopPage() {
                   <ChevronLeft className="h-4 w-4" />
                 </button>
 
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => Math.max(1, Math.min(currentPage - 2, totalPages - 4)) + i).map((pageNum) => (
                   <button
                     key={pageNum}
                     type="button"
@@ -701,7 +606,7 @@ export default function ShopPage() {
             }}
             onFilterChange={handleFilterChange}
             onResetFilters={handleResetFilters}
-            totalResultsCount={filteredProducts.length}
+            totalResultsCount={totalProducts}
             categoryCounts={categoryCounts}
             availableBrands={facetOptions.brands}
             availableSizes={facetOptions.sizes}

@@ -1,10 +1,15 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { circleCategories } from '../data/storeData';
+import { ArrowRight, ShoppingBag } from 'lucide-react';
+import { useCategories } from '@/features/shop/hooks';
+import { imageUrl } from '@/lib/format';
 import TiltCard3D from '@/components/motion/TiltCard3D';
 import { ScrollReveal, StaggerGroup, StaggerItem } from '@/components/motion/ScrollReveal';
 
 export default function CircleCategories() {
+  // Categories and images are maintained in the database by store staff.
+  const { data: categories = [] } = useCategories();
+  const visibleCategories = categories.filter((category) => category.productCount > 0).slice(0, 8);
+  if (!visibleCategories.length) return null;
   return (
     <section className="bg-white py-14 sm:py-20 border-b border-gray-100">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -36,9 +41,9 @@ export default function CircleCategories() {
           stagger={0.055}
           className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-5 sm:gap-6 text-center"
         >
-          {circleCategories.map((category) => (
-            <StaggerItem key={category.id}>
-              <Link to={category.link} className="group block">
+          {visibleCategories.map((category) => (
+            <StaggerItem key={category._id}>
+              <Link to={`/explore?cat=${encodeURIComponent(category.slug)}`} className="group block">
                 <TiltCard3D
                   maxTilt={12}
                   scaleOnHover={1.06}
@@ -47,21 +52,21 @@ export default function CircleCategories() {
                 >
                   <div className="relative h-full w-full overflow-hidden rounded-full bg-gradient-to-br from-[#f4efe8] to-[#ebe2d5] p-2 shadow-sm group-hover:shadow-xl group-hover:shadow-[#0b3b2c]/15 ring-1 ring-[#e8ded0] group-hover:ring-2 group-hover:ring-[#cf7a3a]/70 transition-all duration-300">
                     <div className="h-full w-full rounded-full overflow-hidden bg-white p-1.5 border border-[#e8ded0]">
-                      <img
-                        src={category.image}
-                        alt={category.title}
-                        className="h-full w-full rounded-full object-cover object-center group-hover:scale-112 transition-transform duration-500 ease-out"
-                        loading="lazy"
-                      />
+                      {category.image?.url ? (
+                        <img src={imageUrl(category.image.url)} alt="" className="h-full w-full rounded-full object-cover object-center transition-transform duration-500 group-hover:scale-110" loading="lazy" />
+                      ) : (
+                        // Avoid showing an unrelated garment when no category image exists.
+                        <span className="flex h-full w-full items-center justify-center rounded-full bg-[#f4efe8] text-[#0b3b2c]"><ShoppingBag className="h-8 w-8" aria-hidden="true" /></span>
+                      )}
                     </div>
                   </div>
                 </TiltCard3D>
 
                 <div className="mt-3.5 space-y-0.5">
                   <h3 className="text-xs sm:text-[13px] font-bold text-[#14211d] group-hover:text-[#0b3b2c] transition-colors line-clamp-1">
-                    {category.title}
+                    {category.name}
                   </h3>
-                  <p className="text-[10px] text-[#708077] line-clamp-1">{category.subtitle}</p>
+                  <p className="text-[10px] text-[#708077] line-clamp-1">{category.productCount} products</p>
                 </div>
               </Link>
             </StaggerItem>

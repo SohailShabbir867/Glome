@@ -1,6 +1,6 @@
 # GLOME — Luxury Footwear & Apparel Commerce Platform
 
-GLOME is a production-grade, full-stack commerce ecosystem (Shoes, Luxury Footwear, and Apparel) featuring classical aesthetics, real-time analytics, dedicated staff portals, and isolated surveillance subsystems.
+GLOME is a full-stack commerce application for footwear, clothing and accessories, with customer and staff portals. Review the production backlog in `docs/production-readiness-backlog.md` before deploying.
 
 ---
 
@@ -109,13 +109,15 @@ docker compose ps
 
 ---
 
-### Step 3: Seed Demo Catalog & Store Data
+### Step 3: Add Store Data
 
 On initial container boot, the database automatically initializes:
 - The initial Super Administrator account (configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`).
 - Default store settings and promotional coupons (`WELCOME10`).
 
-To seed the development catalog of 24 products, color swatches, stock movements, and customer history:
+Products and categories are not seeded at startup. Create them using the admin product editor; they are stored in MongoDB. Existing database records are not changed by this update.
+
+For a disposable development database only, the following command creates demo products and history. Do not use it for production data:
 ```bash
 npm run docker:seed
 ```

@@ -56,19 +56,15 @@ export default function BestSellersSection() {
 
   const handleAddToCart = (product) => {
     const prodId = product._id || product.id;
-    const primaryVariant = product.variants?.[0];
+    // Choose an available database variant rather than a sold-out first option.
+    const primaryVariant = product.variants?.find((variant) => variant.inStock);
     if (!primaryVariant || !primaryVariant._id) {
       toast.error('Please view product details to select size and color');
       return;
     }
-    const size = product.sizes?.[0] || primaryVariant.size || 'Standard';
-    const color =
-      product.colors?.[0]?.name ||
-      product.colors?.[0] ||
-      primaryVariant.color?.name ||
-      primaryVariant.color ||
-      'Standard';
-    const priceToUse = product.finalPrice || product.salePrice || product.price;
+    const size = primaryVariant.size || 'Standard';
+    const color = primaryVariant.color?.name || 'Standard';
+    const priceToUse = product.finalPrice ?? product.salePrice ?? product.price;
 
     const imgSrc = imageUrl(product.images?.[0]?.url || product.image);
 
@@ -258,10 +254,10 @@ export default function BestSellersSection() {
                     <div className="mt-1.5 flex items-center gap-1 text-[11px] text-amber-500">
                       <Star className="h-3 w-3 fill-amber-400" />
                       <span className="font-semibold text-[#14211d]">
-                        {product.ratingAverage || product.rating || 4.8}
+                        {product.ratingAverage ?? product.rating ?? 0}
                       </span>
                       <span className="text-[#8a9c94] text-[10px]">
-                        ({product.ratingCount || product.reviewsCount || product.reviews || 84})
+                        ({product.ratingCount ?? product.reviewsCount ?? product.reviews ?? 0})
                       </span>
                     </div>
 

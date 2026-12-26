@@ -255,3 +255,16 @@ test('forgot-password and reset-password flow works for admin account and clears
   assert.equal(loginRes.status, 200);
   assert.ok(loginRes.data.accessToken);
 });
+
+// Regression: category updates must not create cycles, missing parents, or third levels.
+test('category updates preserve the supported two-level tree', async () => {
+  const admin = await loginAs(await makeUser('admin'));
+  const root = await Category.create({ name: 'Tree Root' });
+  const child = await Category.create({ name: 'Tree Child', parent: root._id });
+  const other = await Category.create({ name: 'Tree Other' });
+  const update = (id, parent) => api(`/staff/categories/${id}`, { method: 'PUT', token: admin, body: { parent } });
+  assert.equal((await update(root._id, child._id.toString())).status, 400);
+  assert.equal((await update(other._id, child._id.toString())).status, 400);
+  assert.equal((await update(other._id, '000000000000000000000001')).status, 400);
+  assert.equal((await update(other._id, root._id.toString())).status, 200);
+});

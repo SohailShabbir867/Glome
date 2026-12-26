@@ -210,7 +210,7 @@ export default function TrendingNowSection() {
                       <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-500">
                         <Star className="h-3 w-3 fill-amber-400" />
                         <span className="font-semibold text-[#14211d]">
-                          {product.ratingAverage || product.rating || 4.7}
+                          {product.ratingAverage ?? product.rating ?? 0}
                         </span>
                         {(product.ratingCount || product.reviewsCount) && (
                           <span className="text-[#8a9c94] text-[10px]">

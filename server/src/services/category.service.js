@@ -39,6 +39,15 @@ export const updateCategory = async (id, data) => {
   }
   const category = await Category.findById(id);
   if (!category) throw ApiError.notFound('Category not found');
+  // Keep updates within the same two-level tree enforced on creation.
+  if (data.parent) {
+    const [parent, childCount] = await Promise.all([
+      Category.findById(data.parent),
+      Category.countDocuments({ parent: id }),
+    ]);
+    if (!parent) throw ApiError.badRequest('Parent category does not exist');
+    if (parent.parent || childCount) throw ApiError.badRequest('Categories can only be two levels deep');
+  }
   category.set(data);
   await category.save();
   return category;

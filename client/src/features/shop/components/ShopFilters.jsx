@@ -1,10 +1,5 @@
 import { X, RotateCcw, Check, Sparkles } from 'lucide-react';
-import {
-  SHOP_CATEGORIES,
-  SHOP_BRANDS,
-  SHOP_SIZES,
-  SHOP_COLORS,
-} from '../data/filterOptions';
+import { SHOP_CATEGORIES } from '../data/filterOptions';
 
 export default function ShopFilters({
   filters,
@@ -30,9 +25,9 @@ export default function ShopFilters({
     onlyInStock,
   } = filters;
 
-  const brandList = availableBrands?.length ? availableBrands : SHOP_BRANDS;
-  const sizeList = availableSizes?.length ? availableSizes : SHOP_SIZES;
-  const colorList = availableColors?.length ? availableColors : SHOP_COLORS;
+  const brandList = availableBrands || [];
+  const sizeList = availableSizes || [];
+  const colorList = availableColors || [];
 
   const handleCategorySelect = (catId) => {
     onFilterChange('category', catId === category ? 'all' : catId);
