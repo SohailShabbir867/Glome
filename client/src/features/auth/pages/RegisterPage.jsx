@@ -17,6 +17,7 @@ import {
 import { setCredentials } from '@/features/auth/authSlice';
 import { setCartUser } from '@/features/cart/cartSlice';
 import { post, getErrorMessage } from '@/lib/api';
+import SocialAuthButtons from '@/features/auth/components/SocialAuthButtons';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -206,6 +207,13 @@ export default function RegisterPage() {
               {error}
             </div>
           )}
+
+          {/* Provider registration uses the same session and guest-bag migration. */}
+          <SocialAuthButtons disabled={loading} onError={setError} onSuccess={({ accessToken, user }) => {
+            dispatch(setCartUser(user._id || user.id));
+            dispatch(setCredentials({ accessToken, user }));
+            navigate('/', { replace: true });
+          }} />
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
