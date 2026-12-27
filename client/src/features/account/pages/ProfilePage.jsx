@@ -5,6 +5,7 @@ import { Button, Card, Input, Toggle } from '@/components/ui';
 import PasswordInput from '@/features/auth/components/PasswordInput';
 import { api, getErrorMessage, getFieldErrors } from '@/lib/api';
 import { selectCurrentUser, setCredentials, setUser } from '@/features/auth/authSlice';
+import SocialAuthButtons from '@/features/auth/components/SocialAuthButtons';
 
 export default function ProfilePage() {
   const dispatch = useDispatch();
@@ -64,6 +65,23 @@ export default function ProfilePage() {
           <Button type="submit" loading={saving}>Save changes</Button>
         </form>
       </Card>
+
+      {/* Existing customers must authenticate before connecting a provider with the same email. */}
+      {user.role === 'customer' && <Card as="section" aria-labelledby="providers-h">
+        <h2 id="providers-h" className="font-serif text-xl font-bold text-forest">Connected sign-in</h2>
+        <p className="mt-2 text-sm text-ink-muted">Connect a provider that uses the same email as your store account.</p>
+        <div className="mt-4">
+          <SocialAuthButtons
+            linking
+            connectedProviders={user.connectedProviders || []}
+            onError={(message) => { if (message) toast.error(message); }}
+            onSuccess={(data) => {
+              if (data?.user) dispatch(setUser(data.user));
+              toast.success('Sign-in provider connected');
+            }}
+          />
+        </div>
+      </Card>}
 
       <Card as="section" aria-labelledby="pw-h">
         <h2 id="pw-h" className="font-serif text-xl font-bold text-forest">Change password</h2>
