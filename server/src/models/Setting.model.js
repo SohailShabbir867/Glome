@@ -8,7 +8,7 @@ const settingSchema = new mongoose.Schema(
       // Owner-controlled preview mode keeps the sample catalog separate from live payments.
       demo: { type: Boolean, default: false },
       name: { type: String, default: 'Glome' },
-      email: { type: String, default: 'support@glome.local' },
+      email: { type: String, default: 'glome@devsohail.tech' },
       phone: { type: String, default: '+92 300 0000000' },
       address: { type: String, default: 'Lahore, Pakistan' },
       currency: { type: String, default: 'USD' },
