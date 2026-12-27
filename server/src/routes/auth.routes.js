@@ -26,6 +26,9 @@ const refreshLimiter = rateLimit({
 
 router.post('/register', authLimiter, validate({ body: v.registerBody }), ctrl.register);
 router.post('/login', authLimiter, validate({ body: v.loginBody }), ctrl.login);
+router.get('/providers', ctrl.providers);
+router.post('/firebase', authLimiter, validate({ body: v.firebaseBody }), ctrl.firebaseLogin);
+router.post('/firebase/link', authLimiter, protect, validate({ body: v.firebaseBody }), ctrl.firebaseLink);
 router.post('/refresh', refreshLimiter, ctrl.refresh);
 router.post('/logout', ctrl.logout);
 router.get('/verify-email/:token', ctrl.checkVerifyEmailToken);
