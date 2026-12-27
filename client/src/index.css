@@ -64,14 +64,36 @@
 html {
   scroll-behavior: smooth;
   font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   background-color: #F7F4EF;
   color: #012D1D;
   font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Safe-area padding helpers for notched mobile devices */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.pb-safe-flush {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Hide scrollbars cleanly on horizontal mobile chip rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .font-serif {
@@ -104,12 +126,10 @@ body {
 
 .cloud-drift-a {
   animation: glome-cloud-drift-a 22s ease-in-out infinite;
-  will-change: transform;
 }
 
 .cloud-drift-b {
   animation: glome-cloud-drift-b 28s ease-in-out infinite;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -119,9 +139,14 @@ body {
   }
 }
 
-/* Strong contrast and crisp tracking for editorial headings */
+/* Strong contrast, balanced headings, and readable body copy */
 h1, h2, h3, h4, h5, h6 {
   letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 ::selection {

@@ -87,7 +87,7 @@ export default function TiltCard3D({
               transformStyle: 'preserve-3d',
             }
       }
-      className={`relative will-change-transform ${className}`}
+      className={`relative ${className}`}
       {...rest}
     >
       {children}
