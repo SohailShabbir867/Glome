@@ -64,17 +64,20 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         tabIndex={-1}
         className={`anim-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-pop outline-none sm:rounded-3xl ${widths[size]} sm:mx-4`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+        <div className="sm:hidden flex justify-center pt-2.5" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-line" />
+        </div>
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5 sm:px-6 sm:py-4">
           <div>
             <h2 className="font-serif text-xl font-bold text-forest">{title}</h2>
             {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="-mr-2 grid h-10 w-10 place-items-center rounded-full text-ink-muted hover:bg-forest/5">
-            <X className="h-5 w-5" />
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 grid size-11 sm:size-10 place-items-center rounded-full text-ink-muted hover:bg-forest/5 cursor-pointer">
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
         <div data-lenis-prevent className="thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-cream/60 px-6 py-4">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-cream/60 px-5 py-4 pb-safe sm:px-6 sm:pb-4">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -97,12 +100,12 @@ export function Drawer({ open, onClose, title, children, footer, width = 'max-w-
       >
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <h2 className="font-serif text-xl font-bold text-forest">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="-mr-2 grid h-10 w-10 place-items-center rounded-full text-ink-muted hover:bg-forest/5">
-            <X className="h-5 w-5" />
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 grid size-11 sm:size-10 place-items-center rounded-full text-ink-muted hover:bg-forest/5 cursor-pointer">
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
         <div data-lenis-prevent className="thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
-        {footer && <div className="border-t border-line bg-cream/60 p-4">{footer}</div>}
+        {footer && <div className="border-t border-line bg-cream/60 p-4 pb-safe sm:pb-4">{footer}</div>}
       </aside>
     </div>,
     document.body,

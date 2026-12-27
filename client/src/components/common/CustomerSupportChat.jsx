@@ -306,16 +306,37 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
     }
   }, [isOpen, mode, aiMessages, aiMutation.isPending, humanMessages]);
 
+  // Close chat sheet on Escape key
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, setIsOpen]);
+
   const latestAiReply = [...aiMessages].reverse().find((m) => m.role === 'assistant');
   const activeSuggestions =
     latestAiReply?.suggestedPrompts?.length > 0 ? latestAiReply.suggestedPrompts : DEFAULT_STARTER_PROMPTS;
 
+  if (!isOpen) return null;
+
   return (
-    // The header owns the launcher at every width, keeping product and 3D controls clear.
-    <div data-lenis-prevent className="fixed bottom-4 right-4 z-[60] font-sans">
-      {/* Floating Chat Window */}
-      {isOpen && (
-        <div className="w-[370px] sm:w-[410px] max-w-[calc(100vw-2rem)] h-[580px] max-h-[calc(100dvh-3rem)] rounded-3xl bg-white shadow-2xl border border-gray-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
+    // Full-width bottom sheet on mobile; compact floating panel on desktop.
+    <div data-lenis-prevent className="fixed inset-0 z-[60] sm:inset-auto sm:bottom-4 sm:right-4 font-sans">
+      <div
+        className="fixed inset-0 bg-[#011810]/40 backdrop-blur-[2px] sm:hidden"
+        onClick={() => setIsOpen(false)}
+        aria-hidden="true"
+      />
+      {/* Floating Chat Window / Mobile Bottom Sheet */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Glome Concierge"
+        className="fixed inset-x-0 bottom-0 h-[85dvh] w-full rounded-t-3xl bg-white shadow-2xl border-t border-gray-200/90 flex flex-col overflow-hidden sm:static sm:w-[400px] sm:max-w-[calc(100vw-2rem)] sm:h-[580px] sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl sm:border"
+      >
           {/* Header */}
           <div className="px-5 py-3.5 bg-[#012D1D] text-white flex items-center justify-between border-b border-emerald-900/60">
             <div className="flex items-center gap-3">
@@ -349,10 +370,10 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
               )}
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-white/10 text-emerald-200 hover:text-white transition-colors cursor-pointer"
+                className="grid size-10 sm:size-8 place-items-center rounded-xl hover:bg-white/10 text-emerald-200 hover:text-white transition-colors cursor-pointer"
                 aria-label="Close Chat"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -568,52 +589,53 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
 
           {/* Footer Input */}
           {mode === 'ai' ? (
-            <form onSubmit={handleAiSubmit} className="p-3 bg-white border-t border-gray-100 flex items-center gap-2">
+            <form onSubmit={handleAiSubmit} className="p-3 pb-safe sm:pb-3 bg-white border-t border-gray-100 flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Ask Glome AI Guide"
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
                 placeholder="Ask about shoes, sizes, deals, shipping..."
-                className="flex-1 px-3.5 py-2.5 text-xs bg-[#FAF9F6] border border-gray-200 rounded-xl focus:outline-none focus:border-[#8E4E14] focus:ring-1 focus:ring-[#8E4E14]"
+                className="flex-1 min-h-11 sm:min-h-0 px-3.5 py-2.5 text-base sm:text-xs bg-[#FAF9F6] border border-gray-200 rounded-xl focus:outline-none focus:border-[#8E4E14] focus:ring-1 focus:ring-[#8E4E14]"
                 disabled={aiMutation.isPending}
                 maxLength={1000}
               />
               <button
                 type="submit"
                 disabled={!aiInput.trim() || aiMutation.isPending}
-                className="p-2.5 rounded-xl bg-[#8E4E14] text-white hover:bg-[#743e0f] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
+                className="grid size-11 sm:size-10 shrink-0 place-items-center rounded-xl bg-[#8E4E14] text-white hover:bg-[#743e0f] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
                 aria-label="Send message to AI Guide"
               >
-                {aiMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {aiMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
               </button>
             </form>
           ) : (
             user && (
               <form
                 onSubmit={handleHumanSubmit}
-                className="p-3 bg-white border-t border-gray-100 flex items-center gap-2"
+                className="p-3 pb-safe sm:pb-3 bg-white border-t border-gray-100 flex items-center gap-2"
               >
                 <input
                   type="text"
+                  aria-label="Message store support"
                   value={humanInput}
                   onChange={(e) => setHumanInput(e.target.value)}
                   placeholder="Message store support..."
-                  className="flex-1 px-3.5 py-2.5 text-xs bg-[#FAF9F6] border border-gray-200 rounded-xl focus:outline-none focus:border-[#8E4E14] focus:ring-1 focus:ring-[#8E4E14]"
+                  className="flex-1 min-h-11 sm:min-h-0 px-3.5 py-2.5 text-base sm:text-xs bg-[#FAF9F6] border border-gray-200 rounded-xl focus:outline-none focus:border-[#8E4E14] focus:ring-1 focus:ring-[#8E4E14]"
                   disabled={humanMutation.isPending}
                 />
                 <button
                   type="submit"
                   disabled={!humanInput.trim() || humanMutation.isPending}
-                  className="p-2.5 rounded-xl bg-[#8E4E14] text-white hover:bg-[#743e0f] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
+                  className="grid size-11 sm:size-10 shrink-0 place-items-center rounded-xl bg-[#8E4E14] text-white hover:bg-[#743e0f] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
                   aria-label="Send message to Human Support"
                 >
-                  {humanMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  {humanMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </form>
             )
           )}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

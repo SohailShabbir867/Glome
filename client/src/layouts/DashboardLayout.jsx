@@ -172,12 +172,12 @@ export default function DashboardLayout() {
         (item.to === '/admin/offers' && location.pathname.startsWith('/admin/coupons'));
 
   return (
-    <div className="min-h-screen flex" style={{ backgroundColor: CR }}>
+    <div className="min-h-dvh flex" style={{ backgroundColor: CR }}>
       {/* Desktop Collapsible Forest Sidebar */}
       <aside
         onMouseEnter={() => setIsSidebarHovered(true)}
         onMouseLeave={() => setIsSidebarHovered(false)}
-        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-30 transition-all duration-300 ease-out border-r border-white/10 shadow-xl ${
+        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-dvh z-30 transition-all duration-300 ease-out border-r border-white/10 shadow-xl ${
           isSidebarHovered ? 'w-64' : 'w-20'
         }`}
         style={{ backgroundColor: DK }}
