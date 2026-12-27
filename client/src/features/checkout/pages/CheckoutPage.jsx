@@ -361,7 +361,7 @@ export default function CheckoutPage() {
 
   if (!isAuthReady) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#faf7f2]">
+      <div className="grid min-h-dvh place-items-center bg-[#faf7f2]">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0b3b2c] border-t-transparent" />
           <span className="text-xs font-semibold text-[#596b63]">Preparing checkout...</span>
@@ -371,7 +371,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf7f2] text-[#14211d]">
+    <div className="min-h-dvh bg-[#faf7f2] text-[#14211d] pb-safe">
       {/* 1. Header Bar */}
       <div className="border-b border-[#e5dcce] bg-white sticky top-0 z-30 shadow-2xs">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
@@ -488,7 +488,7 @@ export default function CheckoutPage() {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="you@domain.com"
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
+                    className={`w-full min-h-11 sm:min-h-0 rounded-xl border px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
                       formErrors.email ? 'border-rose-500' : 'border-gray-200 focus:border-[#0b3b2c]'
                     }`}
                   />
@@ -504,7 +504,7 @@ export default function CheckoutPage() {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="+92 300 1234567"
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
+                    className={`w-full min-h-11 sm:min-h-0 rounded-xl border px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
                       formErrors.phone ? 'border-rose-500' : 'border-gray-200 focus:border-[#0b3b2c]'
                     }`}
                   />
@@ -530,7 +530,7 @@ export default function CheckoutPage() {
                       value={formData.firstName}
                       onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                       placeholder="First name"
-                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
+                      className={`w-full min-h-11 sm:min-h-0 rounded-xl border px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
                         formErrors.firstName ? 'border-rose-500' : 'border-gray-200 focus:border-[#0b3b2c]'
                       }`}
                     />
@@ -546,7 +546,7 @@ export default function CheckoutPage() {
                       value={formData.lastName}
                       onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                       placeholder="Last name"
-                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
+                      className={`w-full min-h-11 sm:min-h-0 rounded-xl border px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
                         formErrors.lastName ? 'border-rose-500' : 'border-gray-200 focus:border-[#0b3b2c]'
                       }`}
                     />
@@ -563,7 +563,7 @@ export default function CheckoutPage() {
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     placeholder="House / Street / Apartment details"
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
+                    className={`w-full min-h-11 sm:min-h-0 rounded-xl border px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
                       formErrors.address ? 'border-rose-500' : 'border-gray-200 focus:border-[#0b3b2c]'
                     }`}
                   />
@@ -580,7 +580,7 @@ export default function CheckoutPage() {
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       placeholder="e.g. Lahore, Karachi"
-                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
+                      className={`w-full min-h-11 sm:min-h-0 rounded-xl border px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] bg-[#fbf9f5] focus:bg-white focus:outline-none ${
                         formErrors.city ? 'border-rose-500' : 'border-gray-200 focus:border-[#0b3b2c]'
                       }`}
                     />
@@ -596,7 +596,7 @@ export default function CheckoutPage() {
                       value={formData.state}
                       onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                       placeholder="e.g. Punjab, Sindh"
-                      className="w-full rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
+                      className="w-full min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -607,7 +607,7 @@ export default function CheckoutPage() {
                       value={formData.postalCode}
                       onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
                       placeholder="e.g. 54000"
-                      className="w-full rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
+                      className="w-full min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -619,7 +619,7 @@ export default function CheckoutPage() {
                     value={formData.customerNote}
                     onChange={(e) => setFormData({ ...formData, customerNote: e.target.value })}
                     placeholder="Special instructions for rider (e.g., ring bell twice)"
-                    className="w-full rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
+                    className="w-full min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>

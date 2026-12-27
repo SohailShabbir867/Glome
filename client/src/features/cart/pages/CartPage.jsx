@@ -92,11 +92,11 @@ export default function CartPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf7f2] pb-16">
+    <div className="min-h-dvh bg-[#faf7f2] pb-24 md:pb-16">
       {/* Breadcrumb */}
       <div className="border-b border-gray-200/80 bg-white shadow-2xs">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3.5">
-          <nav className="flex items-center gap-1.5 text-xs text-[#708077]">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#708077]">
             <Link to="/" className="hover:text-[#0b3b2c] transition-colors">
               Home
             </Link>
@@ -185,12 +185,12 @@ export default function CartPage() {
                               })
                             )
                           }
-                          aria-label="Decrease quantity"
-                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg hover:bg-white text-[#14211d] font-bold flex items-center justify-center transition-colors text-sm cursor-pointer"
+                          aria-label={`Decrease quantity for ${item.name}`}
+                          className="size-10 sm:size-8 rounded-lg hover:bg-white text-[#14211d] font-bold flex items-center justify-center transition-colors text-base sm:text-sm cursor-pointer"
                         >
                           -
                         </button>
-                        <span className="w-8 text-center text-xs font-bold text-[#14211d]">
+                        <span className="tabular w-8 text-center text-xs font-bold text-[#14211d]">
                           {item.quantity}
                         </span>
                         <button
@@ -206,15 +206,15 @@ export default function CartPage() {
                               })
                             )
                           }
-                          aria-label="Increase quantity"
-                          className="h-8 w-8 sm:h-7 sm:w-7 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#14211d] font-bold flex items-center justify-center transition-colors text-sm cursor-pointer"
+                          aria-label={`Increase quantity for ${item.name}`}
+                          className="size-10 sm:size-8 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#14211d] font-bold flex items-center justify-center transition-colors text-base sm:text-sm cursor-pointer"
                         >
                           +
                         </button>
                       </div>
 
                       {/* Total for item */}
-                      <span className="text-sm font-extrabold text-[#0b3b2c]">
+                      <span className="tabular text-sm font-extrabold text-[#0b3b2c]">
                         {money(item.price * item.quantity)}
                       </span>
 
@@ -230,10 +230,10 @@ export default function CartPage() {
                             })
                           )
                         }
-                        aria-label="Remove item"
-                        className="p-2 sm:p-1.5 text-gray-400 hover:text-rose-600 transition-colors rounded-xl hover:bg-rose-50 cursor-pointer"
+                        aria-label={`Remove ${item.name} from bag`}
+                        className="grid size-10 sm:size-8 place-items-center text-gray-400 hover:text-rose-600 transition-colors rounded-xl hover:bg-rose-50 cursor-pointer"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -257,7 +257,7 @@ export default function CartPage() {
                 <h2 className="font-serif text-xl font-bold text-[#14211d]">Order Summary</h2>
 
                 {/* Subtotal, Shipping, Discount Calculations */}
-                <div className="space-y-3 text-xs sm:text-sm text-[#596b63]">
+                <div className="tabular space-y-3 text-xs sm:text-sm text-[#596b63]">
                   <div className="flex items-center justify-between">
                     <span>Subtotal</span>
                     <span className="font-bold text-[#14211d]">{money(subtotal)}</span>
@@ -302,27 +302,27 @@ export default function CartPage() {
                         value={promoCode}
                         onChange={(e) => setPromoCode(e.target.value)}
                         id="cart-promo" placeholder="Enter code" maxLength={30}
-                        className="w-full rounded-xl border border-gray-200 bg-[#fbf9f5] py-2 pl-8 pr-3 text-xs uppercase text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
+                        className="w-full min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] py-2 pl-8 pr-3 text-base sm:text-xs uppercase text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                       />
-                      <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                      <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
                     </div>
                     <button
                       type="submit"
                       disabled={isValidatingPromo}
-                      className="rounded-xl bg-[#0b3b2c] px-4 py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
+                      className="min-h-11 sm:min-h-0 rounded-xl bg-[#0b3b2c] px-4 py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {isValidatingPromo ? 'Validating...' : 'Apply'}
                     </button>
                   </div>
 
                   {promoSuccess && appliedPromo && (
-                    <p className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
-                      <Check className="h-3.5 w-3.5" />
+                    <p role="status" className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       {promoSuccess}
                     </p>
                   )}
                   {promoError && (
-                    <p className="text-[11px] font-semibold text-rose-600">{promoError}</p>
+                    <p role="alert" className="text-[11px] font-semibold text-rose-600">{promoError}</p>
                   )}
                 </form>
 
