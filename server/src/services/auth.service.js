@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { User } from '../models/User.model.js';
 import { ROLES, USER_STATUS } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -14,6 +15,7 @@ import {
 import { sendPasswordResetEmail, sendWelcomeEmail, sendVerificationEmail } from './email/email.service.js';
 import { Subscriber } from '../models/Subscriber.model.js';
 import { logger } from '../utils/logger.js';
+import { verifyFirebaseIdentity } from './firebase.service.js';
 
 const MAX_SESSIONS = 5; // signed-in devices per account
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
@@ -120,6 +122,73 @@ export const login = async ({ email, password, rememberMe = false }) => {
   }
 
   return startSession(user, {}, rememberMe);
+};
+
+// Do not attach a provider to an existing account based on email alone.
+export const loginWithFirebase = async ({ idToken, rememberMe = false }, verify = verifyFirebaseIdentity) => {
+  const identity = await verify(idToken);
+  // Wait for the unique identity index before accepting concurrent sign-ins.
+  await User.init();
+  let user = await User.findOne({ firebaseUid: identity.uid }).select('+refreshTokens +firebaseUid');
+  if (!user) {
+    if (await User.exists({ email: identity.email })) {
+      throw ApiError.conflict('An account already uses this email. Sign in with your password and connect the provider in your profile.');
+    }
+    try {
+      user = await User.create({
+        name: identity.name || 'Customer',
+        email: identity.email,
+        // A random unknown password keeps password reset available without granting a guessed login.
+        password: randomBytes(32).toString('hex'),
+        role: ROLES.CUSTOMER,
+        isEmailVerified: true,
+        firebaseUid: identity.uid,
+        connectedProviders: identity.provider ? [identity.provider] : [],
+      });
+      sendWelcomeEmail(user, 'WELCOME10').catch(() => {});
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      user = await User.findOne({ firebaseUid: identity.uid }).select('+refreshTokens +firebaseUid');
+      if (!user) throw ApiError.conflict('An account already uses this email. Sign in with your password and connect the provider in your profile.');
+    }
+  } else if (identity.provider && !user.connectedProviders?.includes(identity.provider)) {
+    user.connectedProviders = [...(user.connectedProviders || []), identity.provider];
+  }
+  if (user.role !== ROLES.CUSTOMER || user.status === USER_STATUS.BLOCKED) {
+    throw ApiError.forbidden('Provider sign-in is unavailable for this account.');
+  }
+  return startSession(user, {}, rememberMe);
+};
+
+// Linking requires an authenticated customer and a verified identity for the same email.
+export const linkFirebaseAccount = async (actor, idToken, verify = verifyFirebaseIdentity) => {
+  if (actor.role !== ROLES.CUSTOMER || actor.status === USER_STATUS.BLOCKED) throw ApiError.forbidden();
+  const identity = await verify(idToken);
+  await User.init();
+  if (identity.email !== actor.email.toLowerCase()) {
+    throw ApiError.badRequest('Use a provider account with the same email as your store account.');
+  }
+  try {
+    const update = {
+      // The provider has verified the same email, so outstanding verification links are no longer needed.
+      $set: { firebaseUid: identity.uid, isEmailVerified: true },
+      $unset: { emailVerificationToken: '', emailVerificationExpires: '' },
+    };
+    if (identity.provider) {
+      update.$addToSet = { connectedProviders: identity.provider };
+    }
+    const updated = await User.findOneAndUpdate(
+      { _id: actor._id, role: ROLES.CUSTOMER, status: USER_STATUS.ACTIVE,
+        $or: [{ firebaseUid: { $exists: false } }, { firebaseUid: identity.uid }] },
+      update,
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw ApiError.conflict('This store account already has a different provider connected.');
+    return updated;
+  } catch (error) {
+    if (error.code === 11000) throw ApiError.conflict('This provider is already connected to another account.');
+    throw error;
+  }
 };
 
 // Grace window for concurrent refresh requests (e.g. multiple tabs or bootstrapSession race)
