@@ -1,27 +1,43 @@
-import { appLink, button, escapeHtml, heading, layout, money, paragraph } from './layout.js';
+import {
+  COLORS,
+  appLink,
+  badge,
+  button,
+  escapeHtml,
+  fallbackLink,
+  firstNameOf,
+  heading,
+  infoBox,
+  layout,
+  money,
+  paragraph,
+} from './layout.js';
 
-const C = { forest: '#012D1D', line: '#E8E2D9', muted: '#596b63', cream: '#F7F4EF' };
+const C = COLORS;
 
-const itemRows = (items, currency) =>
+const itemRows = (items = [], currency = 'USD') =>
   items
     .map(
       (i) => `<tr>
-        <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.forest};">
+        <td style="padding:12px 12px 12px 0;border-bottom:1px solid ${C.line};font-size:14px;line-height:1.45;color:${C.forest};vertical-align:top;overflow-wrap:anywhere;word-break:break-word;">
           <strong>${escapeHtml(i.name)}</strong><br>
-          <span style="color:${C.muted};font-size:13px;">${[i.size, i.color].filter(Boolean).map(escapeHtml).join(' · ')} · Qty ${i.quantity}</span>
+          <span style="color:${C.muted};font-size:13px;">${[i.size, i.color].filter(Boolean).map(escapeHtml).join(' · ')}${[i.size, i.color].some(Boolean) ? ' · ' : ''}Qty ${Number(i.quantity) || 1}</span>
         </td>
-        <td align="right" style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.forest};">${money(i.price * i.quantity, currency)}</td>
+        <td align="right" style="padding:12px 0;border-bottom:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.forest};vertical-align:top;white-space:nowrap;">${money((i.price || 0) * (i.quantity || 1), currency)}</td>
       </tr>`,
     )
     .join('');
 
-const itemTable = (items, currency) =>
-  `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:8px 0 20px;">${itemRows(items, currency)}</table>`;
+const itemTable = (items = [], currency = 'USD') =>
+  `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:8px 0 20px;">${itemRows(items, currency)}</table>`;
 
-const totalsTable = (order, currency) => {
-  const row = (label, value, bold) =>
-    `<tr><td style="padding:4px 0;font-size:14px;color:${bold ? C.forest : C.muted};${bold ? 'font-weight:700;' : ''}">${label}</td><td align="right" style="padding:4px 0;font-size:14px;color:${C.forest};${bold ? 'font-weight:700;' : ''}">${value}</td></tr>`;
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;">
+const totalsTable = (order, currency = 'USD') => {
+  const row = (label, value, bold = false) =>
+    `<tr>
+      <td style="padding:${bold ? '10px 12px 4px 0' : '4px 12px 4px 0'};${bold ? `border-top:1px solid ${C.line};` : ''}font-size:${bold ? '15px' : '14px'};color:${bold ? C.forest : C.muted};${bold ? 'font-weight:700;' : ''}">${label}</td>
+      <td align="right" style="padding:${bold ? '10px 0 4px' : '4px 0'};${bold ? `border-top:1px solid ${C.line};` : ''}font-size:${bold ? '15px' : '14px'};color:${C.forest};${bold ? 'font-weight:700;' : ''}white-space:nowrap;">${value}</td>
+    </tr>`;
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-bottom:22px;">
     ${row('Subtotal', money(order.subtotal, currency))}
     ${order.discount ? row(`Discount${order.couponCode ? ` (${escapeHtml(order.couponCode)})` : ''}`, `-${money(order.discount, currency)}`) : ''}
     ${row('Shipping', order.shippingFee ? money(order.shippingFee, currency) : 'Free')}
@@ -30,20 +46,23 @@ const totalsTable = (order, currency) => {
   </table>`;
 };
 
+const couponCallout = (code, description) =>
+  infoBox(
+    `${description ? `${description}<br>` : ''}Use code <strong style="letter-spacing:1px;font-size:16px;color:${C.caramel};">${escapeHtml(code)}</strong> at checkout`,
+    'coupon',
+  );
+
 export const welcomeEmail = ({ name, couponCode }) => ({
   subject: 'Welcome to Glome',
   html: layout({
     preheader: 'Your account is ready. Here is a little something for your first order.',
     content: [
-      heading(`Welcome, ${name.split(' ')[0]}`),
+      badge('Welcome to Glome', 'caramel'),
+      heading(`Welcome, ${firstNameOf(name)}`),
       paragraph(
         'Your Glome account is ready. Save your favourites, track every order and check out in a few taps.',
       ),
-      couponCode
-        ? paragraph(
-            `Use code <strong>${escapeHtml(couponCode)}</strong> at checkout for 10% off your first order.`,
-          )
-        : '',
+      couponCode ? couponCallout(couponCode, 'Enjoy 10% off your first order.') : '',
       button('Start shopping', appLink('/shop')),
     ].join(''),
   }),
@@ -54,13 +73,13 @@ export const verificationEmail = ({ name, verifyUrl }) => ({
   html: layout({
     preheader: 'Please confirm your email address to complete your Glome account.',
     content: [
-      heading(`Verify your email, ${name.split(' ')[0]}`),
+      badge('Action Required', 'info'),
+      heading(`Verify your email, ${firstNameOf(name)}`),
       paragraph(
         'Please confirm your email address so we can keep your account secure and send you order updates.',
       ),
       button('Verify Email Address', verifyUrl),
-      paragraph('Or open this link:'),
-      paragraph(`<a href="${escapeHtml(verifyUrl)}" style="color:${C.forest};word-break:break-all;">${escapeHtml(verifyUrl)}</a>`),
+      fallbackLink(verifyUrl, 'Or open this verification link in your browser:'),
     ].join(''),
   }),
 });
@@ -72,10 +91,16 @@ const orderPaymentText = (order, bank) => {
   if (order.payment.method === 'card') return 'Card via Stripe. Check your order page for payment status.';
   if (order.payment.method !== 'bank_transfer' || !bank?.enabled) return 'Contact the shop for payment instructions.';
   return [
-    'Bank transfer', bank.bankName, bank.accountTitle,
+    'Bank transfer',
+    bank.bankName,
+    bank.accountTitle,
     bank.accountNumber && 'Account number ' + bank.accountNumber,
-    bank.iban && 'IBAN ' + bank.iban, bank.instructions,
-  ].filter(Boolean).map(escapeHtml).join('<br>');
+    bank.iban && 'IBAN ' + bank.iban,
+    bank.instructions,
+  ]
+    .filter(Boolean)
+    .map(escapeHtml)
+    .join('<br>');
 };
 
 export const orderConfirmationEmail = ({ order, name, currency, bankDetails }) => ({
@@ -83,47 +108,50 @@ export const orderConfirmationEmail = ({ order, name, currency, bankDetails }) =
   html: layout({
     preheader: `We received your order ${order.orderNumber}.`,
     content: [
+      badge('Order Confirmed', 'success'),
       heading('Thanks for your order'),
       paragraph(
-        `Hi ${escapeHtml(name.split(' ')[0])}, we received order <strong>${escapeHtml(order.orderNumber)}</strong>. We will email you again when it ships.`,
+        `Hi ${escapeHtml(firstNameOf(name))}, we received order <strong>${escapeHtml(order.orderNumber)}</strong>. We will email you again when it ships.`,
       ),
       itemTable(order.items, currency),
       totalsTable(order, currency),
-      paragraph(
-        `<strong>Delivering to</strong><br>${escapeHtml(order.shippingAddress.fullName)}<br>${escapeHtml(order.shippingAddress.line1)}, ${escapeHtml(order.shippingAddress.city)}`,
+      infoBox(
+        `<strong>Delivering to</strong><br>${escapeHtml(order.shippingAddress?.fullName || '')}<br>${escapeHtml(order.shippingAddress?.line1 || '')}${order.shippingAddress?.city ? `, ${escapeHtml(order.shippingAddress.city)}` : ''}`,
       ),
-      paragraph('<strong>Payment</strong><br>' + orderPaymentText(order, bankDetails)),
+      infoBox(`<strong>Payment</strong><br>${orderPaymentText(order, bankDetails)}`),
       button('View your order', appLink(`/account/orders/${order._id}`)),
     ].join(''),
   }),
 });
 
 const STATUS_COPY = {
-  confirmed: ['Your order is confirmed', 'We confirmed your order and will start packing it shortly.'],
-  processing: ['We are packing your order', 'Your items are being picked and packed.'],
-  shipped: ['Your order is on its way', 'Your order has left our warehouse with the courier.'],
-  out_for_delivery: ['Out for delivery', 'The courier is on the way to you. Keep your phone nearby.'],
-  delivered: ['Delivered', 'Your order has been delivered. We hope you love it.'],
-  cancelled: ['Your order was cancelled', 'Your order was cancelled. Any payment will be refunded.'],
-  returned: ['Your return was received', 'We received your return and updated your order.'],
+  confirmed: ['Your order is confirmed', 'We confirmed your order and will start packing it shortly.', 'info'],
+  processing: ['We are packing your order', 'Your items are being picked and packed.', 'info'],
+  shipped: ['Your order is on its way', 'Your order has left our warehouse with the courier.', 'caramel'],
+  out_for_delivery: ['Out for delivery', 'The courier is on the way to you. Keep your phone nearby.', 'warning'],
+  delivered: ['Delivered', 'Your order has been delivered. We hope you love it.', 'success'],
+  cancelled: ['Your order was cancelled', 'Your order was cancelled. Any payment will be refunded.', 'danger'],
+  returned: ['Your return was received', 'We received your return and updated your order.', 'info'],
 };
 
 export const orderStatusEmail = ({ order, name }) => {
-  const [title, text] = STATUS_COPY[order.status] || ['Order update', 'Your order status changed.'];
+  const [title, text, tone] = STATUS_COPY[order.status] || ['Order update', 'Your order status changed.', 'info'];
   return {
     subject: `${title} · ${order.orderNumber}`,
     html: layout({
       preheader: text,
       content: [
+        badge(`Order ${order.orderNumber}`, tone),
         heading(title),
-        paragraph(`Hi ${escapeHtml(name.split(' ')[0])}, ${text}`),
+        paragraph(`Hi ${escapeHtml(firstNameOf(name))}, ${text}`),
         order.tracking?.trackingNumber
-          ? paragraph(
-              `<strong>Tracking</strong><br>${escapeHtml(order.tracking.courier || 'Courier')}: ${escapeHtml(order.tracking.trackingNumber)}`,
+          ? infoBox(
+              `<strong>Tracking</strong><br>${escapeHtml(order.tracking.courier || 'Courier')}: <strong>${escapeHtml(order.tracking.trackingNumber)}</strong>`,
+              'accent',
             )
           : '',
         order.status === 'cancelled' && order.cancelReason
-          ? paragraph(`<strong>Reason</strong><br>${escapeHtml(order.cancelReason)}`)
+          ? infoBox(`<strong>Cancellation Reason</strong><br>${escapeHtml(order.cancelReason)}`, 'danger')
           : '',
         button('Track your order', appLink(`/account/orders/${order._id}`)),
       ].join(''),
@@ -136,13 +164,16 @@ export const passwordResetEmail = ({ name, resetUrl }) => ({
   html: layout({
     preheader: 'This link expires in 30 minutes.',
     content: [
+      badge('Security Alert', 'warning'),
       heading('Reset your password'),
       paragraph(
-        `Hi ${escapeHtml(name.split(' ')[0])}, we got a request to reset your password. This link works for 30 minutes.`,
+        `Hi ${escapeHtml(firstNameOf(name))}, we got a request to reset your password. This link works for 30 minutes.`,
       ),
       button('Choose a new password', resetUrl),
+      fallbackLink(resetUrl, 'Or copy and open this reset link:'),
       paragraph(
-        `<span style="color:${C.muted};font-size:13px;">If you did not ask for this, you can ignore this email. Your password will not change.</span>`,
+        'If you did not ask for this, you can safely ignore this email. Your password will not change.',
+        'muted',
       ),
     ].join(''),
   }),
@@ -153,14 +184,13 @@ export const abandonedCartEmail = ({ name, items, currency, couponCode }) => ({
   html: layout({
     preheader: 'Your picks are still waiting for you.',
     content: [
+      badge('Saved in Your Bag', 'caramel'),
       heading('Still thinking it over?'),
       paragraph(
-        `Hi ${escapeHtml(name.split(' ')[0])}, the items below are still in your bag. Stock moves quickly, so grab them while your size is available.`,
+        `Hi ${escapeHtml(firstNameOf(name))}, the items below are still in your bag. Stock moves quickly, so grab them while your size is available.`,
       ),
       itemTable(items, currency),
-      couponCode
-        ? paragraph(`Complete your order today with code <strong>${escapeHtml(couponCode)}</strong>.`)
-        : '',
+      couponCode ? couponCallout(couponCode, 'Complete your order today with a special code.') : '',
       button('Return to your bag', appLink('/cart')),
     ].join(''),
   }),
@@ -171,17 +201,23 @@ export const reviewRequestEmail = ({ name, order }) => ({
   html: layout({
     preheader: 'Tell other shoppers what you think.',
     content: [
+      badge('Share Your Feedback', 'caramel'),
       heading('How did we do?'),
       paragraph(
-        `Hi ${escapeHtml(name.split(' ')[0])}, your order <strong>${escapeHtml(order.orderNumber)}</strong> arrived a few days ago. A short review helps other shoppers choose with confidence.`,
+        `Hi ${escapeHtml(firstNameOf(name))}, your order <strong>${escapeHtml(order.orderNumber)}</strong> arrived a few days ago. A short review helps other shoppers choose with confidence.`,
       ),
-      order.items
-        .slice(0, 3)
-        .map(
-          (i) =>
-            `<p style="margin:0 0 10px;font-size:14px;"><a href="${appLink(`/product/${i.slug}#reviews`)}" style="color:#8E4E14;font-weight:700;">Review ${escapeHtml(i.name)}</a></p>`,
-        )
-        .join(''),
+      `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:8px 0 18px;">
+        ${(order.items || [])
+          .slice(0, 3)
+          .map(
+            (i) => `<tr>
+              <td style="padding:0 0 10px;">
+                <a href="${escapeHtml(appLink(`/product/${i.slug}#reviews`))}" style="display:block;padding:13px 16px;background:${C.cream};border:1px solid ${C.line};border-radius:12px;color:${C.caramel};font-size:14px;font-weight:700;text-decoration:none;overflow-wrap:anywhere;word-break:break-word;">Review ${escapeHtml(i.name)} &rarr;</a>
+              </td>
+            </tr>`,
+          )
+          .join('')}
+      </table>`,
     ].join(''),
   }),
 });
@@ -192,79 +228,105 @@ export const winBackEmail = ({ name, couponCode, unsubscribeUrl }) => ({
     preheader: 'A thank-you for being part of Glome.',
     unsubscribeUrl,
     content: [
+      badge('We Miss You', 'caramel'),
       heading('It has been a while'),
       paragraph(
-        `Hi ${escapeHtml(name.split(' ')[0])}, new arrivals just landed and we would love to see you back.`,
+        `Hi ${escapeHtml(firstNameOf(name))}, new arrivals just landed and we would love to see you back.`,
       ),
-      couponCode
-        ? paragraph(
-            `Here is <strong>${escapeHtml(couponCode)}</strong> for 15% off your next order. It is valid for 14 days.`,
-          )
-        : '',
+      couponCode ? couponCallout(couponCode, 'Enjoy 15% off your next order for the next 14 days.') : '',
       button('See what is new', appLink('/shop?sort=newest')),
     ].join(''),
   }),
 });
 
-export const lowStockEmail = ({ products }) => ({
-  subject: `Low stock alert: ${products.length} product${products.length === 1 ? '' : 's'}`,
-  html: layout({
-    preheader: 'Some products are running low.',
-    content: [
-      heading('Products to restock'),
-      paragraph('These products are at or below their low stock threshold.'),
-      `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${products
-        .map(
-          (p) =>
-            `<tr><td style="padding:8px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.forest};">${escapeHtml(p.name)}</td><td align="right" style="padding:8px 0;border-bottom:1px solid ${C.line};font-size:14px;font-weight:700;color:#8E4E14;">${p.totalStock} left</td></tr>`,
-        )
-        .join('')}</table>`,
-      '<p></p>',
-      button('Open inventory', appLink('/admin/inventory')),
-    ].join(''),
-  }),
-});
+export const lowStockEmail = ({ products = [] }) => {
+  const outCount = products.filter((p) => Number(p.totalStock) <= 0).length;
+  return {
+    subject: `Low stock alert: ${products.length} product${products.length === 1 ? '' : 's'}`,
+    html: layout({
+      preheader: `${products.length} product${products.length === 1 ? '' : 's'} need restocking${outCount ? ` (${outCount} sold out)` : ''}.`,
+      content: [
+        badge('Low Stock Alert', outCount > 0 ? 'danger' : 'warning'),
+        heading('Products to restock'),
+        paragraph('These products are at or below their low stock threshold and need inventory attention.'),
+        `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:8px 0 20px;border:1px solid ${C.line};border-radius:12px;overflow:hidden;">
+          ${products
+            .map((p, idx) => {
+              const qty = Number(p.totalStock) || 0;
+              const isOut = qty <= 0;
+              const pillBg = isOut ? C.dangerBg : C.warningBg;
+              const pillColor = isOut ? C.dangerText : C.warningText;
+              const border = idx < products.length - 1 ? `border-bottom:1px solid ${C.line};` : '';
+              return `<tr>
+                <td style="padding:12px 12px 12px 14px;${border}font-size:14px;line-height:1.45;color:${C.forest};font-weight:600;vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(p.name)}</td>
+                <td align="right" style="padding:12px 14px 12px 8px;${border}vertical-align:middle;white-space:nowrap;">
+                  <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:${pillBg};color:${pillColor};font-size:12px;font-weight:700;white-space:nowrap;">${isOut ? 'Sold out' : `${qty} left`}</span>
+                </td>
+              </tr>`;
+            })
+            .join('')}
+        </table>`,
+        button('Open inventory', appLink('/admin/inventory')),
+      ].join(''),
+    }),
+  };
+};
 
-export const weeklyDigestEmail = ({ stats, topProducts, currency }) => ({
-  subject: 'Your Glome week in numbers',
-  html: layout({
-    preheader: `${money(stats.revenue, currency)} in revenue from ${stats.orders} orders.`,
-    content: [
-      heading('Your week in numbers'),
-      `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:20px;"><tr>
-        ${[
-          ['Revenue', money(stats.revenue, currency)],
-          ['Orders', stats.orders],
-          ['New customers', stats.newCustomers],
-        ]
-          .map(
-            ([label, value]) =>
-              `<td style="padding:14px;background:${C.cream};border-radius:12px;"><div style="font-size:12px;color:${C.muted};">${label}</div><div style="font-size:22px;font-weight:700;color:${C.forest};font-family:Georgia,serif;">${value}</div></td><td width="8"></td>`,
-          )
-          .join('')}
-      </tr></table>`,
-      topProducts.length ? paragraph('<strong>Best sellers this week</strong>') : '',
-      topProducts
-        .map(
-          (p) =>
-            `<p style="margin:0 0 6px;font-size:14px;color:${C.forest};">${escapeHtml(p.name)} <span style="color:${C.muted};">· ${p.units} sold</span></p>`,
-        )
-        .join(''),
-      '<p></p>',
-      button('Open dashboard', appLink('/admin')),
-    ].join(''),
-  }),
-});
+export const weeklyDigestEmail = ({ stats, topProducts = [], currency }) => {
+  const kpis = [
+    ['Revenue', money(stats.revenue, currency)],
+    ['Orders', stats.orders],
+    ['New customers', stats.newCustomers],
+  ];
+
+  return {
+    subject: 'Your Glome week in numbers',
+    html: layout({
+      preheader: `${money(stats.revenue, currency)} in revenue from ${stats.orders} orders.`,
+      content: [
+        badge('Weekly Store Digest', 'info'),
+        heading('Your week in numbers'),
+        `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 22px;">
+          <tr>
+            ${kpis
+              .map(
+                ([label, value], idx) =>
+                  `<td class="stack-col" width="32%" style="padding:14px 16px;background:${C.cream};border:1px solid ${C.line};border-radius:12px;vertical-align:top;">
+                    <div style="font-size:12px;line-height:1.3;color:${C.muted};margin-bottom:4px;">${label}</div>
+                    <div style="font-size:21px;line-height:1.2;font-weight:700;color:${C.forest};font-family:Georgia,'Times New Roman',serif;white-space:nowrap;">${escapeHtml(value)}</div>
+                  </td>${idx < kpis.length - 1 ? '<td class="stack-spacer" width="10" style="width:10px;font-size:0;line-height:0;">&nbsp;</td>' : ''}`,
+              )
+              .join('')}
+          </tr>
+        </table>`,
+        topProducts.length
+          ? `${paragraph('<strong>Best sellers this week</strong>')}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 18px;">
+              ${topProducts
+                .map(
+                  (p) => `<tr>
+                    <td style="padding:9px 12px 9px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.forest};overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(p.name)}</td>
+                    <td align="right" style="padding:9px 0;border-bottom:1px solid ${C.line};font-size:13px;font-weight:600;color:${C.muted};white-space:nowrap;">${Number(p.units) || 0} sold</td>
+                  </tr>`,
+                )
+                .join('')}
+            </table>`
+          : '',
+        button('Open dashboard', appLink('/admin')),
+      ].join(''),
+    }),
+  };
+};
 
 export const contactReplyEmail = ({ name, reply, original }) => ({
   subject: 'Re: your message to Glome',
   html: layout({
     preheader: 'We replied to your message.',
     content: [
+      badge('Customer Support', 'info'),
       heading('Our reply'),
-      paragraph(`Hi ${escapeHtml(name.split(' ')[0])},`),
+      paragraph(`Hi ${escapeHtml(firstNameOf(name))},`),
       paragraph(escapeHtml(reply).replace(/\n/g, '<br>')),
-      `<blockquote style="margin:20px 0 0;padding:12px 16px;border-left:3px solid ${C.line};color:${C.muted};font-size:13px;">${escapeHtml(original)}</blockquote>`,
+      `<blockquote style="margin:20px 0 0;padding:12px 16px;background:${C.cream};border-left:3px solid ${C.caramel};border-radius:0 8px 8px 0;color:${C.muted};font-size:13px;line-height:1.6;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(original)}</blockquote>`,
     ].join(''),
   }),
 });
@@ -276,50 +338,49 @@ export const campaignEmail = ({ campaign, unsubscribeUrl }) => ({
     unsubscribeUrl,
     content: [
       heading(campaign.headline || campaign.subject),
-      campaign.body
+      (campaign.body || '')
         .split(/\n{2,}/)
+        .filter(Boolean)
         .map((block) => paragraph(escapeHtml(block).replace(/\n/g, '<br>')))
         .join(''),
-      campaign.couponCode
-        ? `<p style="margin:0 0 20px;padding:14px 18px;background:${C.cream};border:1px dashed #8E4E14;border-radius:12px;font-size:15px;color:${C.forest};text-align:center;">Use code <strong style="letter-spacing:1px;">${escapeHtml(campaign.couponCode)}</strong> at checkout</p>`
-        : '',
+      campaign.couponCode ? couponCallout(campaign.couponCode) : '',
       campaign.ctaLabel && campaign.ctaUrl ? button(campaign.ctaLabel, campaign.ctaUrl) : '',
     ].join(''),
   }),
 });
 
 export const staffInviteEmail = ({ name, email, tempPassword, roleName, roleDescription, loginUrl }) => ({
-  subject: `Welcome to the Glome Team - Your Account Credentials`,
+  subject: 'Welcome to the Glome Team - Your Account Credentials',
   html: layout({
-    preheader: `You have been added to the Glome team as ${escapeHtml(roleName)}. Your login details are inside.`,
+    preheader: `You have been added to the Glome team as ${roleName}. Your login details are inside.`,
     content: [
-      heading(`Welcome to the Team, ${escapeHtml(name.split(' ')[0])}!`),
+      badge('Team Invitation', 'info'),
+      heading(`Welcome to the Team, ${firstNameOf(name)}!`),
       paragraph(
-        `You have been invited to join the <strong>Glome Management Team</strong> as <strong>${escapeHtml(roleName)}</strong>.`
+        `You have been invited to join the <strong>Glome Management Team</strong> as <strong>${escapeHtml(roleName)}</strong>.`,
       ),
       roleDescription
-        ? `<div style="margin:12px 0 20px;padding:12px 16px;background:${C.cream};border-left:4px solid #8E4E14;border-radius:6px;font-size:14px;color:${C.forest};line-height:1.5;">
-            <strong>Your Core Responsibilities:</strong><br>${escapeHtml(roleDescription)}
-          </div>`
+        ? infoBox(`<strong>Your Core Responsibilities</strong><br>${escapeHtml(roleDescription)}`, 'accent')
         : '',
       paragraph('Here are your initial credentials to sign in:'),
-      `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0 24px;border:1px solid ${C.line};border-radius:12px;background:#ffffff;overflow:hidden;">
+      `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:8px 0 22px;border:1px solid ${C.line};border-radius:12px;background:#ffffff;overflow:hidden;">
         <tr>
-          <td style="padding:14px 18px;border-bottom:1px solid ${C.line};font-size:14px;color:${C.muted};width:140px;">Email / Username</td>
-          <td style="padding:14px 18px;border-bottom:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.forest};">${escapeHtml(email)}</td>
+          <td class="kv-label" style="padding:14px 16px;border-bottom:1px solid ${C.line};font-size:13px;font-weight:600;color:${C.muted};width:140px;vertical-align:top;">Email / Username</td>
+          <td class="kv-value" style="padding:14px 16px;border-bottom:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.forest};vertical-align:top;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(email)}</td>
         </tr>
         <tr>
-          <td style="padding:14px 18px;font-size:14px;color:${C.muted};">Temporary Password</td>
-          <td style="padding:14px 18px;font-size:15px;font-family:monospace;font-weight:700;color:#012D1D;"><span style="background:${C.cream};padding:4px 10px;border-radius:6px;border:1px dashed #8E4E14;">${escapeHtml(tempPassword)}</span></td>
+          <td class="kv-label" style="padding:14px 16px;font-size:13px;font-weight:600;color:${C.muted};width:140px;vertical-align:top;">Temporary Password</td>
+          <td class="kv-value" style="padding:14px 16px;font-size:14px;font-family:Consolas,Monaco,'Courier New',monospace;font-weight:700;color:${C.forest};vertical-align:top;overflow-wrap:anywhere;word-break:break-all;">
+            <span style="display:inline-block;background:${C.cream};padding:5px 10px;border-radius:6px;border:1px dashed ${C.caramel};">${escapeHtml(tempPassword)}</span>
+          </td>
         </tr>
       </table>`,
-      paragraph(
-        '<strong>Security Note:</strong> For your protection, you will be prompted to create your new permanent password immediately upon your first sign in.'
+      infoBox(
+        '<strong>Security Note:</strong> For your protection, you will be prompted to create a new permanent password immediately upon your first sign-in.',
+        'warning',
       ),
       button('Sign In & Set Up Password', loginUrl),
-      paragraph(
-        `<span style="color:${C.muted};font-size:12px;">Or navigate directly to: <a href="${escapeHtml(loginUrl)}" style="color:${C.forest};word-break:break-all;">${escapeHtml(loginUrl)}</a></span>`
-      ),
+      fallbackLink(loginUrl, 'Or navigate directly to:'),
     ].join(''),
   }),
 });
@@ -329,11 +390,13 @@ export const newsletterConfirmationEmail = ({ confirmUrl }) => ({
   html: layout({
     preheader: 'Please confirm your email address to complete your newsletter subscription.',
     content: [
+      badge('Newsletter Confirmation', 'caramel'),
       heading('Confirm your subscription'),
       paragraph(
         'Thank you for signing up for the Glome newsletter! Please confirm your email address to receive exclusive previews, editorial releases, and member privileges.',
       ),
       button('Confirm subscription', confirmUrl),
+      fallbackLink(confirmUrl, 'Or open this confirmation link in your browser:'),
       paragraph(
         'If you did not request this newsletter subscription, you can safely ignore this email and you will not be subscribed.',
         'muted',
@@ -341,5 +404,3 @@ export const newsletterConfirmationEmail = ({ confirmUrl }) => ({
     ].join(''),
   }),
 });
-
-
