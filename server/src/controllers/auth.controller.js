@@ -3,6 +3,7 @@ import { sendSuccess } from '../utils/apiResponse.js';
 import * as authService from '../services/auth.service.js';
 import { REFRESH_COOKIE, refreshCookieOptions, getRefreshCookieOptions } from '../services/token.service.js';
 import { audit } from '../services/audit.service.js';
+import { publicFirebaseConfig } from '../services/firebase.service.js';
 
 // Sends the access token in the body and the refresh token in an httpOnly cookie
 // (JavaScript on the page can never read it, which protects against XSS theft).
@@ -29,6 +30,26 @@ export const login = asyncHandler(async (req, res) => {
     { action: 'auth.login', entity: 'User', entityId: session.user?._id, summary: `${session.user?.email} (${session.user?.role}) signed in` }
   );
   return respondWithSession(res, session, 'Logged in');
+});
+
+// Publish only the Firebase web configuration and explicitly enabled providers.
+export const providers = asyncHandler(async (req, res) =>
+  sendSuccess(res, { data: publicFirebaseConfig() }),
+);
+
+export const firebaseLogin = asyncHandler(async (req, res) => {
+  const session = await authService.loginWithFirebase(req.validated.body);
+  await audit({ user: session.user, ip: req.ip }, {
+    action: 'auth.login', entity: 'User', entityId: session.user._id,
+    summary: 'Customer signed in with a connected provider',
+  });
+  return respondWithSession(res, session, 'Logged in');
+});
+
+export const firebaseLink = asyncHandler(async (req, res) => {
+  const user = await authService.linkFirebaseAccount(req.user, req.validated.body.idToken);
+  await audit(req, { action: 'auth.link', entity: 'User', entityId: req.user._id, summary: 'Connected a sign-in provider' });
+  return sendSuccess(res, { message: 'Sign-in provider connected', data: { user } });
 });
 
 export const refresh = asyncHandler(async (req, res) => {
