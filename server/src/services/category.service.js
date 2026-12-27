@@ -9,19 +9,26 @@ export const listCategories = async ({ includeInactive = false } = {}) => {
     Category.find(filter).sort({ sortOrder: 1, name: 1 }).lean(),
     Product.aggregate([
       { $match: { isActive: true } },
-      { $group: { _id: '$category', count: { $sum: 1 } } },
+      // Include a real product photo in the existing count query, with no extra per-category lookups.
+      { $group: { _id: '$category', count: { $sum: 1 }, photo: { $first: { $arrayElemAt: ['$images.url', 0] } } } },
     ]),
   ]);
 
   const own = new Map(counts.map((c) => [c._id.toString(), c.count]));
+  const photos = new Map(counts.map((c) => [c._id.toString(), c.photo]));
   const rolled = new Map(categories.map((c) => [c._id.toString(), own.get(c._id.toString()) || 0]));
   for (const c of categories) {
     if (c.parent) {
       const key = c.parent.toString();
+      if (!photos.get(key)) photos.set(key, photos.get(c._id.toString()));
       rolled.set(key, (rolled.get(key) || 0) + (own.get(c._id.toString()) || 0));
     }
   }
-  return categories.map((c) => ({ ...c, productCount: rolled.get(c._id.toString()) || 0 }));
+  return categories.map((c) => ({
+    ...c,
+    productCount: rolled.get(c._id.toString()) || 0,
+    ...(!includeInactive && { previewImage: c.image?.url || photos.get(c._id.toString()) }),
+  }));
 };
 
 export const createCategory = async (data) => {

@@ -268,3 +268,58 @@ test('category updates preserve the supported two-level tree', async () => {
   assert.equal((await update(other._id, '000000000000000000000001')).status, 400);
   assert.equal((await update(other._id, root._id.toString())).status, 200);
 });
+
+// Regression for mismatched options appearing in filtered shoe listings.
+test('stock filters match one variant and parent categories inherit a product photo', async () => {
+  const parent = await Category.create({ name: 'Walking' });
+  const child = await Category.create({ name: 'Trail', parent: parent._id });
+  const item = await makeProduct({ category: child._id, variants: [
+    { sku: 'TRAIL-40', size: '40', color: { name: 'Ivory' }, stock: 1 },
+    { sku: 'TRAIL-41', size: '41', color: { name: 'Forest' }, stock: 2, priceOverride: 130 },
+    { sku: 'TRAIL-41-I', size: '41', color: { name: 'Ivory' }, stock: 0 },
+  ] });
+  const categories = await api('/categories');
+  const group = categories.data.find((c) => c.slug === parent.slug);
+  assert.equal(group.previewImage, item.images[0].url);
+  assert.equal(group.productCount, 1);
+  const query = '/products?category=walking&inStock=true&';
+  assert.equal((await api(query + 'size=40&color=Forest')).data.length, 0);
+  assert.equal((await api(query + 'size=41&color=Ivory')).data.length, 0);
+  const result = await api(query + 'size=41&color=Forest');
+  assert.equal(result.data.length, 1);
+  assert.equal(result.data[0].variants[1].priceOverride, 130);
+  assert.equal(result.data[0].variants[1].stock, undefined);
+  assert.equal(result.data[0].variants[2].inStock, false);
+});
+
+// Exercise catalogue navigation, wishlist fetches and sale ordering on the public API.
+test('shirt searches, saved ids and paginated discount tiers stay distinct', async () => {
+  const category = await Category.create({ name: 'Summer tops' });
+  const shirt = await makeProduct({ name: 'Linen Shirt', category: category._id, discountPercent: 25 });
+  const tee = await makeProduct({ name: 'Cotton T-Shirt', category: category._id, discountPercent: 30 });
+  const base = '/products?category=' + category.slug;
+  for (const [filter, expected] of [
+    ['q=shirt', shirt], ['q=t-shirt', tee], ['saleTier=medium', shirt], ['saleTier=major', tee],
+    ['limit=1&sort=discount&page=2', shirt], ['ids=' + tee._id, tee],
+  ]) {
+    const result = await api(base + '&' + filter);
+    assert.deepEqual(result.data.map((p) => p._id), [expected._id.toString()], filter);
+  }
+  assert.equal((await api('/products?ids=invalid')).status, 400);
+});
+
+// A saved product should expose the same variant and pricing fields as a public card.
+test('account wishlists keep availability public and saved items private', async () => {
+  const buyer = await makeUser('customer');
+  const token = await loginAs(buyer);
+  const other = await loginAs(await makeUser('customer'));
+  const item = await makeProduct({ price: 60, discountPercent: 10 });
+  await api('/account/wishlist/' + item._id, { method: 'POST', token });
+  const { data } = await api('/account/wishlist', { token });
+  assert.equal(data.length, 1);
+  assert.equal(data[0].finalPrice, 54);
+  assert.equal(data[0].variants[0].inStock, true);
+  assert.equal(data[0].variants[0].sku, undefined);
+  assert.equal(data[0].variants[0].stock, undefined);
+  assert.deepEqual((await api('/account/wishlist', { token: other })).data, []);
+});

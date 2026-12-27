@@ -30,12 +30,12 @@ export default function Footer() {
   };
 
   return (
-    <footer className="relative bg-[#0b3b2c] text-white border-t border-[#082e22] text-xs">
+    <footer className="relative bg-[#0b3b2c] flow-root text-white border-t border-[#082e22] text-xs">
       {/* Store navigation stays usable on narrow screens. */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 lg:py-18">
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-12 pb-7 lg:pt-16">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-x-4 gap-y-9 xl:gap-10">
           {/* Brand Info */}
-          <div className="min-[420px]:col-span-2 lg:col-span-2 space-y-4">
+          <div className="col-span-2 lg:col-span-2 space-y-4">
             <Link to="/" className="flex items-center gap-2.5 group">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0b3b2c] shadow-md shadow-black/10 group-hover:scale-105 transition-transform">
                 <BagIcon className="h-5 w-5" />
@@ -51,8 +51,7 @@ export default function Footer() {
             </Link>
 
             <p className="text-xs text-[#dce7e2] max-w-sm leading-relaxed">
-              Your one-stop destination for fashion, lifestyle and more. Quality products, better
-              living.
+              Explore shoes, hoodies, shirts, T-shirts and everyday leather goods.
             </p>
 
           </div>
@@ -83,7 +82,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link to="/shoes" className="hover:text-white transition-colors">
-                  Footwear
+                  Shoes
                 </Link>
               </li>
               <li>
@@ -137,7 +136,7 @@ export default function Footer() {
           </div>
 
           {/* Give the newsletter form a full row on small screens. */}
-          <div className="min-[420px]:col-span-2 lg:col-span-1 space-y-3">
+          <div className="col-span-2 space-y-3">
             <h4 className="font-serif text-sm font-bold text-white tracking-wide">
               Get Exclusive Offers
             </h4>
@@ -151,7 +150,7 @@ export default function Footer() {
               </div>
             ) : (
               <form onSubmit={handleSubscribe} className="pt-1 flex flex-col gap-2">
-                <div className="relative flex items-center">
+                <div className="flex flex-wrap gap-2">
                   <input
                     type="email"
                     required
@@ -159,13 +158,13 @@ export default function Footer() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"
                     aria-label="Email address"
-                    className="w-full rounded-lg bg-white py-2.5 pl-3 pr-24 text-xs text-[#14211d] placeholder-gray-400 focus:outline-none"
+                    className="min-w-0 flex-[1_1_10rem] rounded-lg bg-white py-3 px-3 text-xs text-[#14211d] placeholder-gray-500 focus:outline-2 focus:outline-offset-2 focus:outline-white"
                     disabled={loading}
                   />
                   <button
                     type="submit"
                     disabled={loading}
-                    className="absolute right-1 top-1 bottom-1 rounded-md bg-[#0b3b2c] px-3.5 text-[11px] font-semibold text-white hover:bg-[#124e3b] transition-colors disabled:opacity-50"
+                    className="rounded-lg bg-cream px-4 py-3 text-xs font-bold text-forest hover:bg-white transition-colors disabled:opacity-50"
                   >
                     {loading ? 'Subscribing...' : 'Subscribe'}
                   </button>
@@ -177,7 +176,7 @@ export default function Footer() {
         </div>
 
         {/* Payment Icons */}
-        <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#dce7e2]/70">
+        <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#dce7e2]">
           <span>Available payment methods</span>
           <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-extrabold text-white/90">
             <span className="bg-white/10 px-2.5 py-1 rounded-lg">CASH ON DELIVERY</span>
@@ -186,7 +185,7 @@ export default function Footer() {
         </div>
 
         {/* Bottom copyright & legal */}
-        <div className="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[#dce7e2]/70">
+        <div className="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[#dce7e2]">
           <p>&copy; {new Date().getFullYear()} Glome. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <Link to="/privacy" className="hover:text-white transition-colors">
@@ -200,12 +199,12 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Floating Scroll to Top button positioned cleanly above concierge chat */}
+      {/* Keep back-to-top in the footer to avoid obscuring banners and product actions. */}
       <button
         type="button"
         onClick={scrollToTop}
         aria-label="Scroll to top"
-        className="fixed bottom-24 right-4 sm:right-6 z-40 h-10 w-10 rounded-full bg-white text-[#0b3b2c] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center border border-[#e4ded3] cursor-pointer"
+        className="mx-auto mb-24 sm:mb-8 h-11 w-11 rounded-full bg-white text-[#0b3b2c] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center border border-[#e4ded3] cursor-pointer"
       >
         <ArrowUp className="h-5 w-5" />
       </button>

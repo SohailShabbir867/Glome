@@ -1,60 +1,60 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom';
-
 import RootLayout from '@/app/RootLayout';
 import StoreLayout from '@/layouts/StoreLayout';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import RoleRoute from '@/routes/RoleRoute';
 import { ADMIN_ROLES } from '@/constants/roles';
-
 import LandingPage from '@/features/landing/pages/LandingPage';
 import ShopPage from '@/features/shop/pages/ShopPage';
-import SalePage from '@/features/shop/pages/SalePage';
-import ProductDetailPage from '@/features/products/pages/ProductDetailPage';
-import CartPage from '@/features/cart/pages/CartPage';
-import WishlistPage from '@/features/cart/pages/WishlistPage';
-import LoginPage from '@/features/auth/pages/LoginPage';
-import RegisterPage from '@/features/auth/pages/RegisterPage';
-import FirstLoginPage from '@/features/auth/pages/FirstLoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/pages/RecoveryPages';
-import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
-import UnsubscribePage from '@/features/auth/pages/UnsubscribePage';
-import NewsletterConfirmPage from '@/features/auth/pages/NewsletterConfirmPage';
-import AboutPage from '@/pages/AboutPage';
-import ContactPage from '@/pages/ContactPage';
-import InfoPage from '@/pages/InfoPage';
-import TrackOrderPage from '@/pages/TrackOrderPage';
-import CheckoutPage from '@/features/checkout/pages/CheckoutPage';
-import OrderSuccessPage from '@/features/checkout/pages/OrderSuccessPage';
 import NotFoundPage from '@/components/common/NotFoundPage';
 import ErrorBoundaryPage from '@/components/common/ErrorBoundaryPage';
 
-import AccountLayout from '@/features/account/components/AccountLayout';
-import OrdersPage from '@/features/account/pages/OrdersPage';
-import OrderDetailPage from '@/features/account/pages/OrderDetailPage';
-import AddressesPage from '@/features/account/pages/AddressesPage';
-import ProfilePage from '@/features/account/pages/ProfilePage';
-import AccountWishlistPage from '@/features/account/pages/WishlistPage';
-
-// Admin Sub-Pages
-import AdminOverviewPage from '@/features/admin/pages/AdminOverviewPage';
-import StaffOrdersPage from '@/features/orders/pages/StaffOrdersPage';
-import ExchangesPage from '@/features/community/pages/ExchangesPage';
-import ProductsAdminPage from '@/features/products/pages/ProductsAdminPage';
-import InventoryPage from '@/features/inventory/pages/InventoryPage';
-import ReviewsAdminPage from '@/features/community/pages/ReviewsAdminPage';
-import CustomersPage from '@/features/customers/pages/CustomersPage';
-import MessagesPage from '@/features/community/pages/MessagesPage';
-import CampaignsPage from '@/features/marketing/pages/CampaignsPage';
-import AutomationsPage from '@/features/marketing/pages/AutomationsPage';
-import CouponsPage from '@/features/marketing/pages/CouponsPage';
-import ReportsPage from '@/features/admin/pages/ReportsPage';
-import TeamPage from '@/features/admin/pages/TeamPage';
-import ActivityPage from '@/features/admin/pages/ActivityPage';
-import SettingsPage from '@/features/admin/pages/SettingsPage';
+// Defer secondary routes so shoppers can browse the homepage before loading account or checkout code.
+const asPage = (module) => ({ Component: module.default });
+const SalePage = () => import('@/features/shop/pages/SalePage').then(asPage);
+const ProductDetailPage = () => import('@/features/products/pages/ProductDetailPage').then(asPage);
+const CartPage = () => import('@/features/cart/pages/CartPage').then(asPage);
+const WishlistPage = () => import('@/features/cart/pages/WishlistPage').then(asPage);
+const LoginPage = () => import('@/features/auth/pages/LoginPage').then(asPage);
+const RegisterPage = () => import('@/features/auth/pages/RegisterPage').then(asPage);
+const FirstLoginPage = () => import('@/features/auth/pages/FirstLoginPage').then(asPage);
+const VerifyEmailPage = () => import('@/features/auth/pages/VerifyEmailPage').then(asPage);
+const UnsubscribePage = () => import('@/features/auth/pages/UnsubscribePage').then(asPage);
+const NewsletterConfirmPage = () => import('@/features/auth/pages/NewsletterConfirmPage').then(asPage);
+const AboutPage = () => import('@/pages/AboutPage').then(asPage);
+const ContactPage = () => import('@/pages/ContactPage').then(asPage);
+const InfoPage = () => import('@/pages/InfoPage').then(asPage);
+const TrackOrderPage = () => import('@/pages/TrackOrderPage').then(asPage);
+const CheckoutPage = () => import('@/features/checkout/pages/CheckoutPage').then(asPage);
+const OrderSuccessPage = () => import('@/features/checkout/pages/OrderSuccessPage').then(asPage);
+const AccountLayout = () => import('@/features/account/components/AccountLayout').then(asPage);
+const OrdersPage = () => import('@/features/account/pages/OrdersPage').then(asPage);
+const OrderDetailPage = () => import('@/features/account/pages/OrderDetailPage').then(asPage);
+const AddressesPage = () => import('@/features/account/pages/AddressesPage').then(asPage);
+const ProfilePage = () => import('@/features/account/pages/ProfilePage').then(asPage);
+const AccountWishlistPage = () => import('@/features/account/pages/WishlistPage').then(asPage);
+// Fetch dashboard code and charts on admin navigation only.
+const AdminOverviewPage = () => import('@/features/admin/pages/AdminOverviewPage').then(asPage);
+const StaffOrdersPage = () => import('@/features/orders/pages/StaffOrdersPage').then(asPage);
+const ExchangesPage = () => import('@/features/community/pages/ExchangesPage').then(asPage);
+const ProductsAdminPage = () => import('@/features/products/pages/ProductsAdminPage').then(asPage);
+const InventoryPage = () => import('@/features/inventory/pages/InventoryPage').then(asPage);
+const ReviewsAdminPage = () => import('@/features/community/pages/ReviewsAdminPage').then(asPage);
+const CustomersPage = () => import('@/features/customers/pages/CustomersPage').then(asPage);
+const MessagesPage = () => import('@/features/community/pages/MessagesPage').then(asPage);
+const CampaignsPage = () => import('@/features/marketing/pages/CampaignsPage').then(asPage);
+const AutomationsPage = () => import('@/features/marketing/pages/AutomationsPage').then(asPage);
+const CouponsPage = () => import('@/features/marketing/pages/CouponsPage').then(asPage);
+const ReportsPage = () => import('@/features/admin/pages/ReportsPage').then(asPage);
+const TeamPage = () => import('@/features/admin/pages/TeamPage').then(asPage);
+const ActivityPage = () => import('@/features/admin/pages/ActivityPage').then(asPage);
+const SettingsPage = () => import('@/features/admin/pages/SettingsPage').then(asPage);
 
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    hydrateFallbackElement: <div className="grid min-h-screen place-items-center bg-cream text-forest" role="status">Loading Glome…</div>,
     errorElement: <ErrorBoundaryPage />,
     children: [
       // Public storefront customer pages
@@ -64,29 +64,29 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <LandingPage /> },
           { path: '/shop', element: <ShopPage /> },
-          { path: '/sale', element: <SalePage /> },
-          { path: '/sales-deals', element: <SalePage /> },
+          { path: '/sale', lazy: SalePage },
+          { path: '/sales-deals', lazy: SalePage },
           { path: '/explore', element: <ShopPage /> },
           { path: '/men', element: <ShopPage /> },
           { path: '/women', element: <ShopPage /> },
           { path: '/shoes', element: <ShopPage /> },
           { path: '/accessories', element: <ShopPage /> },
-          { path: '/product/:slug', element: <ProductDetailPage /> },
-          { path: '/products/:slug', element: <ProductDetailPage /> },
-          { path: '/cart', element: <CartPage /> },
-          { path: '/wishlist', element: <WishlistPage /> },
-          { path: '/about', element: <AboutPage /> },
-          { path: '/contact', element: <ContactPage /> },
-          { path: '/track-order', element: <TrackOrderPage /> },
-          { path: '/shipping', element: <InfoPage /> },
-          { path: '/returns', element: <InfoPage /> },
-          { path: '/faqs', element: <InfoPage /> },
-          { path: '/privacy', element: <InfoPage /> },
-          { path: '/terms', element: <InfoPage /> },
-          { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
-          { path: '/unsubscribe', element: <UnsubscribePage /> },
-          { path: '/newsletter/confirm/:token', element: <NewsletterConfirmPage /> },
-          { path: '/verify-email/:token', element: <VerifyEmailPage /> },
+          { path: '/product/:slug', lazy: ProductDetailPage },
+          { path: '/products/:slug', lazy: ProductDetailPage },
+          { path: '/cart', lazy: CartPage },
+          { path: '/wishlist', lazy: WishlistPage },
+          { path: '/about', lazy: AboutPage },
+          { path: '/contact', lazy: ContactPage },
+          { path: '/track-order', lazy: TrackOrderPage },
+          { path: '/shipping', lazy: InfoPage },
+          { path: '/returns', lazy: InfoPage },
+          { path: '/faqs', lazy: InfoPage },
+          { path: '/privacy', lazy: InfoPage },
+          { path: '/terms', lazy: InfoPage },
+          { path: '/unsubscribe/:token', lazy: UnsubscribePage },
+          { path: '/unsubscribe', lazy: UnsubscribePage },
+          { path: '/newsletter/confirm/:token', lazy: NewsletterConfirmPage },
+          { path: '/verify-email/:token', lazy: VerifyEmailPage },
           { path: '/orders', element: <Navigate to="/account/orders" replace /> },
           { path: '/profile', element: <Navigate to="/account/profile" replace /> },
           {
@@ -94,32 +94,32 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: '/account',
-                element: <AccountLayout />,
+                lazy: AccountLayout,
                 children: [
                   { index: true, element: <Navigate to="/account/orders" replace /> },
-                  { path: 'orders', element: <OrdersPage /> },
-                  { path: 'orders/:id', element: <OrderDetailPage /> },
-                  { path: 'addresses', element: <AddressesPage /> },
-                  { path: 'profile', element: <ProfilePage /> },
-                  { path: 'wishlist', element: <AccountWishlistPage /> },
+                  { path: 'orders', lazy: OrdersPage },
+                  { path: 'orders/:id', lazy: OrderDetailPage },
+                  { path: 'addresses', lazy: AddressesPage },
+                  { path: 'profile', lazy: ProfilePage },
+                  { path: 'wishlist', lazy: AccountWishlistPage },
                 ],
               },
-              { path: '/order/success/:id', element: <OrderSuccessPage /> },
-              { path: '/checkout/success/:id', element: <OrderSuccessPage /> },
+              { path: '/order/success/:id', lazy: OrderSuccessPage },
+              { path: '/checkout/success/:id', lazy: OrderSuccessPage },
             ],
           },
         ],
       },
-      { path: '/checkout', element: <CheckoutPage /> },
-      { path: '/payment', element: <CheckoutPage /> },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
-      { path: '/signup', element: <RegisterPage /> },
+      { path: '/checkout', lazy: CheckoutPage },
+      { path: '/payment', lazy: CheckoutPage },
+      { path: '/login', lazy: LoginPage },
+      { path: '/register', lazy: RegisterPage },
+      { path: '/signup', lazy: RegisterPage },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password/:token', element: <ResetPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
-      { path: '/first-login', element: <FirstLoginPage /> },
-      { path: '/force-change-password', element: <FirstLoginPage /> },
+      { path: '/first-login', lazy: FirstLoginPage },
+      { path: '/force-change-password', lazy: FirstLoginPage },
 
       // Unified Admin dashboard: admin, super admin
       {
@@ -129,22 +129,22 @@ export const router = createBrowserRouter([
             path: '/admin',
             element: <DashboardLayout title="Admin" />,
             children: [
-              { index: true, element: <AdminOverviewPage /> },
-              { path: 'orders', element: <StaffOrdersPage /> },
-              { path: 'exchanges', element: <ExchangesPage /> },
-              { path: 'products', element: <ProductsAdminPage /> },
-              { path: 'inventory', element: <InventoryPage /> },
-              { path: 'reviews', element: <ReviewsAdminPage /> },
-              { path: 'customers', element: <CustomersPage /> },
-              { path: 'messages', element: <MessagesPage /> },
-              { path: 'campaigns', element: <CampaignsPage /> },
-              { path: 'automations', element: <AutomationsPage /> },
-              { path: 'offers', element: <CouponsPage /> },
-              { path: 'coupons', element: <CouponsPage /> },
-              { path: 'reports', element: <ReportsPage /> },
-              { path: 'team', element: <TeamPage /> },
-              { path: 'activity', element: <ActivityPage /> },
-              { path: 'settings', element: <SettingsPage /> },
+              { index: true, lazy: AdminOverviewPage },
+              { path: 'orders', lazy: StaffOrdersPage },
+              { path: 'exchanges', lazy: ExchangesPage },
+              { path: 'products', lazy: ProductsAdminPage },
+              { path: 'inventory', lazy: InventoryPage },
+              { path: 'reviews', lazy: ReviewsAdminPage },
+              { path: 'customers', lazy: CustomersPage },
+              { path: 'messages', lazy: MessagesPage },
+              { path: 'campaigns', lazy: CampaignsPage },
+              { path: 'automations', lazy: AutomationsPage },
+              { path: 'offers', lazy: CouponsPage },
+              { path: 'coupons', lazy: CouponsPage },
+              { path: 'reports', lazy: ReportsPage },
+              { path: 'team', lazy: TeamPage },
+              { path: 'activity', lazy: ActivityPage },
+              { path: 'settings', lazy: SettingsPage },
             ],
           },
         ],

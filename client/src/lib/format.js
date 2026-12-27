@@ -85,9 +85,7 @@ export const imageUrl = (url) => {
         return url;
       }
     }
-    if (import.meta.env?.DEV && typeof window !== 'undefined' && window.location.port === '5173') {
-      return `http://${window.location.hostname}:5000${url}`;
-    }
+    // Relative uploads follow the same-origin Vite proxy in development and preview.
   }
   return url;
 };

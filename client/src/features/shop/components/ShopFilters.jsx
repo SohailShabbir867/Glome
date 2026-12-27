@@ -1,4 +1,6 @@
-import { X, RotateCcw, Check, Sparkles } from 'lucide-react';
+import { money } from '@/lib/format';
+import { Drawer } from '@/components/ui';
+import { RotateCcw, Check } from 'lucide-react';
 import { SHOP_CATEGORIES } from '../data/filterOptions';
 
 export default function ShopFilters({
@@ -6,6 +8,8 @@ export default function ShopFilters({
   onFilterChange,
   onResetFilters,
   totalResultsCount,
+  // Mirror the same active categories in the drawer and desktop sidebar.
+  categories = SHOP_CATEGORIES,
   categoryCounts = {},
   availableBrands,
   availableSizes,
@@ -89,7 +93,7 @@ export default function ShopFilters({
           Categories
         </h4>
         <div className="space-y-1.5">
-          {SHOP_CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const isSelected = category === cat.id || (cat.id === 'all' && !category);
             return (
               <button
@@ -118,20 +122,20 @@ export default function ShopFilters({
         </div>
       </div>
 
-      {/* 3. Price Range Slider & Numeric Inputs */}
+      {/* 3. Keep the displayed currency and input bounds aligned with the catalogue */}
       <div className="space-y-3.5 pt-4 border-t border-gray-100">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#14211d]">
             Price Range
           </h4>
           <span className="text-xs tabular font-semibold text-[#0b3b2c]">
-            ${minPrice} - ${maxPrice}
+            {money(minPrice, { compact: true })} – {money(maxPrice, { compact: true })}
           </span>
         </div>
 
         <input
-          type="range"
-          min="0"
+          type="range" aria-label="Maximum price slider"
+          min={minPrice}
           max={priceCeiling}
           step="5"
           value={maxPrice}
@@ -140,26 +144,24 @@ export default function ShopFilters({
         />
 
         <div className="flex items-center gap-3">
-          <div className="flex-1 flex items-center rounded-xl border border-gray-200 bg-[#f8f9fa] px-3 py-1.5 text-xs">
-            <span className="text-gray-400 mr-1">$</span>
+          <div className="min-w-0 flex-1 flex items-center rounded-xl border border-gray-200 bg-[#f8f9fa] px-3 py-1.5 text-xs">
             <input
-              type="number"
+              type="number" aria-label="Minimum price"
               min="0"
-              max={Math.max(0, maxPrice - 5)}
+              max={maxPrice}
               value={minPrice}
-              onChange={(e) => onFilterChange('minPrice', Math.max(0, Number(e.target.value) || 0))}
+              onChange={(e) => onFilterChange('minPrice', Math.min(maxPrice, Math.max(0, Number(e.target.value) || 0)))}
               className="w-full bg-transparent tabular font-medium text-[#14211d] focus:outline-none"
             />
           </div>
           <span className="text-gray-400 text-xs">to</span>
-          <div className="flex-1 flex items-center rounded-xl border border-gray-200 bg-[#f8f9fa] px-3 py-1.5 text-xs">
-            <span className="text-gray-400 mr-1">$</span>
+          <div className="min-w-0 flex-1 flex items-center rounded-xl border border-gray-200 bg-[#f8f9fa] px-3 py-1.5 text-xs">
             <input
-              type="number"
-              min={minPrice + 5}
+              type="number" aria-label="Maximum price"
+              min={minPrice}
               max={priceCeiling}
               value={maxPrice}
-              onChange={(e) => onFilterChange('maxPrice', Math.min(priceCeiling, Number(e.target.value) || priceCeiling))}
+              onChange={(e) => onFilterChange('maxPrice', Math.max(minPrice, Math.min(priceCeiling, e.target.value === '' ? priceCeiling : Number(e.target.value))))}
               className="w-full bg-transparent tabular font-medium text-[#14211d] focus:outline-none"
             />
           </div>
@@ -314,50 +316,18 @@ export default function ShopFilters({
     </div>
   );
 
-  // If rendering inside mobile slide-over drawer
+  // Portal the mobile filters above the sticky header, with a reachable confirmation button.
   if (isMobileDrawer) {
     return (
-      <div className="fixed inset-0 z-50 flex">
-        {/* Backdrop */}
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={onCloseMobileDrawer}
-          onKeyDown={(e) => e.key === 'Escape' && onCloseMobileDrawer()}
-          aria-label="Close filters backdrop"
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-        />
-
-        {/* Drawer Panel */}
-        <div className="relative ml-auto flex h-full w-full max-w-xs flex-col bg-white shadow-2xl p-6 overflow-y-auto">
-          <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#0b3b2c]" />
-              <h2 className="font-serif text-lg font-bold text-[#14211d]">Filter Products</h2>
-            </div>
-            <button
-              type="button"
-              onClick={onCloseMobileDrawer}
-              aria-label="Close filters drawer"
-              className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          <div className="flex-1">{content}</div>
-
-          <div className="pt-4 border-t border-gray-100 mt-6 sticky bottom-0 bg-white">
-            <button
-              type="button"
-              onClick={onCloseMobileDrawer}
-              className="w-full rounded-full bg-[#0b3b2c] py-3 text-xs font-bold text-white shadow-sm hover:bg-[#124e3b]"
-            >
-              Show {totalResultsCount} Results
-            </button>
-          </div>
-        </div>
-      </div>
+      <Drawer open title="Filter products" width="max-w-sm" onClose={onCloseMobileDrawer}
+        footer={
+          <button type="button" onClick={onCloseMobileDrawer}
+            className="w-full rounded-full bg-forest py-3 text-sm font-semibold text-white">
+            Show {totalResultsCount} {totalResultsCount === 1 ? 'result' : 'results'}
+          </button>
+        }>
+        <div className="p-5">{content}</div>
+      </Drawer>
     );
   }
 

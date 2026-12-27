@@ -79,5 +79,9 @@ jobs:
       - name: Client Lint
         run: npm run lint -w client
 
+      # Exercise option pricing, saved bags and account switching on every storefront change.
+      - name: Storefront regression tests
+        run: node --test client/tests/storefront.test.js
+
       - name: Build Client Production Bundle
         run: npm run build -w client

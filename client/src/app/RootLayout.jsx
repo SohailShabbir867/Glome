@@ -1,21 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
-import { Toaster } from 'sonner';
-import { bootstrapSession, selectCurrentUser } from '@/features/auth/authSlice';
+import { Toaster, toast } from 'sonner';
+import { bootstrapSession, selectOriginalUser } from '@/features/auth/authSlice';
 import { replaceItems, selectCartItems } from '@/features/cart/cartSlice';
 import { get, put, post } from '@/lib/api';
 import { setCurrency } from '@/lib/format';
+import { reconcileBag } from '@/features/cart/reconcileBag';
 import { ConfirmProvider } from '@/components/ui';
 
 // Things that must happen once for the whole app, whatever page is showing.
 export default function RootLayout() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
-  const user = useSelector(selectCurrentUser);
+  const user = useSelector(selectOriginalUser);
   const items = useSelector(selectCartItems);
+  const store = useStore();
+  const userId = user?._id || user?.id;
   const { pathname } = useLocation();
 
   // 1) Restore the session from the refresh cookie.
@@ -39,46 +42,47 @@ export default function RootLayout() {
     window.scrollTo({ top: 0, left: 0 });
   }, [pathname]);
 
-  // 4) Bag <-> server. When someone signs in, their saved bag and this device's bag are merged.
-  //    After that, every change is saved (after a short pause) so the bag follows them across
-  //    devices and the abandoned-bag reminder knows what was left behind.
-  const syncedFor = useRef(null);
-  const skipNextSave = useRef(true);
-
+  // Restore a saved bag with GET. Only a guest-to-account transition can add quantities.
+  const sync = useRef(null);
   useEffect(() => {
-    if (!user) {
-      syncedFor.current = null;
-      skipNextSave.current = true;
+    if (!userId) {
+      sync.current = null;
       return;
     }
-    if (syncedFor.current === user._id) return;
-    syncedFor.current = user._id;
-
-    const payload = items.map(({ productId, variantId, quantity }) => ({ product: productId, variantId, quantity }));
-    post('/account/cart/merge', { items: payload })
-      .then(({ data }) => {
-        skipNextSave.current = true;
-        dispatch(replaceItems(data.map(toLocalLine)));
-        queryClient.invalidateQueries({ queryKey: ['wishlist'] });
-      })
-      .catch(() => {
-        // The local bag keeps working even if the merge fails.
-      });
-    // `items` is read once, when the user changes; later edits are handled by the effect below.
-  }, [user, dispatch, queryClient]);
+    if (sync.current?.owner === userId) return;
+    const session = { owner: userId, ready: false, previous: null };
+    sync.current = session;
+    const { pendingGuest, items: before } = store.getState().cart;
+    const request = pendingGuest.length
+      ? post('/account/cart/merge', { items: toPayload(pendingGuest) })
+      : get('/account/cart');
+    request.then(({ data }) => {
+      const cart = store.getState().cart;
+      if (session !== sync.current || cart.owner !== userId) return;
+      const saved = data.map(toLocalLine);
+      session.ready = true;
+      session.previous = saved;
+      // Preserve changes made while the request was in flight without overwriting other devices' lines.
+      const next = cart.items === before ? saved : reconcileBag(saved, before, cart.items);
+      dispatch(replaceItems({ owner: userId, items: next }));
+      queryClient.invalidateQueries({ queryKey: ['wishlist'] });
+    }).catch(() => {
+      if (session === sync.current) toast.error('Your bag could not sync. Reload to try again.');
+    });
+  }, [userId, dispatch, queryClient, store]);
 
   useEffect(() => {
-    if (!user || syncedFor.current !== user._id) return undefined;
-    if (skipNextSave.current) {
-      skipNextSave.current = false;
-      return undefined;
-    }
+    const session = sync.current;
+    if (!session?.ready || session.owner !== userId || session.previous === items) return;
     const timer = setTimeout(() => {
-      const payload = items.map(({ productId, variantId, quantity }) => ({ product: productId, variantId, quantity }));
-      put('/account/cart', { items: payload }).catch(() => {});
+      if (session !== sync.current || store.getState().cart.owner !== userId) return;
+      session.previous = items;
+      put('/account/cart', { items: toPayload(items) }).catch(() => {
+        if (session === sync.current) toast.error('Changes to your bag could not be saved.');
+      });
     }, 900);
     return () => clearTimeout(timer);
-  }, [items, user]);
+  }, [items, userId, store]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -96,8 +100,11 @@ export default function RootLayout() {
   );
 }
 
+const toPayload = (items) => items.map(({ productId, variantId, quantity }) => ({ product: productId, variantId, quantity }));
+
 // Turns a line from the server's hydrated bag into the shape the bag uses locally.
 export const toLocalLine = (l) => ({
+  id: l.productId,
   productId: l.productId,
   variantId: l.variantId,
   slug: l.slug,

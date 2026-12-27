@@ -27,6 +27,8 @@ export const requestRefresh = async () => {
       const accessToken = data?.accessToken;
       const user = data?.user;
       if (accessToken && user) {
+        // Restore the cart owner before React can observe authenticated credentials.
+        store.dispatch({ type: 'cart/setCartUser', payload: user._id || user.id });
         store.dispatch({ type: 'auth/setCredentials', payload: { accessToken, user } });
         return { accessToken, user };
       }
@@ -46,6 +48,8 @@ api.interceptors.response.use(
     if (!originalRequest) return Promise.reject(error);
 
     const isAuthRoute =
+      // A failed logout must not trigger another refresh and logout loop.
+      originalRequest.url?.includes('/auth/logout') ||
       originalRequest.url?.includes('/auth/login') ||
       originalRequest.url?.includes('/auth/register') ||
       originalRequest.url?.includes('/auth/refresh') ||
@@ -64,6 +68,7 @@ api.interceptors.response.use(
         } catch {
           // ignore
         }
+        store.dispatch({ type: 'cart/setCartUser', payload: 'guest' });
         store.dispatch({ type: 'auth/clearCredentials' });
         return Promise.reject(refreshError);
       }

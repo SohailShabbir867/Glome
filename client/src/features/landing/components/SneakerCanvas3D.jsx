@@ -1,385 +1,198 @@
-import { useRef, useMemo, useEffect } from 'react';
-import * as THREE from 'three';
+import { useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import {
-  OrbitControls,
-  Float,
-  ContactShadows,
-  Environment,
-  Lightformer,
-  Sparkles,
-} from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
 
-const CAMERA_PRESETS = {
-  hero: [3.3, 1.35, 3.6],
-  side: [0.1, 0.75, 4.7],
-  top: [0.4, 4.3, 1.6],
-  heel: [-3.4, 1.25, -2.5],
-};
+// Cross sections from the heel to the toe, in local model coordinates.
+// Each station gives the lengthwise position, half-width and height of the vamp.
+const stations = [
+  [-1.5, 0, -.13], [-1.48, .135, .1], [-1.43, .25, .44], [-1.32, .355, .61],
+  [-1.13, .413, .63], [-.85, .429, .56], [-.6, .415, .53], [-.38, .398, .6],
+  [-.25, .398, .69], [-.13, .406, .65], [.12, .444, .47], [.41, .505, .27],
+  [.69, .532, .175], [.91, .513, .15], [1.17, .445, .125], [1.35, .343, .086],
+  [1.46, .194, .026], [1.5, 0, -.04],
+];
+const last = new THREE.CatmullRomCurve3(stations.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', .48);
+const section = (t) => last.getPoint(Math.min(1, Math.max(0, t / (stations.length - 1))));
+const rise = (x) => .19 * Math.pow(Math.max(0, (x - .82) / .68), 2) + .07 * Math.pow(Math.max(0, (-x - 1.15) / .35), 2);
+const seam = (x) => -.245 - .045 * x + rise(x);
+const power = (value, p) => Math.sign(value) * Math.pow(Math.abs(value), p);
 
-function createShoeProfileShape(length = 3.0, width = 1.02) {
-  const s = new THREE.Shape();
-  const halfL = length / 2;
-  const halfW = width / 2;
-  // Heel (left, -x) to rounded toe box (right, +x)
-  s.moveTo(-halfL + 0.35, -halfW * 0.72);
-  s.bezierCurveTo(-halfL - 0.08, -halfW * 0.72, -halfL - 0.12, halfW * 0.72, -halfL + 0.35, halfW * 0.72);
-  // Arch & midfoot taper
-  s.bezierCurveTo(-0.35, halfW * 0.65, 0.25, halfW * 0.96, 0.85, halfW * 0.92);
-  // Rounded toe
-  s.bezierCurveTo(halfL + 0.05, halfW * 0.84, halfL + 0.08, -halfW * 0.78, 0.85, -halfW * 0.88);
-  // Outer arch back to heel
-  s.bezierCurveTo(0.2, -halfW * 0.92, -0.35, -halfW * 0.64, -halfL + 0.35, -halfW * 0.72);
-  return s;
+// Reuse a single fitted surface for the upper, sewn overlays, eyelets and laces.
+// The opening is recessed into the shoe so the lining stays inside the collar.
+function upper(t, a, offset = 0) {
+  const { x, y: width, z: height } = section(t);
+  const z = (width + offset) * power(Math.sin(a), .82);
+  const y = seam(x) + (height - seam(x) + offset) * power(Math.cos(a), .79);
+  const r = Math.hypot((x + .85) / .466, z / .302);
+  const recess = .52 * (1 - THREE.MathUtils.smoothstep(r, .77, .99)) * THREE.MathUtils.smoothstep(y, 0, .36);
+  return [x, y - recess, z];
 }
 
-function createSideSwooshShape() {
-  const s = new THREE.Shape();
-  s.moveTo(-0.75, 0.02);
-  s.bezierCurveTo(-0.2, -0.18, 0.35, -0.12, 0.95, 0.18);
-  s.bezierCurveTo(0.38, -0.02, -0.18, -0.05, -0.68, 0.16);
-  s.closePath();
-  return s;
+// Indexed grids keep normals continuous across the curved leather and rubber surfaces.
+function surface(cols, rows, point) {
+  const vertices = [];
+  const indices = [];
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= cols; i++) {
+      vertices.push(...point(i / cols, j / rows));
+      if (!i || !j) continue;
+      const k = j * (cols + 1) + i;
+      indices.push(k - cols - 2, k - 1, k, k - cols - 2, k, k - cols - 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
-function GlomeSneakerMesh({ colors, finish }) {
-  const groupRef = useRef();
-  const upperMatRef = useRef();
-  const soleMatRef = useRef();
-  const laceMatRef = useRef();
-  const accentMatRef = useRef();
+function cord(points, radius, closed = false) {
+  const path = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed);
+  return new THREE.TubeGeometry(path, points.length * 2, radius, 8, closed);
+}
 
-  const targetUpper = useMemo(() => new THREE.Color(colors.upper), [colors.upper]);
-  const targetSole = useMemo(() => new THREE.Color(colors.sole), [colors.sole]);
-  const targetLaces = useMemo(() => new THREE.Color(colors.laces), [colors.laces]);
-  const targetAccent = useMemo(() => new THREE.Color(colors.accent), [colors.accent]);
+function makeShoe() {
+  const parts = [];
+  const add = (material, geometry) => parts.push({ material, geometry });
+  const samples = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / (n - 1)));
+  const halfPi = Math.PI / 2;
+  const end = stations.length - 1;
+  add('upper', surface(124, 72, (u, v) => upper(end * u, (v * 2 - 1) * halfPi)));
 
-  const geometries = useMemo(() => {
-    const outsoleShape = createShoeProfileShape(3.05, 1.06);
-    const outsole = new THREE.ExtrudeGeometry(outsoleShape, {
-      depth: 0.12,
-      bevelEnabled: true,
-      bevelThickness: 0.035,
-      bevelSize: 0.03,
-      bevelSegments: 4,
-      curveSegments: 24,
-    });
-    outsole.rotateX(-Math.PI / 2);
+  // Layer the outsole, flexible midsole, piping and a narrow welt along the same curved last.
+  const sole = (t, s, depth, scale) => {
+    const { x, y: width } = section(t);
+    return [x * scale, seam(x) - depth * (.32 - x * .044), width * scale * s];
+  };
+  for (const [material, depth, thickness, scale] of [
+    ['sole', -.035, .78, 1.055], ['rubber', .742, .255, 1.04], ['sole', -.072, .095, 1.033],
+  ]) {
+    for (const side of [-1, 1]) {
+      add(material, surface(100, 16, (u, v) => sole(end * u, side, depth + v * thickness,
+        scale - .04 * Math.pow(Math.abs(2 * v - 1), 5))));
+    }
+    for (const edge of [0, 1]) {
+      add(material, surface(100, 2, (u, v) => sole(end * u, 2 * v - 1, depth + edge * thickness, scale - .04)));
+    }
+  }
+  // Rounded tread ribs sit just below the outsole without protruding through the toe.
+  for (let i = 0; i < 18; i++) {
+    const t = 2 + i * .76;
+    add('rubber', cord(samples(11, (v) => sole(t + .12 * Math.abs(v - .5), 1.8 * v - .9, .994, 1)), .026));
+  }
 
-    const midsoleShape = createShoeProfileShape(2.96, 1.0);
-    const midsole = new THREE.ExtrudeGeometry(midsoleShape, {
-      depth: 0.28,
-      bevelEnabled: true,
-      bevelThickness: 0.055,
-      bevelSize: 0.045,
-      bevelSegments: 5,
-      curveSegments: 24,
-    });
-    midsole.rotateX(-Math.PI / 2);
+  // A padded ankle rim, stitched toe guard and heel counter follow the shape of the upper.
+  add('lining', cord(samples(73, (u) => {
+    const angle = u * Math.PI * 2;
+    const x = -.85 + .46 * Math.cos(angle);
+    let lo = 0, hi = end;
+    for (let i = 0; i < 13; i++) {
+      const mid = (lo + hi) / 2;
+      if (section(mid).x < x) lo = mid;
+      else hi = mid;
+    }
+    const a = Math.asin(power(.3 * Math.sin(angle) / section(lo).y, 1 / .82));
+    return upper(lo, a, .017);
+  }), .039, true));
+  const toe = (v) => 13.92 - 2.2 * Math.pow(v * 2 - 1, 2);
+  add('trim', surface(28, 50, (u, v) => upper(toe(v) + (end - toe(v)) * u, (v * 2 - 1) * halfPi, .016)));
+  add('thread', cord(samples(49, (v) => upper(toe(v) + .06, (v * 2 - 1) * halfPi, .023)), .006));
+  for (const side of [-1, 1]) {
+    add('trim', surface(46, 18, (u, v) => upper((3.6 + v * 2.3) * u, side * (.31 + v * 1.26), .017)));
+    // Two shaped panels on each side create a continuous inlaid stripe.
+    add('accent', surface(48, 6, (u, v) => upper(3.1 + u * 8.5, side * (.72 + .51 * Math.sin(u * Math.PI) + v * (.2 - .135 * u)), .032)));
+    add('trim', surface(40, 8, (u, v) => upper(7.45 + u * 4.9, side * (.37 + v * .19), .018)));
+    add('thread', cord(samples(24, (u) => upper(7.58 + u * 4.66, side * .54, .026)), .006));
+  }
+  // A raised tongue and crossing laces use the actual height at every sample.
+  add('upper', surface(48, 16, (u, v) => upper(7.15 + u * 5.05, (v * 2 - 1) * .37, .047)));
+  add('accent', surface(8, 10, (u, v) => upper(7.6 + u * .56, (v * 2 - 1) * .21, .06)));
+  for (let row = 0; row < 6; row++) {
+    const t = 8.55 + row * .654;
+    for (const side of [-1, 1]) {
+      add('accent', cord(samples(19, (u) => upper(t + .16 * Math.cos(u * 2 * Math.PI),
+        side * (.435 + .05 * Math.sin(u * 2 * Math.PI)), .037)), .009, true));
+      if (row === 5 && side === 1) continue;
+      add('laces', cord(samples(20, (u) => upper(t + (row < 5 ? .654 * u : 0), side * .435 * (1 - 2 * u),
+        .048 + (.045 + side * .021) * Math.sin(Math.PI * u))), .019));
+    }
+  }
+  return parts;
+}
 
-    const upperBaseShape = createShoeProfileShape(2.74, 0.88);
-    const upperBase = new THREE.ExtrudeGeometry(upperBaseShape, {
-      depth: 0.42,
-      bevelEnabled: true,
-      bevelThickness: 0.11,
-      bevelSize: 0.08,
-      bevelSegments: 6,
-      curveSegments: 24,
-    });
-    upperBase.rotateX(-Math.PI / 2);
-
-    const swooshShape = createSideSwooshShape();
-    const swoosh = new THREE.ExtrudeGeometry(swooshShape, {
-      depth: 0.04,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.01,
-      bevelSegments: 3,
-    });
-
-    return { outsole, midsole, upperBase, swoosh };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      Object.values(geometries).forEach((g) => g.dispose());
-    };
-  }, [geometries]);
-
-  // Smooth real-time PBR color transitions on swatch clicks
-  useFrame((_, delta) => {
-    const step = Math.min(1, delta * 7.5);
-    if (upperMatRef.current) upperMatRef.current.color.lerp(targetUpper, step);
-    if (soleMatRef.current) soleMatRef.current.color.lerp(targetSole, step);
-    if (laceMatRef.current) laceMatRef.current.color.lerp(targetLaces, step);
-    if (accentMatRef.current) accentMatRef.current.color.lerp(targetAccent, step);
-  });
-
-  const roughness = finish === 'suede' ? 0.82 : finish === 'patent' ? 0.2 : 0.46;
-  const metalness = finish === 'patent' ? 0.18 : 0.06;
-
+function Sneaker({ colors, finish }) {
+  const parts = useMemo(makeShoe, []);
+  const trim = new THREE.Color(colors.upper).lerp(new THREE.Color('#a69880'), .135);
+  const palette = { ...colors, trim, lining: colors.upper, thread: colors.sole, rubber: '#28241f' };
+  const roughness = { leather: .52, patent: .17, suede: .94 }[finish];
   return (
-    <group ref={groupRef} position={[0, -0.32, 0]} rotation={[0.04, -0.32, -0.05]}>
-      {/* 1. Ground-hugging rubber outsole */}
-      <mesh geometry={geometries.outsole} position={[0, -0.1, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color="#161b19" roughness={0.78} metalness={0.08} />
-      </mesh>
-
-      {/* Outsole tread lugs */}
-      {[-0.95, -0.45, 0.05, 0.55, 1.0].map((x, idx) => (
-        <mesh key={idx} position={[x, -0.135, 0]} castShadow>
-          <boxGeometry args={[0.26, 0.05, 0.82]} />
-          <meshStandardMaterial color="#0f1412" roughness={0.85} />
+    <group>
+      {parts.map(({ material, geometry }, index) => (
+        <mesh key={index} geometry={geometry}>
+          <meshStandardMaterial side={THREE.DoubleSide} color={palette[material]}
+            roughness={['upper', 'trim'].includes(material) ? roughness : .72} />
         </mesh>
-      ))}
-
-      {/* 2. Sculpted cushioned midsole */}
-      <mesh geometry={geometries.midsole} position={[0, 0.02, 0]} castShadow receiveShadow>
-        <meshStandardMaterial
-          ref={soleMatRef}
-          color={colors.sole}
-          roughness={0.52}
-          metalness={0.04}
-        />
-      </mesh>
-
-      {/* Heel Air-Cushion Capsule Window */}
-      <mesh position={[-0.78, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <capsuleGeometry args={[0.11, 0.72, 12, 20]} />
-        <meshPhysicalMaterial
-          color={colors.accent}
-          roughness={0.12}
-          metalness={0.1}
-          transmission={0.55}
-          thickness={0.4}
-          ior={1.45}
-        />
-      </mesh>
-
-      {/* 3. Main Upper Silhouette */}
-      <mesh geometry={geometries.upperBase} position={[-0.04, 0.34, 0]} castShadow receiveShadow>
-        <meshStandardMaterial
-          ref={upperMatRef}
-          color={colors.upper}
-          roughness={roughness}
-          metalness={metalness}
-        />
-      </mesh>
-
-      {/* Rounded sculpted toe box dome */}
-      <mesh position={[0.72, 0.56, 0]} scale={[1.18, 0.55, 0.88]} castShadow receiveShadow>
-        <sphereGeometry args={[0.52, 32, 24]} />
-        <meshStandardMaterial color={colors.upper} roughness={roughness} metalness={metalness} />
-      </mesh>
-
-      {/* Perforated toe-vamp micro-accent */}
-      <mesh position={[0.9, 0.74, 0]} rotation={[0, 0, -0.22]} scale={[0.7, 0.16, 0.62]}>
-        <cylinderGeometry args={[0.42, 0.46, 0.14, 24]} />
-        <meshStandardMaterial color={colors.accent} roughness={0.62} metalness={0.12} />
-      </mesh>
-
-      {/* Raised Heel Counter & Collar */}
-      <mesh position={[-0.86, 0.86, 0]} rotation={[0, 0, 0.16]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.43, 0.48, 0.62, 28]} />
-        <meshStandardMaterial color={colors.upper} roughness={roughness} metalness={metalness} />
-      </mesh>
-
-      {/* Cushioned Ankle Collar Ring */}
-      <mesh position={[-0.78, 1.15, 0]} rotation={[Math.PI / 2, 0.14, 0]} castShadow>
-        <torusGeometry args={[0.37, 0.11, 16, 36]} />
-        <meshStandardMaterial color={colors.accent} roughness={0.55} metalness={0.08} />
-      </mesh>
-
-      {/* Inner Dark Sockliner Cavity */}
-      <mesh position={[-0.78, 1.05, 0]} rotation={[0, 0, 0.14]}>
-        <cylinderGeometry args={[0.32, 0.3, 0.36, 24]} />
-        <meshStandardMaterial color="#141917" roughness={0.9} />
-      </mesh>
-
-      {/* Heel Pull Loop Tab */}
-      <mesh position={[-1.26, 1.24, 0]} rotation={[0, 0, 0.48]} castShadow>
-        <torusGeometry args={[0.11, 0.032, 10, 24]} />
-        <meshStandardMaterial
-          ref={accentMatRef}
-          color={colors.accent}
-          roughness={0.35}
-          metalness={0.35}
-        />
-      </mesh>
-
-      {/* Padded Angled Tongue */}
-      <mesh position={[-0.18, 1.12, 0]} rotation={[0, 0, -0.58]} castShadow>
-        <boxGeometry args={[0.62, 0.13, 0.52]} />
-        <meshStandardMaterial color={colors.upper} roughness={roughness} metalness={metalness} />
-      </mesh>
-      {/* Tongue Gold Label Badge */}
-      <mesh position={[-0.22, 1.22, 0]} rotation={[0, 0, -0.58]}>
-        <boxGeometry args={[0.18, 0.04, 0.24]} />
-        <meshStandardMaterial color="#FFAB69" roughness={0.28} metalness={0.65} />
-      </mesh>
-
-      {/* 4. Signature Sculpted Side Accent Stripes (Outer & Inner faces) */}
-      <mesh geometry={geometries.swoosh} position={[-0.08, 0.56, 0.48]} castShadow>
-        <meshStandardMaterial color={colors.accent} roughness={0.32} metalness={0.38} />
-      </mesh>
-      <mesh
-        geometry={geometries.swoosh}
-        position={[-0.08, 0.56, -0.52]}
-        castShadow
-      >
-        <meshStandardMaterial color={colors.accent} roughness={0.32} metalness={0.38} />
-      </mesh>
-
-      {/* 5. Crossed 3D Laces + Metallic Eyelets */}
-      {[
-        { x: 0.44, y: 0.81, zRot: -0.35 },
-        { x: 0.28, y: 0.89, zRot: -0.4 },
-        { x: 0.12, y: 0.97, zRot: -0.44 },
-        { x: -0.04, y: 1.05, zRot: -0.48 },
-        { x: -0.2, y: 1.13, zRot: -0.52 },
-      ].map((lace, idx) => (
-        <group key={idx} position={[lace.x, lace.y, 0]} rotation={[0, 0, lace.zRot]}>
-          <mesh rotation={[Math.PI / 2, 0, 0.14]} castShadow>
-            <capsuleGeometry args={[0.026, 0.46, 8, 14]} />
-            <meshStandardMaterial
-              ref={idx === 0 ? laceMatRef : undefined}
-              color={colors.laces}
-              roughness={0.72}
-            />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, -0.14]} castShadow>
-            <capsuleGeometry args={[0.026, 0.46, 8, 14]} />
-            <meshStandardMaterial color={colors.laces} roughness={0.72} />
-          </mesh>
-          {/* Left & Right Gold Eyelets */}
-          <mesh position={[0, 0, 0.27]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.032, 0.01, 8, 16]} />
-            <meshStandardMaterial color="#FFAB69" roughness={0.25} metalness={0.8} />
-          </mesh>
-          <mesh position={[0, 0, -0.27]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.032, 0.01, 8, 16]} />
-            <meshStandardMaterial color="#FFAB69" roughness={0.25} metalness={0.8} />
-          </mesh>
-        </group>
       ))}
     </group>
   );
 }
 
-function CameraRig({ activeView }) {
-  const { camera } = useThree();
-  const targetPos = useRef(new THREE.Vector3(...CAMERA_PRESETS.hero));
-  const isAnimating = useRef(false);
-
-  useEffect(() => {
-    const preset = CAMERA_PRESETS[activeView] || CAMERA_PRESETS.hero;
-    targetPos.current.set(preset[0], preset[1], preset[2]);
-    isAnimating.current = true;
-  }, [activeView]);
-
-  useFrame((_, delta) => {
-    if (!isAnimating.current) return;
-    camera.position.lerp(targetPos.current, Math.min(1, delta * 5));
-    camera.lookAt(0, 0.2, 0);
-    if (camera.position.distanceTo(targetPos.current) < 0.04) {
-      isAnimating.current = false;
+// Hold a selected angle even when spin was previously enabled. Reapply on resize or repeat selection.
+const views = { hero: [2.75, 1.55, 4.2], side: [0, .52, 5.1], top: [0, 5.15, .02], heel: [-4.4, 1.32, -2.25] };
+function CameraRig({ activeView, revision, controls, reducedMotion }) {
+  const { camera, size } = useThree();
+  const target = useRef(null);
+  const last = useRef('');
+  useFrame((_, dt) => {
+    const key = [activeView, revision, size.width, size.height].join('-');
+    if (key !== last.current) {
+      // A manual orbit takes priority over an unfinished camera transition.
+      if (activeView === 'free') {
+        last.current = key;
+        target.current = null;
+        return;
+      }
+      // Fit both axes and preserve the margins around the longest side of the shoe.
+      const factor = Math.max(.91, size.height / size.width * 1.18);
+      target.current = new THREE.Vector3(...views[activeView]).multiplyScalar(factor);
+      if (!last.current || reducedMotion) camera.position.copy(target.current);
+      last.current = key;
     }
+    if (!target.current) return;
+    const next = target.current;
+    const distance = THREE.MathUtils.lerp(camera.position.length(), next.length(), Math.min(1, dt * 9));
+    camera.position.lerp(next, Math.min(1, dt * 9)).setLength(distance);
+    if (camera.position.distanceTo(next) < .008) {
+      camera.position.copy(next);
+      target.current = null;
+    }
+    controls.current?.update();
   });
-
   return null;
 }
 
-export default function SneakerCanvas3D({
-  colors,
-  finish,
-  activeView = 'hero',
-  autoRotate = true,
-  isVisible = true,
-  reducedMotion = false,
-}) {
+export default function SneakerCanvas3D({ colors, finish, activeView, revision, autoRotate, isVisible, reducedMotion, onDrag, onFailure }) {
+  const controls = useRef(null);
   return (
     <Canvas
-      shadows
-      // Cap pixel density to reduce GPU load on high-density phones.
-      dpr={[1, 1.5]}
-      frameloop={isVisible ? 'always' : 'demand'}
-      camera={{ position: CAMERA_PRESETS.hero, fov: 36 }}
-      gl={{ antialias: true, alpha: true, powerPreference: 'default' }}
-      className="h-full w-full cursor-grab active:cursor-grabbing"
+      dpr={[1, 1.5]} frameloop={isVisible ? 'always' : 'never'}
+      camera={{ position: views.hero, fov: 36, near: .1, far: 50 }}
+      gl={{ antialias: true, alpha: true }}
+      onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', onFailure, { once: true })}
+      className="cursor-grab active:cursor-grabbing"
     >
-      {/* Procedural Studio Softbox Lighting (100% CSP-safe, zero external HDR network fetches) */}
-      <ambientLight intensity={0.55} />
-      <spotLight
-        position={[5, 7, 5]}
-        angle={0.35}
-        penumbra={0.8}
-        intensity={2.2}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        color="#fff6eb"
-      />
-      <directionalLight position={[-4, 3, -3]} intensity={0.9} color="#FFAB69" />
-      <directionalLight position={[0, -2, 3]} intensity={0.4} color="#a7f3d0" />
-
-      <Environment resolution={256}>
-        <Lightformer
-          form="rect"
-          intensity={2.5}
-          position={[0, 5, 2]}
-          scale={[8, 4, 1]}
-          rotation={[Math.PI / 2, 0, 0]}
-          color="#fffaf0"
-        />
-        <Lightformer
-          form="circle"
-          intensity={2}
-          position={[-5, 2, -2]}
-          scale={4}
-          color="#FFAB69"
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.6}
-          position={[5, 1, 3]}
-          scale={[4, 4, 1]}
-          rotation={[0, -Math.PI / 2, 0]}
-          color="#d1fae5"
-        />
-      </Environment>
-
-      <CameraRig activeView={activeView} />
-
-      <Float speed={reducedMotion ? 0 : 2} rotationIntensity={0.32} floatIntensity={0.48} floatingRange={[-0.08, 0.1]}>
-        <GlomeSneakerMesh colors={colors} finish={finish} />
-      </Float>
-
-      <Sparkles
-        count={28}
-        scale={[4.8, 2.8, 4.8]}
-        size={2.2}
-        speed={reducedMotion ? 0 : 0.35}
-        opacity={0.45}
-        color="#FFAB69"
-      />
-
-      <ContactShadows
-        position={[0, -0.78, 0]}
-        opacity={0.55}
-        scale={7}
-        blur={2.4}
-        far={2.6}
-        color="#01120c"
-      />
-
-      <OrbitControls
-        target={[0, 0.2, 0]}
-        enableZoom={false}
-        enablePan={false}
-        autoRotate={autoRotate && isVisible}
-        autoRotateSpeed={1.35}
-        minPolarAngle={Math.PI / 5}
-        maxPolarAngle={Math.PI / 1.85}
-      />
+      {/* Local soft lighting keeps the silhouette readable without external HDR or shadow downloads. */}
+      <hemisphereLight args={['#fffaf2', '#dcc5b2', 1.6]} />
+      <directionalLight position={[4, 5, 3]} intensity={2.25} />
+      <directionalLight position={[-3, 3, -4]} intensity={2.7} color="#ffedd9" />
+      <directionalLight position={[-4, 1, 4]} intensity={1.05} />
+      <CameraRig activeView={activeView} revision={revision} controls={controls} reducedMotion={reducedMotion} />
+      <Sneaker colors={colors} finish={finish} />
+      <OrbitControls ref={controls} enableZoom={false} enablePan={false} enableDamping={false}
+        onStart={onDrag} autoRotate={autoRotate && isVisible} autoRotateSpeed={1.18}
+        minPolarAngle={.002} maxPolarAngle={Math.PI * .74} />
     </Canvas>
   );
 }

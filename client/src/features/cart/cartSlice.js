@@ -1,3 +1,4 @@
+import { selectedPrice } from '../shop/utils/storeProduct.js';
 import { createSlice } from '@reduxjs/toolkit';
 
 export const MAX_QTY = 10;
@@ -31,7 +32,8 @@ const loadInitialState = () => {
   }
 };
 
-const initialState = loadInitialState();
+// Only lines originating in a guest session should ever go through the additive merge endpoint.
+const initialState = { ...loadInitialState(), pendingGuest: [], owner: 'guest' };
 
 export const cartSlice = createSlice({
   name: 'cart',
@@ -43,27 +45,31 @@ export const cartSlice = createSlice({
       const color = selectedColor || product.colors?.[0]?.name || product.colors?.[0] || 'Standard';
 
       const prodId = product._id || product.id;
-      const matchedVariant = product.variants?.find(
-        (v) => (v.size === size && (v.color?.name === color || v.color === color)) || v._id === selectedVariantId
-      ) || product.variants?.[0];
-      const variantId = selectedVariantId || matchedVariant?._id || product.variantId;
+      // Refuse stale or sold-out options instead of substituting the first SKU.
+      const matchedVariant = product.variants?.find((v) =>
+        (!selectedVariantId || v._id === selectedVariantId) &&
+        v.size === size && (v.color?.name || v.color) === color &&
+        (v.inStock ?? (v.stock > 0))
+      );
+      if (!matchedVariant?._id) return;
+      const variantId = matchedVariant._id;
+      // Always derive the displayed amount from the selected option, including overrides.
+      const price = selectedPrice(product, matchedVariant);
 
       const existingIndex = state.items.findIndex(
-        (item) => (item.id === prodId || item.productId === prodId) && item.size === size && item.color === color
+        (item) => item.productId === prodId && item.variantId === variantId
       );
 
       if (existingIndex >= 0) {
         state.items[existingIndex].quantity = Math.min(MAX_QTY, state.items[existingIndex].quantity + quantity);
-        if (!state.items[existingIndex].variantId && variantId) {
-          state.items[existingIndex].variantId = variantId;
-        }
+        state.items[existingIndex].price = price;
       } else {
         state.items.push({
           id: prodId,
           productId: prodId,
           variantId: variantId || undefined,
           name: product.name,
-          price: product.price,
+          price,
           image: product.image,
           size,
           color,
@@ -75,7 +81,7 @@ export const cartSlice = createSlice({
 
       state.lastAddedItem = {
         name: product.name,
-        price: product.price,
+        price,
         size,
         color,
         timestamp: Date.now(),
@@ -156,6 +162,7 @@ export const cartSlice = createSlice({
           id,
           productId: id,
           variantId: line.variantId,
+          slug: line.slug,
           name: line.name,
           price: line.price,
           image: line.image,
@@ -254,27 +261,34 @@ export const cartSlice = createSlice({
         // Ignore
       }
     },
-    // ✅ FIX: Called immediately after login/logout to scope cart data per user.
-    // Pass the real userId (string) on login, or 'guest' on logout.
+    // Keep the guest snapshot until the API confirms the merge. Repeated refreshes are idempotent.
     setCartUser: (state, action) => {
-      const newUserId = action.payload || 'guest';
-      _userId = newUserId;
-      // Reload cart from the new user-scoped key
-      try {
-        const savedCart = localStorage.getItem(cartKey());
-        const savedWishlist = localStorage.getItem(wishKey());
-        state.items = savedCart ? JSON.parse(savedCart) : [];
-        state.wishlist = savedWishlist ? JSON.parse(savedWishlist) : [];
-      } catch {
-        state.items = [];
-        state.wishlist = [];
-      }
+      const next = action.payload || 'guest';
+      if (state.owner === next) return;
+      state.pendingGuest = state.owner === 'guest' ? state.items : [];
+      state.owner = next;
+      _userId = next;
+      const saved = loadInitialState();
+      state.items = state.pendingGuest.length ? state.pendingGuest : saved.items;
+      state.wishlist = saved.wishlist;
       state.lastAddedItem = null;
       state.isDrawerOpen = false;
     },
-    // Replaces cart items wholesale — used after server-side cart merge on login.
+    // Ignore responses for a previous account. Never erase guest edits made in another tab.
     replaceItems: (state, action) => {
-      state.items = action.payload || [];
+      const { owner, items } = action.payload;
+      if (state.owner !== owner) return;
+      state.items = items;
+      if (state.pendingGuest.length) {
+        try {
+          if (localStorage.getItem('glome_cart_guest') === JSON.stringify(state.pendingGuest)) {
+            localStorage.removeItem('glome_cart_guest');
+          }
+        } catch {
+          // Storage can be disabled in private browsing.
+        }
+        state.pendingGuest = [];
+      }
       try {
         localStorage.setItem(cartKey(), JSON.stringify(state.items));
       } catch {

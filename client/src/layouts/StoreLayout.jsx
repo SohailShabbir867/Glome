@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import Header from '@/components/common/Header';
@@ -8,14 +9,16 @@ import SmoothScrollProvider from '@/components/motion/SmoothScrollProvider';
 
 // Customer storefront layout with smooth scrolling, subtle page transitions, and AI Concierge
 export default function StoreLayout() {
+  // The mobile header opens the same chat as the desktop launcher.
+  const [chatOpen, setChatOpen] = useState(false);
   const location = useLocation();
   const prefersReduced = useReducedMotion();
 
   return (
     <SmoothScrollProvider>
       <div className="flex min-h-screen flex-col bg-white">
-        <Header />
-        <motion.div
+        <Header chatOpen={chatOpen} onChat={() => setChatOpen(!chatOpen)} />
+        <motion.main id="main" tabIndex={-1}
           key={location.pathname}
           initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -23,10 +26,10 @@ export default function StoreLayout() {
           className="flex-1"
         >
           <Outlet />
-        </motion.div>
+        </motion.main>
         <Footer />
         <CartDrawer />
-        <CustomerSupportChat />
+        <CustomerSupportChat isOpen={chatOpen} setIsOpen={setChatOpen} />
       </div>
     </SmoothScrollProvider>
   );

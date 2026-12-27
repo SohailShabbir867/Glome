@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { isAvailable } from '../utils/storeProduct';
 import { Check } from 'lucide-react';
 import { sortSizes } from '@/lib/format';
 
@@ -20,7 +21,7 @@ export function useVariantOptions(product, color) {
 
 export default function VariantPicker({ product, color, size, onColor, onSize }) {
   const { colors, sizes, forColor, colorName } = useVariantOptions(product, color);
-  const stockOfSize = (s) => forColor.find((v) => v.size === s)?.stock ?? 0;
+  // Public products carry an availability flag instead of exact warehouse counts.
   const showSizes = !(sizes.length === 1 && /^(one size|adjustable|standard)$/i.test(sizes[0]));
 
   return (
@@ -58,8 +59,7 @@ export default function VariantPicker({ product, color, size, onColor, onSize })
           </legend>
           <div className="flex flex-wrap gap-2">
             {sizes.map((s) => {
-              const stock = stockOfSize(s);
-              const out = stock < 1;
+              const out = !forColor.some((v) => v.size === s && isAvailable(v));
               const active = s === size;
               return (
                 <button
@@ -68,7 +68,7 @@ export default function VariantPicker({ product, color, size, onColor, onSize })
                   disabled={out}
                   onClick={() => onSize(s)}
                   aria-pressed={active}
-                  title={out ? 'Sold out in this colour' : stock <= 3 ? `Only ${stock} left` : undefined}
+                  title={out ? 'Sold out in this colour' : undefined}
                   className={`h-11 min-w-12 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
                     active
                       ? 'border-forest bg-forest text-white'

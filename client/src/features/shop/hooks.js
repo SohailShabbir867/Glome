@@ -70,8 +70,10 @@ export const useWishlist = () => {
   const queryClient = useQueryClient();
   const guestWishlist = useSelector(selectWishlist) || [];
 
+  // Scope optimistic updates to the current account on shared devices.
+  const wishlistKey = ['wishlist', 'ids', user?._id || user?.id];
   const { data: serverIds = [] } = useQuery({
-    queryKey: ['wishlist', 'ids'],
+    queryKey: wishlistKey,
     queryFn: async () => (await get('/account/wishlist/ids')).data,
     enabled: Boolean(user),
   });
@@ -83,15 +85,15 @@ export const useWishlist = () => {
     mutationFn: (productId) => post(`/account/wishlist/${productId}`),
     // Update the heart immediately; roll back if the server says no.
     onMutate: async (productId) => {
-      await queryClient.cancelQueries({ queryKey: ['wishlist', 'ids'] });
-      const previous = queryClient.getQueryData(['wishlist', 'ids']);
-      queryClient.setQueryData(['wishlist', 'ids'], (old = []) =>
+      await queryClient.cancelQueries({ queryKey: wishlistKey });
+      const previous = queryClient.getQueryData(wishlistKey);
+      queryClient.setQueryData(wishlistKey, (old = []) =>
         old.includes(productId) ? old.filter((i) => i !== productId) : [...old, productId],
       );
       return { previous };
     },
     onError: (err, _id, ctx) => {
-      queryClient.setQueryData(['wishlist', 'ids'], ctx?.previous);
+      queryClient.setQueryData(wishlistKey, ctx?.previous);
       toast.error(getErrorMessage(err));
     },
     onSettled: () => {

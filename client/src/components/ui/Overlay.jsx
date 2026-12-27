@@ -7,6 +7,10 @@ import { X } from 'lucide-react';
 function useOverlay(open, onClose) {
   const ref = useRef(null);
 
+  // Keep focus and scroll position stable while filters and colour selections rerender.
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
@@ -14,7 +18,7 @@ function useOverlay(open, onClose) {
     document.body.style.overflow = 'hidden';
 
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
       if (e.key !== 'Tab' || !ref.current) return;
       const focusables = ref.current.querySelectorAll(
         'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
@@ -32,14 +36,15 @@ function useOverlay(open, onClose) {
     };
     document.addEventListener('keydown', onKey);
     // Focus the panel itself, so screen readers start reading from the top.
-    requestAnimationFrame(() => ref.current?.focus());
+    const frame = requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }));
 
     return () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
-      previous?.focus?.();
+      previous?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return ref;
 }
@@ -57,7 +62,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-pop outline-none sm:rounded-3xl ${widths[size]} sm:mx-4`}
+        className={`anim-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-pop outline-none sm:rounded-3xl ${widths[size]} sm:mx-4`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
           <div>
@@ -68,7 +73,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="thin-scroll flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div data-lenis-prevent className="thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-cream/60 px-6 py-4">{footer}</div>}
       </div>
     </div>,
@@ -96,7 +101,7 @@ export function Drawer({ open, onClose, title, children, footer, width = 'max-w-
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="thin-scroll flex-1 overflow-y-auto">{children}</div>
+        <div data-lenis-prevent className="thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         {footer && <div className="border-t border-line bg-cream/60 p-4">{footer}</div>}
       </aside>
     </div>,

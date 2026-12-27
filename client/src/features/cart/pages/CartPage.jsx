@@ -6,22 +6,23 @@ import {
   ArrowRight,
   ShoppingBag,
   ShieldCheck,
-  Truck,
   Tag,
   Check,
   ChevronRight,
-  Sparkles,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
   selectCartItems,
+  selectCartCount,
   selectCartSubtotal,
   updateQuantity,
   removeFromCart,
   MAX_QTY,
 } from '@/features/cart/cartSlice';
-import { useQuery } from '@tanstack/react-query';
-import { get, post } from '@/lib/api';
+import FreeShippingMeter, { useShippingRules } from '../components/FreeShippingMeter';
+import { estimateBag } from '../estimateBag';
+import { post } from '@/lib/api';
+import { bagLink } from '@/features/shop/utils/storeProduct';
 import { imageUrl, money } from '@/lib/format';
 
 export default function CartPage() {
@@ -30,25 +31,20 @@ export default function CartPage() {
   const cartItems = useSelector(selectCartItems);
   const subtotal = useSelector(selectCartSubtotal);
 
-  const { data: settings } = useQuery({
-    queryKey: ['publicSettings'],
-    queryFn: async () => (await get('/settings/public')).data,
-    staleTime: 60000,
-  });
-
-  const freeShippingThreshold = Number(settings?.shipping?.freeShippingThreshold ?? 75);
-  const standardRate = Number(settings?.shipping?.flatFee ?? 5);
+  // Use the same settings and unit count as the drawer, including multiple units of one size.
+  const { data: settings } = useShippingRules();
+  const count = useSelector(selectCartCount);
 
   const [promoCode, setPromoCode] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState(null); // { code, discount }
+  // A coupon quote belongs to a specific combination of products and quantities.
+  const [validated, setAppliedPromo] = useState(null);
+  const appliedPromo = validated?.items === cartItems ? validated : null;
   const [promoError, setPromoError] = useState('');
   const [promoSuccess, setPromoSuccess] = useState('');
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
-  const shippingCost = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : standardRate;
   const discountAmount = appliedPromo?.discount ? Number(appliedPromo.discount) : 0;
-  const estimatedTotal = Math.max(0, subtotal - discountAmount + shippingCost);
-  const progressPercent = Math.min(100, (subtotal / freeShippingThreshold) * 100);
+  const { taxable, shippingCost, tax, estimatedTotal } = estimateBag(subtotal, discountAmount, settings);
 
   const handleApplyPromo = async (e) => {
     e.preventDefault();
@@ -78,6 +74,7 @@ export default function CartPage() {
 
       if (res.data?.valid) {
         setAppliedPromo({
+          items: cartItems,
           code: res.data.code,
           discount: res.data.discount,
         });
@@ -114,17 +111,11 @@ export default function CartPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
-        <div className="flex items-center justify-between border-b border-gray-200/80 pb-5">
-          <div>
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#14211d]">
-              Shopping Bag
-            </h1>
-            <p className="text-xs sm:text-sm text-[#596b63] mt-1">
-              Review your items, apply promo codes, and proceed to secure checkout.
-            </p>
-          </div>
-          <span className="text-xs font-semibold text-[#708077]">
-            {cartItems.length} {cartItems.length === 1 ? 'Item' : 'Items'}
+        {/* Keep the count together on small screens. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200/80 pb-5">
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#14211d]">Shopping Bag</h1>
+          <span className="shrink-0 whitespace-nowrap text-sm font-medium text-ink-muted">
+            {count} {count === 1 ? 'item' : 'items'}
           </span>
         </div>
 
@@ -132,37 +123,8 @@ export default function CartPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 pt-8 items-start">
             {/* Left Column: Items List (8 cols) */}
             <div className="lg:col-span-8 space-y-6">
-              {/* Free Shipping Progress Meter */}
-              <div className="rounded-2xl bg-white p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#14211d] flex items-center gap-1.5">
-                    <Truck className="h-4 w-4 text-[#0b3b2c]" />
-                    {subtotal >= freeShippingThreshold ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
-                        <Sparkles className="h-3.5 w-3.5 text-[#cf7a3a]" />
-                        You&apos;ve unlocked Free Express Shipping!
-                      </span>
-                    ) : (
-                      <span>
-                        Add{' '}
-                        <strong className="text-[#0b3b2c]">
-                          {money(freeShippingThreshold - subtotal)}
-                        </strong>{' '}
-                        more to unlock <strong>Free Express Shipping</strong>
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-[11px] font-bold text-[#708077]">
-                    {Math.round(progressPercent)}%
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#0b3b2c] transition-all duration-500"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-              </div>
+              {/* Delivery eligibility is based on the subtotal after the coupon. */}
+              <FreeShippingMeter subtotal={taxable} />
 
               {/* Items Card List */}
               <div className="rounded-3xl bg-white p-4 sm:p-6 border border-gray-100 shadow-sm divide-y divide-gray-100">
@@ -185,9 +147,10 @@ export default function CartPage() {
                           {item.brand}
                         </span>
                         <h3 className="text-xs sm:text-sm font-semibold text-[#14211d] line-clamp-1">
-                          {item.name}
+                          {/* Reopen the exact colour and size from the full bag. */}
+                          <Link to={bagLink(item)} className="hover:underline">{item.name}</Link>
                         </h3>
-                        <div className="flex items-center gap-2 text-xs text-[#708077]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#708077]">
                           <span className="bg-gray-100 px-2 py-0.5 rounded-md font-medium text-[11px]">
                             Size: {item.size}
                           </span>
@@ -232,7 +195,7 @@ export default function CartPage() {
                         </span>
                         <button
                           type="button"
-                          disabled={item.quantity >= MAX_QTY}
+                          disabled={item.quantity >= Math.min(MAX_QTY, item.stock ?? MAX_QTY)}
                           onClick={() =>
                             dispatch(
                               updateQuantity({
@@ -303,7 +266,7 @@ export default function CartPage() {
                   <div className="flex items-center justify-between">
                     <span>Shipping</span>
                     <span>
-                      {shippingCost === 0 ? (
+                      {shippingCost == null ? 'At checkout' : shippingCost === 0 ? (
                         <strong className="text-emerald-700">FREE</strong>
                       ) : (
                         money(shippingCost)
@@ -320,25 +283,25 @@ export default function CartPage() {
 
                   <div className="flex items-center justify-between text-[#708077] text-xs">
                     <span>Sales Tax</span>
-                    <span>Calculated at checkout</span>
+                    <span>{tax == null ? 'At checkout' : money(tax)}</span>
                   </div>
 
                   <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-base sm:text-lg font-extrabold text-[#14211d]">
                     <span>Estimated Total</span>
-                    <span className="text-[#0b3b2c]">{money(estimatedTotal)}</span>
+                    <span className="text-[#0b3b2c]">{estimatedTotal == null ? 'At checkout' : money(estimatedTotal)}</span>
                   </div>
                 </div>
 
                 {/* Promo Code Input */}
                 <form onSubmit={handleApplyPromo} className="space-y-2 pt-2 border-t border-gray-100">
-                  <label className="block text-xs font-bold text-[#14211d]">Promo Code</label>
+                  <label htmlFor="cart-promo" className="block text-xs font-bold text-[#14211d]">Promo Code</label>
                   <div className="flex gap-2">
-                    <div className="relative flex-1">
+                    <div className="relative min-w-0 flex-1">
                       <input
                         type="text"
                         value={promoCode}
                         onChange={(e) => setPromoCode(e.target.value)}
-                        placeholder="Try WELCOME10"
+                        id="cart-promo" placeholder="Enter code" maxLength={30}
                         className="w-full rounded-xl border border-gray-200 bg-[#fbf9f5] py-2 pl-8 pr-3 text-xs uppercase text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                       />
                       <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
@@ -352,7 +315,7 @@ export default function CartPage() {
                     </button>
                   </div>
 
-                  {promoSuccess && (
+                  {promoSuccess && appliedPromo && (
                     <p className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
                       <Check className="h-3.5 w-3.5" />
                       {promoSuccess}
@@ -379,14 +342,11 @@ export default function CartPage() {
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
-                {/* Guarantees & Accepted Payment Methods */}
+                {/* Checkout confirms the payment methods configured for the order. */}
                 <div className="space-y-3 pt-2 text-center">
                   <div className="flex items-center justify-center gap-2 text-[11px] text-[#708077]">
                     <ShieldCheck className="h-4 w-4 text-[#0b3b2c]" />
-                    <span>Secure TLS Encrypted Checkout</span>
-                  </div>
-                  <div className="flex items-center justify-center gap-2 text-[10px] text-gray-400">
-                    <span>CASH ON DELIVERY</span> • <span>BANK TRANSFER</span> • <span>RAAST</span>
+                    <span>Review your order before placing it</span>
                   </div>
                 </div>
               </div>

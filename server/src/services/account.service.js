@@ -1,6 +1,7 @@
 import { User } from '../models/User.model.js';
 import { Cart } from '../models/Cart.model.js';
 import { Product } from '../models/Product.model.js';
+import { sanitizePublicProduct } from './product.service.js';
 import { ApiError } from '../utils/ApiError.js';
 
 // ---- Profile ----------------------------------------------------------------------
@@ -52,7 +53,8 @@ const WISHLIST_FIELDS = 'name slug brand price discountPercent images variants r
 
 export const getWishlist = async (userId) => {
   const user = await User.findById(userId).populate({ path: 'wishlist', select: WISHLIST_FIELDS });
-  return user.wishlist.filter((p) => p.isActive).map((p) => p.toJSON());
+  // Expose availability without warehouse quantities or private SKU identifiers.
+  return user.wishlist.filter((p) => p?.isActive).map((p) => sanitizePublicProduct(p.toObject({ virtuals: false })));
 };
 
 export const toggleWishlist = async (userId, productId) => {

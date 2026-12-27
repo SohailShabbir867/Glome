@@ -20,12 +20,13 @@ const computedFields = {
 const resolveCategoryIds = async (slug) => {
   const category = await Category.findOne({ slug, isActive: true }).lean();
   if (!category) return [];
-  const children = await Category.find({ parent: category._id }).select('_id').lean();
+  const children = await Category.find({ parent: category._id, isActive: true }).select('_id').lean();
   return [category._id, ...children.map((c) => c._id)];
 };
 
 const SORTS = {
   newest: { createdAt: -1 },
+  discount: { discountPercent: -1 },
   popular: { soldCount: -1, ratingAverage: -1 },
   rating: { ratingAverage: -1, ratingCount: -1 },
   price_asc: { finalPrice: 1 },
@@ -33,7 +34,8 @@ const SORTS = {
   name: { name: 1 },
 };
 
-const sanitizePublicProduct = (p) => {
+// Account wishlists and public listings must expose the same inventory fields.
+export const sanitizePublicProduct = (p) => {
   const clean = { ...p };
   delete clean.costPrice;
   delete clean.createdBy;
@@ -74,7 +76,13 @@ const sanitizePublicProduct = (p) => {
 export const listProducts = async (q) => {
   const match = { isActive: true };
   const textSearch = Boolean(q.q);
-  if (textSearch) match.$text = { $search: q.q };
+  // A hyphen is a token boundary in text search. Separate the two shirt departments.
+  if (textSearch) {
+    const term = q.q.toLowerCase();
+    const search = term === 't-shirt' ? '"t-shirt"' : term === 'shirt' ? 'shirt -"t-shirt"' : q.q;
+    match.$text = { $search: search };
+  }
+  if (q.ids) match._id = { $in: q.ids.map((id) => new mongoose.Types.ObjectId(id)) };
 
   if (q.category) {
     const ids = await resolveCategoryIds(q.category);
@@ -84,9 +92,16 @@ export const listProducts = async (q) => {
   if (q.brand?.length) match.brand = { $in: q.brand };
   if (q.featured) match.isFeatured = true;
   if (q.trending) match.isTrending = true;
-  if (q.size?.length) match['variants.size'] = { $in: q.size };
-  if (q.color?.length) match['variants.color.name'] = { $in: q.color };
+  // Size, colour and availability must describe the same purchasable option.
+  const variant = {};
+  if (q.size?.length) variant.size = { $in: q.size };
+  if (q.color?.length) variant['color.name'] = { $in: q.color };
+  if (q.inStock) variant.stock = { $gt: 0 };
+  if (Object.keys(variant).length) match.variants = { $elemMatch: variant };
   if (q.onSale) match.discountPercent = { $gt: 0 };
+  // Apply tiers before pagination to include markdowns beyond the initial result page.
+  if (q.saleTier === 'major') match.discountPercent = { $gte: 30 };
+  if (q.saleTier === 'medium') match.discountPercent = { $gte: 20, $lt: 30 };
   if (q.minRating) match.ratingAverage = { $gte: q.minRating };
 
   const afterCompute = {};
@@ -95,7 +110,6 @@ export const listProducts = async (q) => {
     if (q.minPrice !== undefined) afterCompute.finalPrice.$gte = q.minPrice;
     if (q.maxPrice !== undefined) afterCompute.finalPrice.$lte = q.maxPrice;
   }
-  if (q.inStock) afterCompute.totalStock = { $gt: 0 };
 
   const sort = textSearch && !q.sort ? { score: { $meta: 'textScore' } } : SORTS[q.sort || 'popular'];
   // A stable tie-breaker prevents products with equal sort values from moving between pages.

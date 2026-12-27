@@ -15,6 +15,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // In development, /api calls go to the Express server (no CORS headaches).
+      // Preview locally uploaded catalogue images on the same origin as the API.
+      '/uploads': { target: 'http://localhost:5000', changeOrigin: true },
       '/api': { target: 'http://localhost:5000', changeOrigin: true },
     },
   },
@@ -22,11 +24,13 @@ export default defineConfig({
     chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom', 'react-redux', '@reduxjs/toolkit'],
-          'vendor-three': ['three', '@react-three/fiber', '@react-three/drei'],
-          'vendor-charts': ['recharts'],
-          'vendor-motion': ['framer-motion', 'lucide-react'],
+        // Avoid pulling shared dependencies into the deferred WebGL and dashboard bundles.
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          // Keep the React runtime cacheable when a storefront page changes.
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime';
+          if (id.includes('/node_modules/three/build/three.core')) return 'three-core';
+          if (id.includes('/node_modules/three/build/three.module')) return 'three-renderer';
         },
       },
     },

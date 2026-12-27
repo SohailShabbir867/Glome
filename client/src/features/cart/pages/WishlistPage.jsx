@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { Heart, ArrowRight, ShoppingBag, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
+import { firstOption, storeProduct } from '@/features/shop/utils/storeProduct';
+import { imageUrl } from '@/lib/format';
 import { get } from '@/lib/api';
 import ProductCard from '@/features/shop/components/ProductCard';
 import QuickViewModal from '@/features/shop/components/QuickViewModal';
@@ -16,66 +18,37 @@ export default function WishlistPage() {
   const { ids: wishlistSet } = useWishlist();
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
-  const { data: rawProducts } = useQuery({
-    queryKey: ['wishlistProducts'],
+  // Fetch only this shopper's saved IDs, including products outside the first catalogue page.
+  const ids = [...wishlistSet].filter((id) => /^[a-f0-9]{24}$/i.test(id));
+  const { data: wishlistedProducts = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['wishlistProducts', ids],
     queryFn: async () => {
-      const res = await get('/products?limit=100');
-      return res?.data || [];
+      const items = [];
+      for (let start = 0; start < ids.length; start += 100) {
+        const params = { ids: ids.slice(start, start + 100).join(','), limit: 100 };
+        const response = await get('/products', { params });
+        items.push(...response.data.map(storeProduct));
+      }
+      return items;
     },
+    enabled: Boolean(ids.length),
     staleTime: 30000,
   });
 
-  const wishlistedProducts = useMemo(() => {
-    if (!rawProducts) return [];
-    return rawProducts
-      .filter((p) => wishlistSet.has(p._id) || wishlistSet.has(p.id) || wishlistSet.has(p.slug))
-      .map((p) => {
-        const rawVariants = Array.isArray(p.variants) ? p.variants : [];
-        const derivedSizes = [...new Set(rawVariants.map((v) => v.size).filter(Boolean))];
-        const colorMap = new Map();
-        rawVariants.forEach((v) => {
-          if (v.color?.name && !colorMap.has(v.color.name)) {
-            colorMap.set(v.color.name, { name: v.color.name, hex: v.color.hex || '#14211d' });
-          }
-        });
-        const derivedColors = colorMap.size > 0 ? Array.from(colorMap.values()) : [{ name: 'Default', hex: '#14211d' }];
-
-        return {
-          id: p._id || p.id,
-          _id: p._id,
-          slug: p.slug,
-          name: p.name,
-          brand: p.brand || 'Glome Atelier',
-          category: p.category?.slug || p.category?.name?.toLowerCase() || 'shoes',
-          categoryLabel: p.category?.name || 'Footwear',
-          price: p.salePrice || p.finalPrice || p.price,
-          originalPrice: p.compareAtPrice || p.originalPrice || (p.discountPercent > 0 ? p.price : null),
-          images: p.images || [],
-          image: p.images?.[0]?.url || p.image || '/images/hero-fashion-rack.jpg',
-          rating: p.rating || 4.8,
-          reviewsCount: p.reviewsCount || 12,
-          inStock: p.totalStock > 0 || rawVariants.some((v) => v.stock > 0),
-          variants: rawVariants,
-          colors: derivedColors,
-          sizes: derivedSizes.length > 0 ? derivedSizes : ['Standard'],
-        };
-      });
-  }, [rawProducts, wishlistSet]);
-
+  // Bulk add skips unavailable products and respects the first available variant's price.
   const handleMoveAllToBag = () => {
-    wishlistedProducts.forEach((product) => {
-      const primaryVariant = product.variants?.find((v) => v.stock > 0) || product.variants?.[0];
-      dispatch(
-        addToCart({
-          product,
-          selectedSize: primaryVariant?.size || product.sizes?.[0] || 'Standard',
-          selectedColor: primaryVariant?.color?.name || product.colors?.[0]?.name || 'Standard',
-          selectedVariantId: primaryVariant?._id,
-          quantity: 1,
-        })
-      );
-    });
-    toast.success('All wishlisted items moved to your shopping bag!');
+    let added = 0;
+    for (const product of wishlistedProducts) {
+      const variant = firstOption(product);
+      if (!variant) continue;
+      dispatch(addToCart({
+        product: { ...product, image: imageUrl(product.image) },
+        selectedSize: variant.size, selectedColor: variant.color.name, selectedVariantId: variant._id,
+      }));
+      added++;
+    }
+    if (added) toast.success(added + (added === 1 ? ' item added to your bag' : ' items added to your bag'));
+    if (added < wishlistedProducts.length) toast.info('Sold-out items were skipped.');
   };
 
   return (
@@ -101,10 +74,10 @@ export default function WishlistPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200/80 pb-5">
           <div>
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#14211d]">
-              Saved Wishlist
+              Wishlist
             </h1>
             <p className="text-xs sm:text-sm text-[#596b63] mt-1">
-              Your favorite silhouettes and curated pieces saved for later.
+              Your saved products.
             </p>
           </div>
 
@@ -115,14 +88,17 @@ export default function WishlistPage() {
               className="inline-flex items-center gap-2 rounded-full bg-[#0b3b2c] hover:bg-[#124e3b] px-6 py-2.5 text-xs font-bold text-white shadow-sm transition-all"
             >
               <ShoppingBag className="h-4 w-4" />
-              <span>Move All to Bag</span>
+              <span>Add available items to bag</span>
             </button>
           )}
         </div>
 
-        {wishlistedProducts.length > 0 ? (
+        {isLoading ? <p role="status">Loading your wishlist…</p> : isError ? (
+          <p role="alert">Couldn’t load saved items. <button onClick={() => refetch()} className="underline">Retry</button></p>
+        ) : wishlistedProducts.length > 0 ? (
           <div className="pt-8">
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+            {/* Avoid leaving half the screen blank for a single saved item on phones. */}
+            <div className={'grid gap-3 sm:grid-cols-2 sm:gap-6 md:grid-cols-3 xl:grid-cols-4 ' + (wishlistedProducts.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
               {wishlistedProducts.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -136,7 +112,7 @@ export default function WishlistPage() {
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-3xl bg-white p-12 sm:p-16 text-center shadow-xs border border-gray-100 max-w-xl mx-auto my-12 space-y-5"
+            className="rounded-3xl bg-white p-6 sm:p-16 text-center shadow-xs border border-gray-100 max-w-xl mx-auto my-12 space-y-5"
           >
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-rose-50 text-rose-500">
               <Heart className="h-10 w-10 fill-rose-500" />
@@ -146,8 +122,7 @@ export default function WishlistPage() {
                 Your Wishlist is Empty
               </h2>
               <p className="text-xs sm:text-sm text-[#596b63] max-w-md mx-auto">
-                Explore our catalog and click the heart icon on any product to save it to your
-                personal collection.
+                Tap the heart on a product to save it here.
               </p>
             </div>
             <div className="pt-2">

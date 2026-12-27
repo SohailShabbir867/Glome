@@ -1,9 +1,10 @@
+// Static navigation shortcuts are supplemented by active categories from the API.
 export const SHOP_CATEGORIES = [
-  { id: 'all', label: 'All Footwear & Apparel' },
-  { id: 'shoes', label: 'Shoes & Footwear' },
-  { id: 'men', label: "Men's Apparel" },
-  { id: 'women', label: "Women's Apparel" },
-  { id: 'accessories', label: 'Accessories & Leather' },
+  { id: 'all', label: 'All products' },
+  { id: 'shoes', label: 'Shoes' },
+  { id: 'men', label: "Men" },
+  { id: 'women', label: "Women" },
+  { id: 'accessories', label: 'Accessories' },
 ];
 
 export const SHOP_BRANDS = [

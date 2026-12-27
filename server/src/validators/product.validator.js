@@ -26,9 +26,12 @@ export const listQuery = z.object({
   minRating: z.coerce.number().min(1).max(5).optional(),
   inStock: flag,
   onSale: flag,
+  // Bound saved product lookups and accept only known discount ranges.
+  ids: z.string().max(2499).transform((s) => s.split(',')).pipe(z.array(objectId).min(1).max(100)).optional(),
+  saleTier: z.enum(['major', 'medium']).optional(),
   featured: flag,
   trending: flag,
-  sort: z.enum(['newest', 'popular', 'rating', 'price_asc', 'price_desc', 'name']).optional(),
+  sort: z.enum(['discount', 'newest', 'popular', 'rating', 'price_asc', 'price_desc', 'name']).optional(),
 });
 
 export const facetQuery = z.object({

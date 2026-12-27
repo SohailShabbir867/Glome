@@ -10,11 +10,11 @@ import {
   Menu,
   X,
   Sparkles,
-  ArrowRight,
   LogOut,
   LayoutDashboard,
   Package,
   Settings,
+  MessageCircle,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { selectCurrentUser, logoutSession } from '@/features/auth/authSlice';
@@ -25,15 +25,18 @@ import { ROLES } from '@/constants/roles';
 const NAV_ITEMS = [
   { label: 'Home', href: '/' },
   { label: 'Shop', href: '/shop' },
-  { label: 'Sale', href: '/sale', isBadge: true, badgeText: 'Sale' },
+  // Provide direct department links on desktop and in the mobile menu.
+  { label: 'Shoes', href: '/shoes' },
+  { label: 'Clothing', href: '/shop?cat=clothing' },
+  { label: 'Accessories', href: '/accessories' },
+  { label: 'Sale', href: '/sale' },
   { label: 'About', href: '/about' },
   { label: 'Contact', href: '/contact' },
 ];
 
-export default function Header() {
+export default function Header({ chatOpen, onChat }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isScrolled, setIsScrolled] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
   const location = useLocation();
@@ -43,20 +46,11 @@ export default function Header() {
   const cartCount = useSelector(selectCartCount);
   const { count: wishlistCount } = useWishlist();
 
-  // Track window scroll to switch button dynamically
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 280);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
   // Close menus on route navigation
   useEffect(() => {
     setMobileMenuOpen(false);
     setUserDropdownOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const handleLogout = async () => {
     setUserDropdownOpen(false);
@@ -67,7 +61,7 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full bg-[#F7F4EE]/92 backdrop-blur-md border-b border-[#e5dcd0]/80">
       {/* Main Classical Navbar */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-4 lg:gap-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-1 sm:gap-3 xl:gap-6">
         {/* Brand Logo - GLOME */}
         <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0b3b2c] text-white shadow-sm group-hover:bg-[#124e3b] transition-colors">
@@ -84,9 +78,10 @@ export default function Header() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-6 xl:gap-8 shrink-0">
+        <nav className="hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
           {NAV_ITEMS.map((item) => {
-            const isActive = location.pathname === item.href;
+            const clothing = location.pathname === '/shop' && new URLSearchParams(location.search).get('cat') === 'clothing';
+            const isActive = clothing ? item.label === 'Clothing' : location.pathname === item.href;
             return (
               <Link
                 key={item.label}
@@ -96,11 +91,6 @@ export default function Header() {
                 }`}
               >
                 <span>{item.label}</span>
-                {item.isBadge && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-[#cf7a3a] text-[9px] font-extrabold text-white uppercase tracking-wider shadow-2xs">
-                    {item.badgeText || 'Sale'}
-                  </span>
-                )}
                 {isActive && (
                   <motion.span
                     layoutId="header-active-nav"
@@ -113,8 +103,8 @@ export default function Header() {
           })}
         </nav>
 
-        {/* Right Section: Search Bar, Wishlist, Cart & Dynamic Auth CTA */}
-        <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+        {/* Right Section: Search Bar, Wishlist, Cart & Account */}
+        <div className="flex items-center gap-1 sm:gap-2 xl:gap-4 shrink-0">
           {/* Search Box */}
           <form
             onSubmit={(e) => {
@@ -123,14 +113,14 @@ export default function Header() {
                 navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
               }
             }}
-            className="relative hidden md:block w-44 lg:w-52 xl:w-60"
+            className="relative hidden md:block w-40 lg:w-28 xl:w-48"
           >
             <input
               type="text"
               aria-label="Search products"
-              value={searchQuery}
+              maxLength={100} value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search products..."
+              placeholder="Search"
               className="w-full rounded-full border border-gray-200 bg-[#f8f9fa] py-2 pl-3.5 pr-8 text-xs text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none transition-all"
             />
             <button
@@ -156,6 +146,13 @@ export default function Header() {
             )}
           </Link>
 
+          {/* Phones keep support in the header so it never covers a product or checkout action. */}
+          <button type="button" aria-label="Glome shopping guide" aria-expanded={chatOpen}
+            onClick={() => { setMobileMenuOpen(false); onChat(); }}
+            className="grid size-9 place-items-center rounded-full text-forest sm:hidden">
+            <MessageCircle size={20} />
+          </button>
+
           {/* Cart Icon with badge - opens Cart Drawer */}
           <button
             type="button"
@@ -176,13 +173,9 @@ export default function Header() {
             )}
           </button>
 
-          {/* User Auth CTA Logic:
-              - If user is logged in -> Profile Avatar & dropdown
-              - If NOT logged in:
-                - At top of page -> Show "Sign In" button
-                - When scrolled down -> Show "Get Started" / "Shop Now" button */}
+          {/* Keep sign-in and account controls in a stable position as shoppers scroll. */}
           {user ? (
-            <div className="relative">
+            <div className="relative hidden min-[400px]:block">
               <button
                 type="button"
                 aria-label="User account menu"
@@ -194,7 +187,7 @@ export default function Header() {
                 <div className="h-8 w-8 rounded-full bg-[#0b3b2c] text-white flex items-center justify-center text-xs font-bold uppercase">
                   {user.name ? user.name[0] : 'U'}
                 </div>
-                <span className="hidden sm:inline text-xs font-semibold text-[#14211d]">
+                <span className="hidden max-w-20 truncate sm:inline lg:hidden xl:inline text-xs font-semibold text-[#14211d]">
                   {user.name?.split(' ')[0]}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-gray-500 hidden sm:inline" />
@@ -280,50 +273,17 @@ export default function Header() {
               </AnimatePresence>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <AnimatePresence mode="wait">
-                {isScrolled ? (
-                  <motion.div
-                    key="get-started-cta"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Link
-                      to="/shop"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0b3b2c] hover:bg-[#124e3b] px-4.5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:scale-103 active:scale-97"
-                    >
-                      <span>Get Started</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="login-cta"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Link
-                      to="/login"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#0b3b2c] text-[#0b3b2c] hover:bg-[#0b3b2c] hover:text-white px-4 py-1.5 sm:px-4.5 sm:py-2 text-xs font-semibold transition-all hover:shadow-xs active:scale-97"
-                    >
-                      <User className="h-3.5 w-3.5" />
-                      <span>Sign In</span>
-                    </Link>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <Link to="/login" aria-label="Sign In" className="hidden min-[400px]:inline-flex h-10 items-center gap-1.5 rounded-full border border-forest px-3 text-xs font-semibold text-forest transition-colors hover:bg-forest hover:text-white sm:px-4">
+              <User className="size-4" />
+              <span className="hidden min-[400px]:inline">Sign In</span>
+            </Link>
           )}
 
           {/* Mobile hamburger */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Open menu"
+            aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             className="lg:hidden p-2 text-[#14211d] hover:bg-gray-100 rounded-lg transition-colors ml-1"
           >
             {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -338,7 +298,8 @@ export default function Header() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden border-t border-gray-100 bg-white px-5 py-5 space-y-4"
+            data-lenis-prevent
+            className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain lg:hidden border-t border-gray-100 bg-white px-5 py-5 space-y-4"
           >
             {/* Search */}
             <form
@@ -354,9 +315,9 @@ export default function Header() {
               <input
                 type="text"
                 aria-label="Search products"
-                value={searchQuery}
+                maxLength={100} value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search products..."
+                placeholder="Search"
                 className="w-full rounded-full border border-gray-200 bg-[#f8f9fa] py-2 pl-4 pr-10 text-xs text-[#14211d] focus:border-[#0b3b2c] focus:outline-none"
               />
               <button
@@ -378,11 +339,6 @@ export default function Header() {
                   className="flex items-center justify-between text-sm font-medium py-2 px-3 rounded-lg text-[#14211d] hover:bg-gray-50 hover:text-[#0b3b2c]"
                 >
                   <span>{item.label}</span>
-                  {item.isBadge && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#cf7a3a] text-[10px] font-extrabold text-white uppercase tracking-wider">
-                      {item.badgeText || 'SALE'}
-                    </span>
-                  )}
                 </Link>
               ))}
             </nav>

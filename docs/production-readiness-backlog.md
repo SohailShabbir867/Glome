@@ -1,21 +1,45 @@
-# Storefront changes and production backlog
+# GLOME storefront changes and launch checklist
 
-## Changes in this update
+## Storefront corrections after 3a60846
 
-- Replaced the hard-coded garment rack and its sample prices with a homepage hero displaying the newest products from the catalogue API. An empty or unavailable catalogue has an explicit message.
-- Homepage category cards now read active categories, counts and images from MongoDB through the existing API. Product and category creation remains available through the admin product editor.
-- Removed automatic demo catalogue insertion and automatic trending-flag changes during server startup. Existing MongoDB documents remain untouched. Explicit demo seed scripts still exist for disposable development environments.
-- Removed static promotions, unverified partner brands and placeholder social/lookbook links from the active homepage and footer. Kept working store, footwear, customer-care and newsletter links; adjusted the footer grid and email label for smaller screens.
-- Moved shop search, filters, sort and pagination to the existing database-backed API. Product counts and filter options come from API responses, and an error message distinguishes a failed request from an empty result. A stable sort tie-breaker prevents arbitrary page ordering.
-- Corrected the public variant stock flag used for product-card quick add, and made the featured-product quick add choose an available variant. Removed fabricated review counts and ratings from the shop mapping.
-- Labeled the interactive sneaker as an illustration, capped render density, adjusted its controls layout and camera target, and reduced automatic motion when requested by the device.
-- Category updates now reject missing parents and changes that create a cycle or a third level. Added regression coverage for this behavior and validation tests for operator-shaped login and catalogue inputs.
+| ID | Change | How to verify |
+| --- | --- | --- |
+| UI-01 | Restored the cream and green GLOME design, clouds and jacket photography. Added a featured collection with arrows, touch gestures, keyboard navigation and reduced motion. | Switch between shoes, hoodies, wallets, jackets and shirts. Follow the T-Shirts link beside the other departments. |
+| UI-02 | Restored the department banners, best sellers, category links, trending products, seven jackets, brand strip and lookbook. | Inspect both sides of a jacket. Confirm the number of categories, products, brands and prices reflect the active catalogue. Empty product lists disappear and a failed main product request offers a retry. |
+| UI-03 | Rebuilt the interactive sneaker with a shaped upper, collar, laces, sole and tread. The controls change the view, finish and colours. A static image covers unsupported rendering. | Rotate the shoe and switch between all four views. Check that selecting a view stops the spin. The studio is a concept preview and links to the footwear catalogue. |
+| UI-04 | Updated header navigation, search, chat, mobile drawer positioning, footer links and newsletter layout. | On a narrow screen, open and close the menu and chat, navigate to Shoes from the footer, and confirm the newsletter field fits. |
+| UI-05 | Deferred WebGL, dashboard charts and secondary pages. Split out the React runtime for caching. | Inspect the module preload links in the production HTML. The initial page should omit Three.js and admin charts. Scroll to the studio and confirm the viewer loads. |
+| CAT-01 | Added category preview images to the existing product count query. Parent filters use active children. | Check a parent category that has only child products and no uploaded category photo. |
+| CAT-02 | Made size, colour and availability match a single variant. Separated shirt and T-shirt searches. | Search each department. Filter shoes by a specific colour, size and availability. A different size in stock must not qualify the selected option. |
+| CAT-03 | Moved sale tiers, sorting, search and pagination to the API. Added compact mobile controls. | Compare the item count with the matching documents, including discounts exactly at 20% and 30%. |
+| CAT-04 | Shared the product adapter, picker and Quick View across the store. Links carry the variant ID. Galleries skip failed uploads and product request errors offer a retry. | Compare the price, original price, size and colour on the card, in Quick View, on the product page and in the bag. Check a sold-out selection and a discounted override. |
+| BAG-01 | Limited guest wishlist queries to batches of validated product IDs. Scoped account wishlist queries to the signed-in shopper and removed internal SKU and stock counts from wishlist responses. | Save, reload and remove a guest item. Verify a second signed-in customer cannot see the first customer's saved items. |
+| BAG-02 | Separated guest cart merges from account reloads, restored the owner before rendering, and guarded against late account responses. | Add as a guest, sign in and reload. Quantities should remain stable. Switch accounts and verify that the second bag stays independent. |
+| BAG-03 | Used variant pricing in the reducer. Restored the chosen option from both bag views, closed the drawer on navigation and kept mobile controls within the screen. | Reopen a product from the drawer. Increase quantity and check the total and count in the full bag. |
+| BAG-04 | Based the delivery estimate and tax on public settings and the discounted subtotal. Invalidated the coupon estimate when the bag changes. | Test both sides of the free delivery threshold. Missing settings should defer the estimate to checkout. |
 
-## Work required before production
+The [campaign artwork notes](storefront-artwork.md) document the generated images and their replacement requirements. The existing jacket rack and the sneaker studio are promotional illustrations. They do not insert products or promise availability. Products, variants, real prices, categories, brands and sale results come from MongoDB through the API.
 
-1. Run the integration suite against an isolated MongoDB test database, then run end-to-end checkout, inventory, refund, admin and mobile/browser accessibility tests using real store data. Validate shoes, clothing and wallet categories and the 3D fallback on actual devices.
-2. Inventory reservation, order creation, coupon redemption and rollback are separate operations. A process crash or database interruption can leave partial state. Use MongoDB replica-set transactions or a durable reservation and reconciliation design, and load-test concurrent checkouts before taking orders.
-3. Rate limits use process-local stores, scheduled jobs run per enabled instance, and uploads can be local to a server. Configure shared rate limiting, single-owner or distributed job scheduling, shared object storage, and verify session and deployment behavior before scaling to multiple instances.
-4. Carry out a full security assessment including all routes, authorization, CSRF, dependency advisories, secret handling, uploads, TLS, backups, monitoring and incident recovery. The included validation tests cover only selected NoSQL injection shapes; they are not a complete security audit.
-5. Move the separate sale page filters and pagination to the database; it still fetches at most 100 discounted items. Review remaining static storefront copy, store policies, currency display, category navigation, product images and legal claims against actual business settings. Add owner-managed promotion and editorial content when needed.
-6. Test production configuration, indexes, backups and restore, monitoring, alerts, capacity and failure recovery. Confirm payment methods and email services end-to-end; card payments are currently disabled.
+## Earlier catalogue safeguards retained
+
+- Startup leaves the catalogue and trending flags alone. Explicit demo scripts remain available for disposable development databases.
+- Admin product and category editing remains available. Category updates reject missing parents, cycles and unsupported levels.
+- Search, filters, sorting, counts and pagination run on the server. Stable tie-breaking keeps results ordered across pages. Public product cards use real review counts and availability.
+
+## Local verification
+
+- Run `npm run lint` and `npm run build` from the repository root. On this Windows machine the minified build used a writable workspace temporary directory for esbuild.
+- Run `node --test client/tests/storefront.test.js` for the six storefront regression tests. The client CI job now includes this command.
+- Run `npm test -w server` only with `TEST_MONGO_URI` pointing at an isolated disposable test database. The suite resets test data. All 74 server tests passed locally, including role checks, input validation, filters, wishlist isolation and cart persistence.
+- `npm audit --omit=dev` reported zero known production dependency vulnerabilities at the time of testing. This does not establish application security.
+- Local browser checks used a separate preview database with temporary products and placeholder photography. Widths ranged from 320 to 1366 CSS pixels. Checked homepage navigation, jacket views, the sneaker, mobile filters, Quick View, the bag, guest wishlist, sale controls and footer. Verified the compiled homepage and WebGL viewer separately from the development server.
+- No production database migration, catalogue import, real order, payment or deployment was performed.
+
+## Remaining launch work
+
+1. **Order reliability** — Inventory reservation, order creation, coupon redemption and rollback use separate operations. Address interrupted requests with replica-set transactions or a durable reservation and recovery process. Exercise concurrent purchases of the last unit and retry after a crash.
+2. **Multiple instances** — Move process-local rate limits to a shared store, coordinate scheduled jobs and configure shared upload storage. Test simultaneous cart edits across devices, refresh retries, failover and traffic at expected peak volume.
+3. **Security** — The database is MongoDB. Tests cover selected NoSQL operator inputs, authentication and authorization paths. Review every route, CSRF protection, secrets, TLS, upload restrictions, logging and recovery procedures before launch.
+4. **Store acceptance** — Check the real department slugs and merchandise against the campaign, review currency and policies, and complete checkout, cancellation, refund, inventory, staff and email tests in staging. Card payments remain disabled. Confirm actual payment methods before taking orders.
+5. **Devices and accessibility** — Verify touch gestures, reduced motion, keyboard and screen reader behavior, slow networks, low-memory devices and the fallback on hardware without WebGL.
+6. **Operations** — Review production indexes and query plans at realistic catalogue size. Test backups and restores, monitoring, alerts, rollback and incident recovery before releasing.
