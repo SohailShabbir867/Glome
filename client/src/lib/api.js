@@ -51,6 +51,7 @@ api.interceptors.response.use(
       // A failed logout must not trigger another refresh and logout loop.
       originalRequest.url?.includes('/auth/logout') ||
       originalRequest.url?.includes('/auth/login') ||
+      originalRequest.url?.endsWith('/auth/firebase') ||
       originalRequest.url?.includes('/auth/register') ||
       originalRequest.url?.includes('/auth/refresh') ||
       originalRequest.url?.includes('/auth/forgot-password') ||
