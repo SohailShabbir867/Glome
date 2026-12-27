@@ -15,6 +15,12 @@ export const loginBody = z.object({
   rememberMe: z.boolean().optional().default(false),
 });
 
+// Only Firebase-issued ID tokens are exchanged for a store session.
+export const firebaseBody = z.object({
+  idToken: z.string().min(100).max(16384),
+  rememberMe: z.boolean().optional().default(false),
+});
+
 export const forgotBody = z.object({ email });
 
 export const resetBody = z.object({
