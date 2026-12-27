@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector, useStore } from 'react-redux';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster, toast } from 'sonner';
 import { bootstrapSession, selectOriginalUser } from '@/features/auth/authSlice';
 import { replaceItems, selectCartItems } from '@/features/cart/cartSlice';
 import { get, put, post } from '@/lib/api';
-import { setCurrency } from '@/lib/format';
+import { usePublicSettings } from '@/lib/usePublicSettings';
 import { reconcileBag } from '@/features/cart/reconcileBag';
 import { ConfirmProvider } from '@/components/ui';
 
@@ -27,15 +27,7 @@ export default function RootLayout() {
   }, [dispatch]);
 
   // 2) Store currency and shipping rules.
-  useQuery({
-    queryKey: ['settings', 'public'],
-    queryFn: async () => {
-      const { data } = await get('/settings/public');
-      setCurrency(data.currency);
-      return data;
-    },
-    staleTime: 10 * 60 * 1000,
-  });
+  usePublicSettings();
 
   // 3) Jump to the top on page changes (but not when only the query string changes).
   useEffect(() => {

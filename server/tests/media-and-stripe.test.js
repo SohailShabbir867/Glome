@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import Stripe from 'stripe';
 import { startApp, stopApp, api, makeUser, loginAs, makeProduct, address, Product } from './helpers.js';
+import { orderConfirmationEmail } from '../src/services/email/templates.js';
 import { updateSettings } from '../src/services/settings.service.js';
 import { env } from '../src/config/env.js';
 import { Order } from '../src/models/Order.model.js';
@@ -130,4 +131,21 @@ test('demo checkout never publishes bank information or accepts requests for mon
   const sample = await api('/orders', { token, method: 'POST', body: { items, address, paymentMethod: 'cod' } });
   assert.equal(sample.status, 201);
   assert.equal(sample.data.isDemo, true);
+});
+
+
+// Email must not reintroduce a sample account or treat a pending Stripe order as paid.
+test('order emails show only configured payment instructions and escape bank fields', () => {
+  const order = { orderNumber: 'TEST', items: [], shippingAddress: address, payment: { method: 'bank_transfer' } };
+  const bank = { enabled: true, bankName: 'Sample & Co', accountNumber: 'TEST-ONLY', instructions: '<verify>' };
+  const render = (bankDetails) => orderConfirmationEmail({ order, name: 'Buyer', currency: 'USD', bankDetails }).html;
+  assert.match(render(bank), /Sample &amp; Co/);
+  assert.match(render(bank), /&lt;verify&gt;/);
+  assert.match(render(bank), /TEST-ONLY/);
+  assert.doesNotMatch(render({ ...bank, enabled: false }), /TEST-ONLY/);
+  order.payment.method = 'card';
+  assert.match(render(bank), /Stripe/);
+  assert.doesNotMatch(render(bank), /TEST-ONLY/);
+  order.isDemo = true;
+  assert.match(render(bank), /No payment is due/);
 });

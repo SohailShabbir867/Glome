@@ -125,11 +125,12 @@ export const login = async ({ email, password, rememberMe = false }) => {
 // Grace window for concurrent refresh requests (e.g. multiple tabs or bootstrapSession race)
 const REFRESH_GRACE_WINDOW_MS = process.env.NODE_ENV === 'test' ? 500 : 2500;
 
-// Refresh-token rotation: every refresh replaces the old token.
-// A token that is valid but unknown means it was already used, which suggests theft,
-// so every session of that account is revoked — unless it falls within the short grace window.
+// Each refresh rotates one device's session. A parallel tab may share the response
+// window without replacing the new cookie or invalidating another device.
 export const refreshSession = async (token) => {
   if (!token) throw ApiError.unauthorized('No session');
+  // Measure concurrent arrivals before MongoDB latency can skew the comparison.
+  const receivedAt = new Date();
 
   let payload;
   try {
@@ -148,45 +149,44 @@ export const refreshSession = async (token) => {
   const refreshToken = signRefreshToken(user, isRememberMe);
   const newHash = hashToken(refreshToken);
 
-  // Atomically pull the matching token hash so parallel requests don't hit race conditions or VersionError
+  // Replace one matching session atomically. A separate pull and push exposed a gap to
+  // parallel tabs and could restore tokens removed by logout or a password change.
   const rotated = await User.findOneAndUpdate(
-    { _id: user._id, 'refreshTokens.hash': hash },
-    {
-      $pull: { refreshTokens: { hash } },
-      $set: { lastLoginAt: now },
-    },
-    { returnDocument: 'after', select: '+refreshTokens' },
+    { _id: user._id, status: USER_STATUS.ACTIVE,
+      refreshTokens: { $elemMatch: { hash, expiresAt: { $gt: now } } } },
+    { $set: {
+      'refreshTokens.$': {
+        hash: newHash,
+        expiresAt: refreshExpiryDate(isRememberMe),
+        replacesHash: hash,
+        rotatedAt: receivedAt,
+      },
+      lastLoginAt: now,
+    } },
+    { returnDocument: 'after' },
   );
 
   if (rotated) {
-    const validTokens = (rotated.refreshTokens || []).filter((t) => t.expiresAt > now);
-    validTokens.push({
-      hash: newHash,
-      expiresAt: refreshExpiryDate(isRememberMe),
-      replacesHash: hash,
-      rotatedAt: now,
-    });
-    await User.updateOne(
-      { _id: user._id },
-      { $set: { refreshTokens: validTokens.slice(-MAX_SESSIONS) } },
-    );
-    return { accessToken: signAccessToken(user), refreshToken, user, rememberMe: isRememberMe };
+    return { accessToken: signAccessToken(rotated), refreshToken, user: rotated, rememberMe: isRememberMe };
   }
 
   // Token was not found in active refreshTokens. Check if it was rotated recently within the grace window
   const fresh = await User.findById(user._id).select('+refreshTokens');
-  const recentRotation = fresh?.refreshTokens?.find(
+  // Re-read account state after losing the update. Only a current session can share access.
+  if (!fresh || fresh.status !== USER_STATUS.ACTIVE) throw ApiError.unauthorized('No active session');
+  const recentRotation = fresh.refreshTokens?.find(
     (t) =>
       t.replacesHash === hash &&
       t.rotatedAt &&
-      Date.now() - new Date(t.rotatedAt).getTime() < REFRESH_GRACE_WINDOW_MS,
+      t.expiresAt > new Date() &&
+      Math.abs(receivedAt.getTime() - t.rotatedAt.getTime()) < REFRESH_GRACE_WINDOW_MS,
   );
 
   if (recentRotation) {
     // Concurrent refresh race: return fresh access token safely
     return {
-      accessToken: signAccessToken(user),
-      user,
+      accessToken: signAccessToken(fresh),
+      user: fresh,
     };
   }
 

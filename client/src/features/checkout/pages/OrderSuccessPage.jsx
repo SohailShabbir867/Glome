@@ -42,7 +42,11 @@ export default function OrderSuccessPage() {
     );
   }
 
-  const bank = data.payment?.method === 'bank_transfer';
+  // Returning from a card provider does not establish payment. Refer to the stored status.
+  const message = data.isDemo ? 'Demo order saved. No payment is due.'
+    : data.payment?.method === 'card' ? 'See your order for the current Stripe payment status.'
+    : data.payment?.method === 'bank_transfer' ? 'Use the transfer instructions shown at checkout.'
+    : 'Pay the courier on delivery.';
 
   return (
     <main id="main" className="min-h-screen bg-cream px-4 py-14">
@@ -50,7 +54,7 @@ export default function OrderSuccessPage() {
         <CheckCircle2 className="mx-auto h-14 w-14 text-success" aria-hidden />
         <h1 className="mt-4 font-serif text-4xl font-bold text-forest">Thank you for your order</h1>
         <p className="mt-2 text-ink-muted">
-          Order <strong className="text-forest">{data.orderNumber}</strong> is confirmed. We sent the details to your email.
+          Order <strong className="text-forest">{data.orderNumber}</strong> has been recorded.
         </p>
 
         <Card className="mt-8 text-left">
@@ -71,8 +75,7 @@ export default function OrderSuccessPage() {
             <span className="tabular">{money(data.total)}</span>
           </div>
           <p className="mt-4 text-sm text-ink-muted">
-            Delivering to {data.shippingAddress.fullName}, {data.shippingAddress.line1}, {data.shippingAddress.city}.{' '}
-            {bank ? 'Transfer the amount using the bank details in your email and we will ship as soon as it arrives.' : 'You pay the courier when it arrives.'}
+            {message}
           </p>
         </Card>
 

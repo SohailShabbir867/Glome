@@ -1,9 +1,14 @@
+import { usePublicSettings } from '@/lib/usePublicSettings';
+import { paymentLabels } from '@/lib/paymentLabels';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingBag as BagIcon, ArrowUp, CheckCircle2 } from 'lucide-react';
 import { post, getErrorMessage } from '@/lib/api';
 
 export default function Footer() {
+  // The footer must reflect the live checkout configuration, including demo mode.
+  const { data: settings } = usePublicSettings();
+  const methods = paymentLabels(settings);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -45,7 +50,7 @@ export default function Footer() {
                   GLOME
                 </span>
                 <span className="text-[10px] uppercase tracking-widest text-[#dce7e2] font-medium mt-0.5">
-                  Online Mall
+                  {settings?.store?.demo ? 'Demo Store' : 'Online Mall'}
                 </span>
               </div>
             </Link>
@@ -175,14 +180,19 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Payment Icons */}
-        <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#dce7e2]">
-          <span>Available payment methods</span>
-          <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-extrabold text-white/90">
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">CASH ON DELIVERY</span>
-            <span className="bg-white/10 px-2.5 py-1 rounded-lg">BANK TRANSFER</span>
+        {/* In demo mode, identify sample data instead of advertising a way to pay. */}
+        {settings?.store?.demo ? (
+          <p className="mt-10 border-t border-white/10 pt-6 text-center text-[#dce7e2] sm:text-left">
+            Demo store · Products, ratings and sales figures are examples. No payments are collected.
+          </p>
+        ) : methods.length > 0 && (
+          <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#dce7e2] sm:flex-row">
+            <span>Available payment methods</span>
+            <div className="flex flex-wrap justify-center gap-2.5 text-[10px] font-extrabold uppercase text-white/90">
+              {methods.map((method) => <span key={method} className="rounded-lg bg-white/10 px-2.5 py-1">{method}</span>)}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Bottom copyright & legal */}
         <div className="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[#dce7e2]">

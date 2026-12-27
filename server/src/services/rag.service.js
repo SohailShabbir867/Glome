@@ -5,7 +5,7 @@ import { KnowledgeChunk } from '../models/KnowledgeChunk.model.js';
 import { Product } from '../models/Product.model.js';
 import { Category } from '../models/Category.model.js';
 import { Coupon } from '../models/Coupon.model.js';
-import { getSettings } from './settings.service.js';
+import { availablePaymentMethods, getSettings } from './settings.service.js';
 import { logger } from '../utils/logger.js';
 
 let aiClient = null;
@@ -213,6 +213,10 @@ export const buildStoreDocuments = async () => {
     });
   }
 
+  // Keep the guide aligned with checkout without embedding any account information.
+  const methods = availablePaymentMethods(settings).map((method) => ({
+    cod: 'Cash on delivery', bank_transfer: 'Bank transfer', card: 'Card via Stripe',
+  })[method]);
   // 4. Shipping & Delivery policy
   docs.push({
     docKey: 'policy:shipping',
@@ -224,7 +228,7 @@ export const buildStoreDocuments = async () => {
       `- Free shipping on orders over ${formatCurrency(freeThreshold, currency)}.`,
       '- Delivery time: Orders are confirmed within 1 day and typically arrive in 3 to 6 working days across Pakistan.',
       '- Tracking: Customers receive an email with a tracking number once shipped and can track orders anytime at /track-order (even without signing in if they have their order number and email).',
-      '- Payment methods: Cash on Delivery (COD) and Bank Transfer (orders via bank transfer ship once payment is confirmed).',
+      settings.store.demo ? 'Demo store. No payment is collected.' : 'Payment methods include ' + methods.join(', ') + '.',
       '- More info: /shipping',
     ].join('\n'),
     metadata: { route: '/shipping' },

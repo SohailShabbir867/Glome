@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { get } from '@/lib/api';
+import { usePublicSettings } from '@/lib/usePublicSettings';
+import { paymentLabels } from '@/lib/paymentLabels';
 import { money } from '@/lib/format';
 
 // Help and policy pages. They share one layout; the delivery numbers come from the owner's settings,
@@ -11,7 +11,8 @@ const pages = (rules, store) => ({
     sections: [
       ['Delivery fee', `Delivery is ${rules ? money(rules.shipping.flatFee) : 'a small flat fee'}. Orders over ${rules ? money(rules.shipping.freeShippingThreshold) : 'the free-delivery amount'} ship free.`],
       ['How long it takes', 'Orders are confirmed within a day and usually arrive in 3 to 6 working days. You get an email with a tracking number when your order ships.'],
-      ['Payment', 'Pay cash on delivery, or choose bank transfer and we ship once the payment arrives.'],
+      // The same demo flag and method list govern checkout and the shipping page.
+      ['Payment', store?.demo ? 'Demo orders do not collect payment.' : paymentLabels(rules).join(' · ') || 'See available options at checkout.'],
     ],
   },
   '/returns': {
@@ -51,12 +52,12 @@ const pages = (rules, store) => ({
 
 export default function InfoPage() {
   const { pathname } = useLocation();
-  const { data } = useQuery({ queryKey: ['settings', 'public'], queryFn: async () => (await get('/settings/public')).data, staleTime: 10 * 60 * 1000 });
+  const { data } = usePublicSettings();
   const page = pages(data, data?.store)[pathname];
   if (!page) return null;
 
   return (
-    <main id="main" className="bg-cream">
+    <div className="bg-cream">
       <article className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
         <h1 className="font-serif text-5xl font-bold text-forest">{page.title}</h1>
         <div className="mt-10 space-y-8">
@@ -71,6 +72,6 @@ export default function InfoPage() {
           Still need help? <Link to="/contact" className="font-semibold text-caramel hover:underline">Contact us</Link>.
         </p>
       </article>
-    </main>
+    </div>
   );
 }

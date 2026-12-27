@@ -4,6 +4,8 @@
 
 | ID | Change | Verification |
 | --- | --- | --- |
+| AUTH-01 | Replaced the two database writes in a refresh with one atomic session replacement. Concurrent tabs are compared by request arrival time. | Verify both calls return access, a single cookie rotates, the new cookie works and a late replay is rejected. |
+| PAY-03 | The footer, help page, shopping guide and confirmation emails now reflect checkout settings. | Confirm demo disclosures on mobile and check transfer instructions with test data only. |
 | PAY-02 | The owner can label the store as a demo and keep monetary payments offline. Bank transfers require opt-in and verified details. | Check the demo label and confirm rejected card and transfer requests leave stock unchanged. |
 | ORD-01 | A retry restores each reserved line with a valid ledger entry. Only the winning request saves the address. A failed cart cleanup no longer erases a committed order. | Exercise simultaneous submissions of two products and check both inventory counts and ledger entries. |
 | ORD-02 | Added merged quantity and retry key limits. Payment and status changes recheck concurrent updates. | Verify an oversized retry key, repeated lines and a late payment on a cancelled order. |

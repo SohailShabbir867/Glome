@@ -65,8 +65,21 @@ export const verificationEmail = ({ name, verifyUrl }) => ({
   }),
 });
 
-export const orderConfirmationEmail = ({ order, name, currency }) => ({
-  subject: `Order ${order.orderNumber} confirmed`,
+// Always HTML-escape account fields. A card order can still be awaiting a signed payment event.
+const orderPaymentText = (order, bank) => {
+  if (order.isDemo) return 'Demo order. No payment is due.';
+  if (order.payment.method === 'cod') return 'Cash on delivery';
+  if (order.payment.method === 'card') return 'Card via Stripe. Check your order page for payment status.';
+  if (order.payment.method !== 'bank_transfer' || !bank?.enabled) return 'Contact the shop for payment instructions.';
+  return [
+    'Bank transfer', bank.bankName, bank.accountTitle,
+    bank.accountNumber && 'Account number ' + bank.accountNumber,
+    bank.iban && 'IBAN ' + bank.iban, bank.instructions,
+  ].filter(Boolean).map(escapeHtml).join('<br>');
+};
+
+export const orderConfirmationEmail = ({ order, name, currency, bankDetails }) => ({
+  subject: 'Order ' + order.orderNumber + ' received',
   html: layout({
     preheader: `We received your order ${order.orderNumber}.`,
     content: [
@@ -79,15 +92,7 @@ export const orderConfirmationEmail = ({ order, name, currency }) => ({
       paragraph(
         `<strong>Delivering to</strong><br>${escapeHtml(order.shippingAddress.fullName)}<br>${escapeHtml(order.shippingAddress.line1)}, ${escapeHtml(order.shippingAddress.city)}`,
       ),
-      paragraph(
-        `<strong>Payment</strong><br>${
-          order.payment.method === 'cod'
-            ? 'Cash on delivery'
-            : order.payment.method === 'bank_transfer'
-            ? 'Bank Transfer<br><br><strong>Bank Details for Transfer:</strong><br>Bank: Meezan Bank Ltd<br>Title: Glome Luxury Footwear<br>Account #: 02010108849201<br>IBAN: PK64MEZN0002010108849201<br>Please mention your Order Number as payment reference.'
-            : escapeHtml(order.payment.method)
-        }`,
-      ),
+      paragraph('<strong>Payment</strong><br>' + orderPaymentText(order, bankDetails)),
       button('View your order', appLink(`/account/orders/${order._id}`)),
     ].join(''),
   }),

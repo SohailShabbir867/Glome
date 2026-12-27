@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { sendMail } from './mailer.js';
 import { appLink } from './layout.js';
 import * as tpl from './templates.js';
-import { getSettings } from '../settings.service.js';
+import { availablePaymentMethods, getSettings } from '../settings.service.js';
 
 // ---- Unsubscribe links ------------------------------------------------
 // Customers: "u.<userId>.<signature>" (no extra storage needed, cannot be forged).
@@ -49,12 +49,15 @@ export const sendVerificationEmail = async (user, verifyUrl) => {
   await sendMail({ to: user.email, ...mail, type: 'email_verification', user: user._id });
 };
 
-export const sendOrderConfirmation = async (order, user) => {
-  const settings = await getSettings();
-  if (!settings.automation.orderEmails) return;
+export const sendOrderConfirmation = async (order, user, checkoutSettings) => {
+  // Never email disabled transfer details or issue payment requests for sample orders.
+  const settings = checkoutSettings || await getSettings();
+  if (order.isDemo || !settings.automation.orderEmails) return;
+  const bank = order.payment.method === 'bank_transfer' && availablePaymentMethods(settings).includes('bank_transfer');
   const mail = tpl.orderConfirmationEmail({
     order,
     name: user.name,
+    bankDetails: bank ? settings.bankDetails : null,
     currency: settings.store.currency,
   });
   await sendMail({ to: user.email, ...mail, type: 'order_confirmation', user: user._id });

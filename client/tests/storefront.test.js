@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { galleryFor, bagLink, filteredOption, firstOption, matchVariant, productLink, selectedPrice, storeProduct } from '../src/features/shop/utils/storeProduct.js';
+import { paymentLabels } from '../src/lib/paymentLabels.js';
 import { estimateBag } from '../src/features/cart/estimateBag.js';
 import { reconcileBag } from '../src/features/cart/reconcileBag.js';
 
@@ -98,4 +99,13 @@ test('selecting a colour changes card, detail and bag images without mixing colo
   assert.deepEqual(galleryFor(sample, 'Other'), ['detail']);
   const bag = reducer(undefined, addToCart({ product: sample, selectedColor: 'Forest', selectedSize: '41' }));
   assert.equal(bag.items[0].image, 'green-sm');
+});
+
+// Marketing surfaces must never imply that a shopper can pay a demo store.
+test('footer and shipping labels follow the payment methods returned by checkout', () => {
+  const paymentMethods = ['cod', 'card', 'bank_transfer'];
+  assert.deepEqual(paymentLabels(), []);
+  assert.deepEqual(paymentLabels({ store: { demo: true }, paymentMethods }), []);
+  assert.deepEqual(paymentLabels({ paymentMethods: ['cod'] }), ['Cash on delivery']);
+  assert.deepEqual(paymentLabels({ paymentMethods }), ['Cash on delivery', 'Card via Stripe', 'Bank transfer']);
 });

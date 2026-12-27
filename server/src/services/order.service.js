@@ -367,7 +367,8 @@ export const placeOrder = async (user, body) => {
       link: `/admin/orders?open=${order._id}`,
     });
     // Sample orders must never send real payment or dispatch instructions.
-    if (!order.isDemo) sendOrderConfirmation(order, user).catch((e) => logger.warn('Order email failed', e.message));
+    // Use the same payment settings the shopper saw when the order was placed.
+    if (!order.isDemo) sendOrderConfirmation(order, user, quote.settings).catch((e) => logger.warn('Order email failed', e.message));
 
     return sanitizeCustomerOrder(order);
   } catch (err) {

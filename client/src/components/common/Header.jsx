@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { usePublicSettings } from '@/lib/usePublicSettings';
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -46,10 +46,7 @@ export default function Header({ chatOpen, onChat }) {
   const user = useSelector(selectCurrentUser);
   const cartCount = useSelector(selectCartCount);
   // Reuse the storefront settings cache so the demo label follows the owner's choice.
-  const { data: settings } = useQuery({
-    // RootLayout owns the request and sets the currency before publishing its result.
-    queryKey: ['settings', 'public'], enabled: false,
-  });
+  const { data: settings } = usePublicSettings();
   const { count: wishlistCount } = useWishlist();
 
   // Close menus on route navigation

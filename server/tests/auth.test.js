@@ -117,6 +117,12 @@ test('parallel refresh calls within grace window succeed without triggering reus
   assert.equal(res2.status, 200);
   assert.ok(res1.data.accessToken);
   assert.ok(res2.data.accessToken);
+
+  // Only the winning request writes a cookie, which must remain usable after both finish.
+  const replacements = [cookieOf(res1), cookieOf(res2)].filter(Boolean);
+  assert.equal(replacements.length, 1);
+  const next = await api('/auth/refresh', { method: 'POST', cookie: replacements[0] });
+  assert.equal(next.status, 200);
 });
 
 test('logout revokes the refresh token', async () => {
