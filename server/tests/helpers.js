@@ -3,6 +3,9 @@
 process.env.NODE_ENV = 'test';
 // Isolate payment state even when local development has live credentials.
 process.env.STRIPE_MODE = 'off';
+// Tests never enable live Firebase providers from a developer's environment file.
+process.env.FIREBASE_GOOGLE_ENABLED = 'false';
+process.env.FIREBASE_APPLE_ENABLED = 'false';
 process.env.CRON_ENABLED = 'false';
 process.env.MONGO_URI = process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27017/glome_test';
 process.env.CLIENT_URL ||= 'http://localhost:5173';
