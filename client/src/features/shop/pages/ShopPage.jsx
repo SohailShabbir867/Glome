@@ -197,7 +197,7 @@ export default function ShopPage() {
   ].filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-[#faf7f2]">
+    <div className="min-h-dvh bg-[#faf7f2]">
       {/* 1. Shop Hero Banner */}
       <ShopBanner
         activeCategoryName={activeCategoryObj?.label}
@@ -274,12 +274,12 @@ export default function ShopPage() {
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-[#f8f9fa] px-3.5 py-2 text-xs font-bold text-[#14211d] hover:bg-gray-100 transition-colors"
+                  className="lg:hidden inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-200 bg-[#f8f9fa] px-3.5 py-2 text-xs font-bold text-[#14211d] hover:bg-gray-100 transition-colors cursor-pointer"
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-[#0b3b2c]" />
+                  <SlidersHorizontal className="h-4 w-4 text-[#0b3b2c]" aria-hidden="true" />
                   <span>Filters</span>
                   {active.length > 0 && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] text-white">
+                    <span className="tabular flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] text-white">
                       {active.length}
                     </span>
                   )}
@@ -295,18 +295,18 @@ export default function ShopPage() {
                       setCurrentPage(1);
                     }}
                     aria-label="Search in collection" placeholder="Search"
-                    className="w-full rounded-xl border border-gray-200 bg-[#f8f9fa] py-2 pl-3.5 pr-8 text-xs text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none transition-all"
+                    className="w-full min-h-11 lg:min-h-0 rounded-xl border border-gray-200 bg-[#f8f9fa] py-2 pl-3.5 pr-9 text-base sm:text-xs text-[#14211d] placeholder-gray-400 focus:border-[#0b3b2c] focus:bg-white focus:outline-none transition-all"
                   />
                   {searchKeyword ? (
                     <button
                       type="button"
                       onClick={clearSearch} aria-label="Clear search"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 grid size-8 place-items-center text-gray-400 hover:text-gray-600 cursor-pointer"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   ) : (
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
+                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 pointer-events-none" aria-hidden="true" />
                   )}
                 </div>
               </div>
@@ -325,7 +325,7 @@ export default function ShopPage() {
                   <select
                     value={sortBy} aria-label="Sort products"
                     onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
-                    className="rounded-xl border border-gray-200 bg-[#f8f9fa] py-2 px-3 text-xs font-semibold text-[#14211d] focus:border-[#0b3b2c] focus:outline-none cursor-pointer"
+                    className="min-h-11 lg:min-h-0 rounded-xl border border-gray-200 bg-[#f8f9fa] py-2 px-3 text-base sm:text-xs font-semibold text-[#14211d] focus:border-[#0b3b2c] focus:outline-none cursor-pointer"
                   >
                     <option value="popular">Popular</option>
                     <option value="newest">Newest Drops</option>
@@ -441,25 +441,26 @@ export default function ShopPage() {
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="pt-8 flex items-center justify-center gap-2">
+              <nav aria-label="Catalog pagination" className="pt-8 flex items-center justify-center gap-2">
                 <button
                   type="button"
                   disabled={currentPage === 1}
                   onClick={() => handlePageChange(currentPage - 1)}
                   aria-label="Previous page"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:border-[#0b3b2c] hover:text-[#0b3b2c] disabled:opacity-40 disabled:hover:border-gray-200 disabled:cursor-not-allowed transition-colors"
+                  className="flex size-11 sm:size-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:border-[#0b3b2c] hover:text-[#0b3b2c] disabled:opacity-40 disabled:hover:border-gray-200 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
 
                 {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => Math.max(1, Math.min(currentPage - 2, totalPages - 4)) + i).map((pageNum) => (
                   <button
                     key={pageNum}
                     type="button"
+                    aria-current={currentPage === pageNum ? 'page' : undefined}
                     onClick={() => handlePageChange(pageNum)}
-                    className={`h-10 w-10 rounded-xl text-xs font-bold transition-all ${
+                    className={`tabular size-11 sm:size-10 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       currentPage === pageNum
-                        ? 'bg-[#0b3b2c] text-white shadow-sm scale-105'
+                        ? 'bg-[#0b3b2c] text-white shadow-sm'
                         : 'border border-gray-200 bg-white text-[#14211d] hover:border-gray-400'
                     }`}
                   >
@@ -472,11 +473,11 @@ export default function ShopPage() {
                   disabled={currentPage === totalPages}
                   onClick={() => handlePageChange(currentPage + 1)}
                   aria-label="Next page"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:border-[#0b3b2c] hover:text-[#0b3b2c] disabled:opacity-40 disabled:hover:border-gray-200 disabled:cursor-not-allowed transition-colors"
+                  className="flex size-11 sm:size-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:border-[#0b3b2c] hover:text-[#0b3b2c] disabled:opacity-40 disabled:hover:border-gray-200 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </div>
+              </nav>
             )}
           </div>
         </div>

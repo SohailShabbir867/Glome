@@ -87,9 +87,11 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
             type="button"
             onClick={handleToggleWishlist}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer"
+            aria-pressed={isWishlisted}
+            className="absolute top-2 right-2 z-10 flex size-9 sm:size-8 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer"
           >
             <Heart
+              aria-hidden="true"
               className={`h-4 w-4 transition-colors ${
                 isWishlisted
                   ? 'fill-rose-500 text-rose-500'
@@ -162,14 +164,14 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
 
       {/* Price & Add to Cart Action */}
       <div className="pt-3 border-t border-gray-100/80 mt-3 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-xs font-bold text-forest sm:text-sm">
+        <div className="tabular flex min-w-0 flex-wrap items-baseline gap-x-1 text-xs font-bold text-forest sm:text-sm">
           {money(selectedPrice(product, option))}
           {product.originalPrice != null && <del className="text-[11px] font-normal text-ink-muted">{money(option?.priceOverride ?? product.originalPrice)}</del>}
         </div>
         {handleQuickAction && (
           <button type="button" onClick={preview} aria-label={'Choose options for ' + product.name}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-forest text-white hover:bg-forest-2 disabled:bg-stone-300 sm:w-auto sm:gap-2 sm:px-4">
-            <ShoppingBag size={16} /><span className="hidden text-xs font-semibold sm:inline">{available ? 'Add' : 'Options'}</span>
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-forest text-white hover:bg-forest-2 disabled:bg-stone-300 cursor-pointer sm:w-auto sm:gap-2 sm:px-4">
+            <ShoppingBag size={16} aria-hidden="true" /><span className="hidden text-xs font-semibold sm:inline">{available ? 'Add' : 'Options'}</span>
           </button>
         )}
       </div>

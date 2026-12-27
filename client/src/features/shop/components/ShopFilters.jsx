@@ -229,8 +229,10 @@ export default function ShopFilters({
                 key={col.name}
                 type="button"
                 onClick={() => handleColorSelect(col.name)}
+                aria-label={`Filter by color ${col.name}`}
+                aria-pressed={isSelected}
                 title={col.name}
-                className={`group relative flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110 cursor-pointer ${
+                className={`group relative flex size-9 sm:size-7 items-center justify-center rounded-full transition-transform hover:scale-110 cursor-pointer ${
                   isSelected ? 'ring-2 ring-[#0b3b2c] ring-offset-2' : ''
                 }`}
               >

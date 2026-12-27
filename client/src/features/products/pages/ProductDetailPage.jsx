@@ -209,11 +209,11 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf7f2] pb-28 sm:pb-16">
+    <div className="min-h-dvh bg-[#faf7f2] pb-28 sm:pb-16">
       {/* 1. Breadcrumbs */}
       <div className="border-b border-gray-200/80 bg-white shadow-2xs">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3.5">
-          <nav className="flex items-center gap-1.5 text-xs text-[#708077] overflow-x-auto whitespace-nowrap">
+          <nav aria-label="Breadcrumb" className="no-scrollbar flex items-center gap-1.5 text-xs text-[#708077] overflow-x-auto whitespace-nowrap">
             <Link to="/" className="hover:text-[#0b3b2c] transition-colors">
               Home
             </Link>
@@ -586,12 +586,12 @@ export default function ProductDetailPage() {
       )}
 
       {/* Hide the sticky action outside the product section. */}
-      {showBar && <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 px-4 py-3 shadow-[0_-4px_25px_rgba(0,0,0,0.1)] flex items-center justify-between gap-3">
+      {showBar && <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 px-4 pt-3 pb-safe shadow-[0_-4px_25px_rgba(0,0,0,0.1)] flex items-center justify-between gap-3">
         <div className="flex flex-col min-w-0">
           <span className="text-[10px] uppercase font-bold tracking-wider text-[#708077] truncate">
             {selectedSize} • {selectedColor}
           </span>
-          <div className="flex items-baseline gap-1.5">
+          <div className="tabular flex items-baseline gap-1.5">
             <span className="text-base font-extrabold text-[#0b3b2c]">
               {money(price * quantity)}
             </span>
@@ -607,7 +607,7 @@ export default function ProductDetailPage() {
           type="button"
           disabled={!isSelectedInStock}
           onClick={handleAddToCart}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-full py-3 px-5 text-xs font-bold text-white shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer ${
+          className={`flex-1 min-h-11 flex items-center justify-center gap-2 rounded-full py-3 px-5 text-xs font-bold text-white shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer ${
             justAdded ? 'bg-emerald-600' : !isSelectedInStock ? 'bg-gray-400' : 'bg-[#0b3b2c] active:bg-[#124e3b]'
           }`}
         >
