@@ -42,7 +42,8 @@ export default function CheckoutPage() {
     currency: 'USD',
     shipping: { flatFee: 5, freeShippingThreshold: 75 },
     taxRate: 0,
-    paymentMethods: ['cod', 'bank_transfer'],
+    // Until settings arrive, never show bank details or a card option.
+    paymentMethods: ['cod'],
     bankDetails: null,
   });
 
@@ -72,7 +73,8 @@ export default function CheckoutPage() {
     customerNote: '',
   });
 
-  // Payment Options: 'cod' | 'bank_transfer'
+  // Use the server's demo flag for every payment instruction and confirmation.
+  const demo = settings.store?.demo;
   const [paymentMethod, setPaymentMethod] = useState('cod');
 
   // UI state
@@ -390,17 +392,24 @@ export default function CheckoutPage() {
                 GLOME
               </span>
               <span className="text-[8px] uppercase tracking-[0.24em] text-[#708077] font-bold">
-                Official Checkout
+                {demo ? 'Demo Checkout' : 'Checkout'}
               </span>
             </div>
           </Link>
 
           <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-full px-3 py-1">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-            <span className="font-semibold">Verified Checkout</span>
+            <span className="font-semibold">{demo ? 'Preview' : 'Checkout'}</span>
           </div>
         </div>
       </div>
+
+      {/* Make it clear before any information is entered that the order is for testing. */}
+      {demo && (
+        <p role="status" className="bg-forest px-4 py-3 text-center text-sm text-white">
+          Demo store · Use sample contact details. Orders are saved for testing. No payment is collected.
+        </p>
+      )}
 
       {/* Staff Account Restriction Alert Card */}
       {isStaff && (
@@ -624,7 +633,7 @@ export default function CheckoutPage() {
                     3. Payment Selection
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Transparent, secure payment verified directly with store dispatch.
+                    {demo ? 'Try the checkout without paying.' : 'Choose how you would like to pay.'}
                   </p>
                 </div>
                 <ShieldCheck className="h-6 w-6 text-[#0b3b2c]" />
@@ -634,7 +643,7 @@ export default function CheckoutPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('cod')}
+                  aria-pressed={paymentMethod === 'cod'} onClick={() => setPaymentMethod('cod')}
                   className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-3 cursor-pointer ${
                     paymentMethod === 'cod'
                       ? 'border-[#0b3b2c] bg-[#0b3b2c]/5 text-[#0b3b2c] font-bold shadow-2xs'
@@ -643,15 +652,17 @@ export default function CheckoutPage() {
                 >
                   <Truck className="h-5 w-5 shrink-0 mt-0.5 text-[#0b3b2c]" />
                   <div>
-                    <span className="text-xs font-bold block text-gray-900">Cash on Delivery (COD)</span>
+                    <span className="text-xs font-bold block text-gray-900">{demo ? 'Demo order' : 'Cash on delivery'}</span>
                     <span className="text-[11px] font-normal text-gray-500 block mt-0.5">
-                      Pay the courier when your parcel arrives.
+                      {demo ? 'No payment required.' : 'Pay the courier when your parcel arrives.'}
                     </span>
                   </div>
                 </button>
 
+                {/* Never offer a transfer when bank information is missing or disabled. */}
+                {settings.paymentMethods?.includes('bank_transfer') && (
                 <button
-                  type="button"
+                  type="button" aria-pressed={paymentMethod === 'bank_transfer'}
                   onClick={() => setPaymentMethod('bank_transfer')}
                   className={`p-4 rounded-2xl border-2 text-left transition-all flex items-start gap-3 cursor-pointer ${
                     paymentMethod === 'bank_transfer'
@@ -667,6 +678,7 @@ export default function CheckoutPage() {
                     </span>
                   </div>
                 </button>
+                )}
                 {settings.paymentMethods?.includes('card') && (
                   <button type="button" aria-pressed={paymentMethod === 'card'} onClick={() => setPaymentMethod('card')}
                     className="flex items-start gap-3 rounded-2xl border-2 border-gray-200 p-4 text-left text-forest aria-pressed:border-forest aria-pressed:bg-forest/5 sm:col-span-2">
@@ -678,7 +690,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* Payment Details */}
-              {paymentMethod === 'cod' && (
+              {!demo && paymentMethod === 'cod' && (
                 <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 space-y-1">
                   <p className="font-bold">Cash on delivery</p>
                   <p className="text-emerald-800">
@@ -856,7 +868,7 @@ export default function CheckoutPage() {
                 ) : (
                   <>
                     <Lock className="h-4 w-4" />
-                    <span>{paymentMethod === 'card' ? 'Continue to Stripe' : 'Confirm Order'}{quote ? ` · ${formatPrice(quote.total)}` : ''}</span>
+                    <span>{demo ? 'Place demo order' : paymentMethod === 'card' ? 'Continue to Stripe' : 'Confirm Order'}{quote ? ` · ${formatPrice(quote.total)}` : ''}</span>
                   </>
                 )}
               </button>
@@ -887,9 +899,9 @@ export default function CheckoutPage() {
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
-                <h3 className="font-serif text-2xl font-bold text-gray-900">Order Confirmed!</h3>
+                <h3 className="font-serif text-2xl font-bold text-gray-900">{confirmedOrderData.isDemo ? 'Demo order saved' : 'Order confirmed'}</h3>
                 <p className="text-xs text-gray-600">
-                  Thank you for shopping with Glome. Your order has been placed successfully and assigned to our sales team for fast dispatch.
+                  {confirmedOrderData.isDemo ? 'Your test order is saved in your account. No payment is due.' : 'Thank you for shopping with Glome. You can track this order in your account.'}
                 </p>
                 <div className="inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-1.5 border border-gray-200">
                   <span className="text-xs font-mono font-bold text-[#0b3b2c]">
@@ -914,7 +926,7 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-gray-600">
                   <span>Payment Method</span>
                   <span className="font-semibold text-gray-900">
-                    {confirmedOrderData.payment?.method === 'bank_transfer'
+                    {confirmedOrderData.isDemo ? 'Demo' : confirmedOrderData.payment?.method === 'bank_transfer'
                       ? 'Direct Bank Transfer'
                       : 'Cash on Delivery'}
                   </span>

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import Stripe from 'stripe';
 import { startApp, stopApp, api, makeUser, loginAs, makeProduct, address, Product } from './helpers.js';
+import { updateSettings } from '../src/services/settings.service.js';
 import { env } from '../src/config/env.js';
 import { Order } from '../src/models/Order.model.js';
 import { storeImage, photoFor } from '../src/services/media.service.js';
@@ -101,4 +102,32 @@ test('duplicate expirations restore inventory once and do not revive a paid chec
   assert.equal(order.status, 'cancelled');
   assert.equal(order.payment.status, 'failed');
   assert.equal((await Product.findById(product.id)).variants[0].stock, 10);
+});
+
+
+// A demo flag takes precedence over credentials and over previously configured bank details.
+test('demo checkout never publishes bank information or accepts requests for money', async (t) => {
+  const before = await api('/settings/public');
+  assert.deepEqual(before.data.paymentMethods, ['cod', 'card']);
+  assert.equal(before.data.bankDetails, null);
+  await assert.rejects(updateSettings({ bankDetails: { enabled: true } }), /verified bank/);
+  const token = await loginAs(await makeUser());
+  const product = await makeProduct();
+  const items = [{ productId: product.id, variantId: product.variants[0].id, quantity: 1 }];
+  t.after(() => updateSettings({ store: { demo: false }, bankDetails: { enabled: false } }));
+  await updateSettings({ store: { demo: true }, bankDetails: {
+    enabled: true, bankName: 'Example Bank', accountTitle: 'Demo', accountNumber: 'TEST-ONLY',
+  } });
+  const settings = await api('/settings/public');
+  assert.equal(settings.data.store.demo, true);
+  assert.deepEqual(settings.data.paymentMethods, ['cod']);
+  assert.equal(settings.data.bankDetails, null);
+  for (const paymentMethod of ['bank_transfer', 'card']) {
+    const response = await api('/orders', { token, method: 'POST', body: { items, address, paymentMethod } });
+    assert.equal(response.status, 400);
+  }
+  assert.equal((await Product.findById(product.id)).variants[0].stock, 10);
+  const sample = await api('/orders', { token, method: 'POST', body: { items, address, paymentMethod: 'cod' } });
+  assert.equal(sample.status, 201);
+  assert.equal(sample.data.isDemo, true);
 });

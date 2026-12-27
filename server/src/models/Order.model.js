@@ -48,6 +48,8 @@ const historySchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
   {
+    // Preserve demo provenance if the owner later turns on live sales.
+    isDemo: { type: Boolean, default: false },
     orderNumber: { type: String, unique: true },
     idempotencyKey: { type: String },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

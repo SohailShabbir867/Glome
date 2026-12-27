@@ -111,12 +111,27 @@ else
   npm install --no-audit --no-fund --loglevel=error
 fi
 
-say "Building frontend client"
-npm run build -w client
-
+# Allow a prebuilt public client to keep Vite off low-memory servers.
+# The commit identifies the archive. The caller supplies its checksum independently.
 release="$WEB_ROOT/releases/$(date +%Y%m%d-%H%M%S)-${SHA:0:7}"
-mkdir -p "$release" || die "Cannot write to $WEB_ROOT. Run: sudo bash deploy/setup-server.sh"
-cp -a "$ROOT/client/dist/." "$release/"
+if [ -n "${GLOME_CLIENT_SHA256:-}" ]; then
+  archive="$STATE_DIR/client-$SHA.tgz"
+  [[ "$GLOME_CLIENT_SHA256" =~ ^[0-9a-f]{64}$ ]] || die "Invalid client digest."
+  [ -f "$archive" ] || die "Missing client archive for $SHA."
+  say "Verifying prebuilt frontend client"
+  printf '%s  %s\n' "$GLOME_CLIENT_SHA256" "$archive" | sha256sum --check --status || die "Client checksum mismatch."
+  # Only regular public files and directories belong in a static frontend release.
+  tar -tzf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {exit 1}' || die "Unsafe client path."
+  tar -tvzf "$archive" | awk '!/^[-d]/ {exit 1}' || die "Unsupported client archive entry."
+  mkdir "$release"
+  tar --no-same-owner --no-same-permissions -xzf "$archive" -C "$release"
+  [ -s "$release/index.html" ] && [ -d "$release/assets" ] || die "Client output is incomplete."
+else
+  say "Building frontend client"
+  npm run build -w client
+  mkdir -p "$release" || die "Cannot write to $WEB_ROOT. Run: sudo bash deploy/setup-server.sh"
+  cp -a "$ROOT/client/dist/." "$release/"
+fi
 
 # Keep fingerprinted static assets from previous release so open client tabs don't fail
 if [ -d "$WEB_ROOT/current/assets" ]; then

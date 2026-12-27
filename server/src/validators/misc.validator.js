@@ -99,6 +99,8 @@ export const logQuery = z.object({
 export const settingsBody = z.object({
   store: z
     .object({
+      // Only the owner settings endpoint can switch demo mode.
+      demo: z.boolean(),
       name: z.string().trim().min(1).max(60),
       email: email,
       phone: z.string().trim().max(30),
@@ -117,6 +119,8 @@ export const settingsBody = z.object({
   taxRate: z.coerce.number().min(0).max(40).optional(),
   bankDetails: z
     .object({
+      // Changing bank details alone must not publish them.
+      enabled: z.boolean(),
       bankName: z.string().trim().max(100),
       accountTitle: z.string().trim().max(100),
       accountNumber: z.string().trim().max(50),

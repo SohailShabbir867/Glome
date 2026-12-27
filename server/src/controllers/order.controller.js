@@ -4,7 +4,6 @@ import { sendSuccess } from '../utils/apiResponse.js';
 import * as orders from '../services/order.service.js';
 import * as coupons from '../services/coupon.service.js';
 import { audit } from '../services/audit.service.js';
-import { User } from '../models/User.model.js';
 
 // ---- Customer ------------------------------------------------------------------------
 export const quote = asyncHandler(async (req, res) => {
@@ -28,12 +27,7 @@ export const placeOrder = asyncHandler(async (req, res) => {
   const idempotencyKey = req.headers['idempotency-key'] || body.idempotencyKey;
   const order = await orders.placeOrder(req.user, { ...body, idempotencyKey });
 
-  if (body.saveAddress && body.address) {
-    await User.updateOne(
-      { _id: req.user._id },
-      { $push: { addresses: { ...body.address, isDefault: req.user.addresses.length === 0 } } },
-    );
-  }
+  // The order service saves the address only on the winning request.
   return sendSuccess(res, { statusCode: 201, message: 'Order placed', data: order });
 });
 

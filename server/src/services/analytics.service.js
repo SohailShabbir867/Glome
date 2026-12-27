@@ -34,7 +34,8 @@ const pct = (current, previous) => {
   return round2(((current - previous) / previous) * 100);
 };
 
-const sold = (from, to) => ({ status: { $in: REVENUE_STATUSES }, createdAt: { $gte: from, $lt: to } });
+// Sample purchases must not increase the revenue or conversion figures after launch.
+const sold = (from, to) => ({ isDemo: { $ne: true }, status: { $in: REVENUE_STATUSES }, createdAt: { $gte: from, $lt: to } });
 
 const totalsFor = async (from, to) => {
   const [row] = await Order.aggregate([
@@ -208,7 +209,7 @@ export const getCustomerInsights = async (range) => {
   const [newVsReturning, topCustomers, totals] = await Promise.all([
     Order.aggregate([
       { $match: sold(start, end) },
-      { $lookup: { from: 'orders', let: { u: '$user', d: '$createdAt' }, pipeline: [{ $match: { $expr: { $and: [{ $eq: ['$user', '$$u'] }, { $lt: ['$createdAt', '$$d'] }, { $in: ['$status', REVENUE_STATUSES] }] } } }, { $limit: 1 }], as: 'earlier' } },
+      { $lookup: { from: 'orders', let: { u: '$user', d: '$createdAt' }, pipeline: [{ $match: { $expr: { $and: [{ $eq: ['$user', '$u'] }, { $ne: ['$isDemo', true] }, { $lt: ['$createdAt', '$d'] }, { $in: ['$status', REVENUE_STATUSES] }] } } }, { $limit: 1 }], as: 'earlier' } },
       { $group: { _id: { $cond: [{ $gt: [{ $size: '$earlier' }, 0] }, 'returning', 'new'] }, orders: { $sum: 1 }, revenue: { $sum: '$total' } } },
     ]),
     User.find({ role: ROLES.CUSTOMER, 'stats.orderCount': { $gt: 0 } })

@@ -9,7 +9,7 @@ import SmoothScrollProvider from '@/components/motion/SmoothScrollProvider';
 
 // Customer storefront layout with smooth scrolling, subtle page transitions, and AI Concierge
 export default function StoreLayout() {
-  // The mobile header opens the same chat as the desktop launcher.
+  // Keep the same conversation across desktop and mobile navigation.
   const [chatOpen, setChatOpen] = useState(false);
   const location = useLocation();
   const prefersReduced = useReducedMotion();

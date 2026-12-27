@@ -7,7 +7,14 @@ import { Exchange } from '../src/models/Exchange.model.js';
 import { updateExchange } from '../src/services/community.service.js';
 import { Order } from '../src/models/Order.model.js';
 
-before(startApp);
+import { updateSettings } from '../src/services/settings.service.js';
+import { StockMovement } from '../src/models/StockMovement.model.js';
+
+// Bank-transfer tests must supply their own isolated, explicitly enabled fixture.
+before(async () => {
+  await startApp();
+  await updateSettings({ bankDetails: { enabled: true, bankName: 'Example Bank', accountTitle: 'Test shop', accountNumber: 'TEST-ONLY' } });
+});
 after(stopApp);
 
 const line = (product, variantIndex = 0, quantity = 1) => ({
@@ -779,3 +786,48 @@ test('order placement enforces cap on open unpaid orders (SRV-009)', async () =>
 
 
 
+
+
+// Force simultaneous requests past the initial lookup, so the unique-index collision is exercised.
+test('racing two-line checkouts restore every losing reservation and save the address once', async (t) => {
+  const buyer = await makeUser();
+  const token = await loginAs(buyer);
+  const first = await makeProduct();
+  const second = await makeProduct();
+  const body = { items: [line(first), line(second)], address, idempotencyKey: 'racing-order-key', saveAddress: true };
+  const original = Order.create.bind(Order);
+  let unblock;
+  const waiting = new Promise((resolve) => { unblock = resolve; });
+  const timer = setTimeout(unblock, 5000);
+  t.after(() => clearTimeout(timer));
+  let arrivals = 0;
+  t.mock.method(Order, 'create', async (...args) => {
+    if (++arrivals === 2) unblock();
+    await waiting;
+    return original(...args);
+  });
+  const place = () => api('/orders', { token, method: 'POST', body });
+  const [a, b] = await Promise.all([place(), place()]);
+  assert.equal(arrivals, 2);
+  assert.equal(a.status, 201);
+  assert.equal(b.status, 201);
+  assert.equal(a.data._id, b.data._id);
+  assert.equal((await place()).data._id, a.data._id);
+  assert.equal((await User.findById(buyer._id)).addresses.length, 1);
+  for (const product of [first, second]) {
+    assert.equal(await stockOf(product), 9);
+    assert.equal(await StockMovement.countDocuments({ product: product._id, reason: 'cancellation' }), 1);
+  }
+});
+
+// Validate the merged cart and the HTTP retry key before decrementing stock.
+test('duplicate lines cannot evade the per-option limit and oversized retry keys fail closed', async () => {
+  const token = await loginAs(await makeUser());
+  const product = await makeProduct({ variants: [{ sku: 'MAX-CHECK', size: '42', color: { name: 'Black' }, stock: 80 }] });
+  const result = await api('/orders', { token, method: 'POST', body: { items: [line(product, 0, 20), line(product)], address } });
+  assert.equal(result.status, 400);
+  const retry = await api('/orders', { token, method: 'POST', body: { items: [line(product)], address },
+    headers: { 'Idempotency-Key': 'a'.repeat(101) } });
+  assert.equal(retry.status, 400);
+  assert.equal(await stockOf(product), 80);
+});

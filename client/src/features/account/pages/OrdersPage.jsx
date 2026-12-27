@@ -31,7 +31,7 @@ export default function OrdersPage() {
               <Card>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-forest">{o.orderNumber}</p>
+                    <p className="font-semibold text-forest">{/* Preserve the demo label after switching to live sales. */}{o.isDemo && 'Demo · '}{o.orderNumber}</p>
                     <p className="text-sm text-ink-muted">Placed {dateLong(o.createdAt)}</p>
                   </div>
                   <div className="flex items-center gap-3">

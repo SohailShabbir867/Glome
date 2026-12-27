@@ -5,6 +5,8 @@ const settingSchema = new mongoose.Schema(
   {
     key: { type: String, default: 'store', unique: true },
     store: {
+      // Owner-controlled preview mode keeps the sample catalog separate from live payments.
+      demo: { type: Boolean, default: false },
       name: { type: String, default: 'Glome' },
       email: { type: String, default: 'support@glome.local' },
       phone: { type: String, default: '+92 300 0000000' },
@@ -17,11 +19,13 @@ const settingSchema = new mongoose.Schema(
     },
     taxRate: { type: Number, default: 0, min: 0, max: 40 }, // percent
     bankDetails: {
-      bankName: { type: String, default: 'Meezan Bank Ltd' },
-      accountTitle: { type: String, default: 'Glome Luxury Footwear' },
-      accountNumber: { type: String, default: '02010108849201' },
-      iban: { type: String, default: 'PK64MEZN0002010108849201' },
-      instructions: { type: String, default: 'Please transfer the order total and mention your Order # in the reference field.' },
+      // Bank transfers require the owner to explicitly publish verified details.
+      enabled: { type: Boolean, default: false },
+      bankName: String,
+      accountTitle: String,
+      accountNumber: String,
+      iban: String,
+      instructions: String,
     },
     // The owner can switch each automation on or off.
     automation: {

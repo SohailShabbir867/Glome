@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -44,6 +45,11 @@ export default function Header({ chatOpen, onChat }) {
   const dispatch = useDispatch();
   const user = useSelector(selectCurrentUser);
   const cartCount = useSelector(selectCartCount);
+  // Reuse the storefront settings cache so the demo label follows the owner's choice.
+  const { data: settings } = useQuery({
+    // RootLayout owns the request and sets the currency before publishing its result.
+    queryKey: ['settings', 'public'], enabled: false,
+  });
   const { count: wishlistCount } = useWishlist();
 
   // Close menus on route navigation
@@ -72,13 +78,13 @@ export default function Header({ chatOpen, onChat }) {
               GLOME
             </span>
             <span className="text-[9px] uppercase tracking-[0.22em] text-[#708077] font-semibold mt-0.5">
-              Online Mall
+              {settings?.store?.demo ? 'Demo Store' : 'Online Mall'}
             </span>
           </div>
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-3 xl:gap-6 shrink-0">
+        <nav className="hidden lg:flex items-center gap-2 min-[1120px]:gap-3 xl:gap-6 shrink-0">
           {NAV_ITEMS.map((item) => {
             const clothing = location.pathname === '/shop' && new URLSearchParams(location.search).get('cat') === 'clothing';
             const isActive = clothing ? item.label === 'Clothing' : location.pathname === item.href;
@@ -86,7 +92,7 @@ export default function Header({ chatOpen, onChat }) {
               <Link
                 key={item.label}
                 to={item.href}
-                className={`relative whitespace-nowrap text-sm font-medium transition-colors py-2 flex items-center gap-1.5 ${
+                className={`relative whitespace-nowrap text-[13px] min-[1120px]:text-sm font-medium transition-colors py-2 flex items-center gap-1.5 ${
                   isActive ? 'text-[#0b3b2c] font-semibold' : 'text-[#14211d] hover:text-[#0b3b2c]'
                 }`}
               >
@@ -104,7 +110,7 @@ export default function Header({ chatOpen, onChat }) {
         </nav>
 
         {/* Right Section: Search Bar, Wishlist, Cart & Account */}
-        <div className="flex items-center gap-1 sm:gap-2 xl:gap-4 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-3 shrink-0">
           {/* Search Box */}
           <form
             onSubmit={(e) => {
@@ -113,7 +119,7 @@ export default function Header({ chatOpen, onChat }) {
                 navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
               }
             }}
-            className="relative hidden md:block w-40 lg:w-28 xl:w-48"
+            className="relative hidden md:block w-40 lg:w-24 xl:w-40"
           >
             <input
               type="text"
@@ -146,10 +152,10 @@ export default function Header({ chatOpen, onChat }) {
             )}
           </Link>
 
-          {/* Phones keep support in the header so it never covers a product or checkout action. */}
+          {/* Keep the guide accessible without placing it over products or the 3D swatches. */}
           <button type="button" aria-label="Glome shopping guide" aria-expanded={chatOpen}
             onClick={() => { setMobileMenuOpen(false); onChat(); }}
-            className="grid size-9 place-items-center rounded-full text-forest sm:hidden">
+            title="Glome shopping guide" className="grid size-9 place-items-center rounded-full text-forest hover:bg-forest/5">
             <MessageCircle size={20} />
           </button>
 

@@ -311,23 +311,8 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
     latestAiReply?.suggestedPrompts?.length > 0 ? latestAiReply.suggestedPrompts : DEFAULT_STARTER_PROMPTS;
 
   return (
-    // Below the tablet breakpoint the header owns the launcher, leaving the page unobstructed.
-    <div data-lenis-prevent className={'fixed bottom-4 right-4 font-sans ' + (isOpen ? 'z-[60]' : 'hidden sm:block z-30')}>
-      {/* Floating Trigger Button */}
-      {!isOpen && (
-        <button
-          onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-2.5 p-3.5 sm:px-4 rounded-full bg-[#012D1D] text-white shadow-2xl hover:bg-[#023e28] transition-all duration-300 hover:scale-105 active:scale-95 border border-[#8E4E14]/40 cursor-pointer"
-          aria-label="Open Glome AI Shopping Guide"
-        >
-          <div className="relative">
-            <Sparkles className="w-5 h-5 text-[#FFAB69]" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full animate-pulse" />
-          </div>
-          <span className="hidden sm:inline text-xs font-medium tracking-wide pr-1">Glome AI Guide</span>
-        </button>
-      )}
-
+    // The header owns the launcher at every width, keeping product and 3D controls clear.
+    <div data-lenis-prevent className="fixed bottom-4 right-4 z-[60] font-sans">
       {/* Floating Chat Window */}
       {isOpen && (
         <div className="w-[370px] sm:w-[410px] max-w-[calc(100vw-2rem)] h-[580px] max-h-[calc(100dvh-3rem)] rounded-3xl bg-white shadow-2xl border border-gray-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">

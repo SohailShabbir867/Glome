@@ -31,6 +31,8 @@ Thumbs.db
 
 # Deploy state (last successfully deployed commit, history)
 .deploy/
+# Keep the server's exclusive deployment lock out of Git.
+.deploy.lock
 
 # Security audit artifacts and client deliverables
 audit/

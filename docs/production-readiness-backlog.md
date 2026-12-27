@@ -1,5 +1,15 @@
 # GLOME storefront changes and launch checklist
 
+## Demo safety and checkout follow-up
+
+| ID | Change | Verification |
+| --- | --- | --- |
+| PAY-02 | The owner can label the store as a demo and keep monetary payments offline. Bank transfers require opt-in and verified details. | Check the demo label and confirm rejected card and transfer requests leave stock unchanged. |
+| ORD-01 | A retry restores each reserved line with a valid ledger entry. Only the winning request saves the address. A failed cart cleanup no longer erases a committed order. | Exercise simultaneous submissions of two products and check both inventory counts and ledger entries. |
+| ORD-02 | Added merged quantity and retry key limits. Payment and status changes recheck concurrent updates. | Verify an oversized retry key, repeated lines and a late payment on a cancelled order. |
+| UI-07 | Swatches and sizes update the product URL. The mobile purchase bar yields to the inline action and footer. The header houses the guide so it cannot cover the sneaker. | Change colors on a phone, reload and check the selected image and price. |
+| OPS-02 | Added an optional prebuilt frontend for memory-constrained hosts. | Build at the exact release commit. Archive only the contents of `client/dist` as `.deploy/client-<full-commit>.tgz` on the server. Pass its independently calculated SHA-256 as `GLOME_CLIENT_SHA256` to `bash deploy/deploy.sh`. A bad checksum or unsafe archive stops deployment. |
+
 ## Catalog and checkout release
 
 | ID | Change | Verification |

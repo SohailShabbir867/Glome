@@ -63,7 +63,8 @@ export default function OrderDrawer({ orderId, onClose }) {
   const advance = () => (next.needsTracking ? setTrackingOpen(true) : changeStatus.mutate({ status: next.status }));
 
   return (
-    <Drawer open={Boolean(orderId)} onClose={onClose} title={o ? o.orderNumber : 'Order'} width="max-w-2xl">
+    // Keep sample orders identifiable during fulfillment.
+    <Drawer open={Boolean(orderId)} onClose={onClose} title={o ? (o.isDemo ? 'Demo · ' : '') + o.orderNumber : 'Order'} width="max-w-2xl">
       {order.isPending && <Spinner />}
       {order.isError && <ErrorState error={order.error} onRetry={order.refetch} />}
       {o && (

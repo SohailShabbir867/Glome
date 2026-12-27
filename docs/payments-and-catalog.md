@@ -2,13 +2,15 @@
 
 ## Stripe Checkout
 
-The storefront offers cash on delivery and bank transfer while Stripe is off. Card checkout uses the official Stripe server SDK and a browser redirect to [hosted Checkout](https://docs.stripe.com/api/checkout/sessions/create). No card number or CVC enters the shop.
+The published catalog is a demo. Keep **Demo store** selected under Checkout in owner settings. Shoppers can save sample cash-on-delivery orders. Demo mode hides bank details and blocks new transfer and card orders. It labels sample orders, suppresses confirmation and status emails and excludes them from sales totals. These orders can still reserve inventory and appear in staff queues. Use a separate database for real sales.
+
+Enable bank transfers only after entering and verifying the account in owner settings. The legacy sample account is blocked. Card checkout uses the official Stripe server SDK and a browser redirect to [hosted Checkout](https://docs.stripe.com/api/checkout/sessions/create). No card number or CVC enters the shop.
 
 1. Verify that the business, currency, domain, merchandise, stock, bank instructions, refund terms and shipping settings are ready for real charges. The published sample catalog is for demonstration. Keep payment mode off during demonstrations.
 2. In a development or staging environment with `NODE_ENV=development`, use test credentials and `STRIPE_MODE=test`. Test mode is disabled when `NODE_ENV=production`. Use a separate Stripe sandbox for testing.
 3. Add an event destination in Stripe for `https://glome.devsohail.tech/api/v1/stripe/webhook` in the appropriate mode. Subscribe to `checkout.session.completed`, `checkout.session.expired`, `refund.created` and `refund.updated`. Use the webhook signing secret for that endpoint. [Stripe webhook delivery and signature guidance](https://docs.stripe.com/webhooks).
 4. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_MODE` through the server's secret manager or restricted environment file. The current API looks first in `/var/www/glome-repo/server/.env`. Keep the private root environment consistent for releases that regenerate the server file. Keep these values out of Git, chat, Vite variables and browser code.
-5. For production, set `APP_URL=https://glome.devsohail.tech` and select `STRIPE_MODE=live` with the live key and webhook secret only when ready to take real payments. Reload only this API with `pm2 reload glome-server --update-env`. Confirm `/api/v1/settings/public` includes `card` under `paymentMethods`. Confirm deliveries succeed in the Stripe dashboard. Never use real card information for integration tests.
+5. For production, set `APP_URL=https://glome.devsohail.tech` and select `STRIPE_MODE=live` with the live key and webhook secret only when ready to take real payments. Reload only this API with `pm2 reload glome-server --update-env`. Turn off **Demo store** under Checkout in owner settings after staging checks and the switch to verified merchandise. Confirm `/api/v1/settings/public` includes `card` under `paymentMethods`. Confirm deliveries succeed in the Stripe dashboard. Never use real card information for integration tests.
 
 ### Processing and recovery
 

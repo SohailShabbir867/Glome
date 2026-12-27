@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
@@ -27,7 +27,7 @@ import { galleryFor, firstOption, isAvailable, matchVariant, selectedPrice, stor
 export default function ProductDetailPage() {
   const { slug } = useParams();
   // Only restore an ID that belongs to the product currently being viewed.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const requestedVariant = params.get('variant');
   const dispatch = useDispatch();
 
@@ -51,8 +51,27 @@ export default function ProductDetailPage() {
 
   // Local interaction states
   const [activeImage, setActiveImage] = useState(product?.image);
-  const [selectedSize, setSelectedSize] = useState('');
-  const [selectedColor, setSelectedColor] = useState('');
+  // Keep a single mobile purchase action visible and leave related products and footer links clear.
+  const detailsRef = useRef(null);
+  const buyRef = useRef(null);
+  const [showBar, setShowBar] = useState(false);
+  useEffect(() => {
+    const details = detailsRef.current;
+    const buy = buyRef.current;
+    if (!details || !buy || typeof IntersectionObserver === 'undefined') return undefined;
+    let inProduct = false;
+    let inBuy = false;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === details) inProduct = entry.isIntersecting;
+        if (entry.target === buy) inBuy = entry.isIntersecting;
+      }
+      setShowBar(inProduct && !inBuy);
+    }, { rootMargin: '-64px 0px 0px' });
+    observer.observe(details);
+    observer.observe(buy);
+    return () => observer.disconnect();
+  }, [prodId]);
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [activeAccordion, setActiveAccordion] = useState('details');
@@ -78,17 +97,13 @@ export default function ProductDetailPage() {
     if (product) {
       setActiveImage(null);
       setFailedImages([]);
-      const first = product.variants.find((v) => v._id === requestedVariant) || firstOption(product);
-      setSelectedSize(first?.size || '');
-      setSelectedColor(first?.color.name || product.colors[0]?.name || '');
       setJustAdded(false);
       setQuickViewProd(null);
       setQuantity(1);
       setIsZoomed(false);
       setZoomPos({ x: 50, y: 50 });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [product, requestedVariant]);
+  }, [product]);
 
   // Related products from dedicated endpoint (CL-022) with graceful fallback
   const { data: rawRelated } = useQuery({
@@ -146,6 +161,20 @@ export default function ProductDetailPage() {
       </div>
     );
   }
+
+  // The URL is the selection. Sharing or reloading preserves the chosen size, color and price.
+  const selected = product.variants.find((v) => v._id === requestedVariant) || firstOption(product) || product.variants[0];
+  const selectedColor = selected?.color.name || '';
+  const selectedSize = selected?.size || '';
+  const pick = (variant) => {
+    if (!variant?._id) return;
+    const next = new URLSearchParams(params);
+    next.set('variant', variant._id);
+    setParams(next, { replace: true, preventScrollReset: true });
+    setIsZoomed(false);
+    setActiveImage(null);
+    setJustAdded(false);
+  };
 
   // If the selected photo fails, fall back to another photo of the same product.
   const galleryImages = galleryFor(product, selectedColor).map(imageUrl).filter((src) => !failedImages.includes(src));
@@ -207,7 +236,7 @@ export default function ProductDetailPage() {
 
       {/* 2. Main Product Showcase */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div ref={detailsRef} className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Left Column: Image Gallery (7 cols) */}
           <div className="lg:col-span-7 flex flex-col-reverse sm:flex-row gap-4 sm:gap-6">
             {/* Thumbnails Column */}
@@ -333,13 +362,11 @@ export default function ProductDetailPage() {
             </p>
 
             {/* Share exact in-stock combinations with Quick View. Keep the chosen size when possible. */}
-            <VariantPicker product={product} color={selectedColor} size={selectedSize} onSize={setSelectedSize}
-              onColor={(next) => {
-                setActiveImage(null);
-                setIsZoomed(false);
-                setSelectedColor(next);
-                if (!matchVariant(product, next, selectedSize)) setSelectedSize(firstOption(product, next)?.size || '');
-              }} />
+            {/* Retain the current size when available, including on swatch changes. */}
+            <VariantPicker product={product} color={selectedColor} size={selectedSize}
+              onSize={(size) => pick(matchVariant(product, selectedColor, size))}
+              onColor={(color) => pick(matchVariant(product, color, selectedSize) || firstOption(product, color) ||
+                product.variants.find((v) => v.color.name === color))} />
 
             {/* Quantity & CTA Buttons */}
             <div className="space-y-3 pt-3">
@@ -367,8 +394,8 @@ export default function ProductDetailPage() {
                   </button>
                 </div>
 
-                {/* Add to Bag Button */}
-                <button
+                {/* The inline button takes over from the fixed bar when it scrolls into view. */}
+                <button ref={buyRef}
                   type="button"
                   disabled={!isSelectedInStock}
                   onClick={handleAddToCart}
@@ -558,8 +585,8 @@ export default function ProductDetailPage() {
         />
       )}
 
-      {/* Sticky Mobile Add-to-Bag Action Bar */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 px-4 py-3 shadow-[0_-4px_25px_rgba(0,0,0,0.1)] flex items-center justify-between gap-3">
+      {/* Hide the sticky action outside the product section. */}
+      {showBar && <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 px-4 py-3 shadow-[0_-4px_25px_rgba(0,0,0,0.1)] flex items-center justify-between gap-3">
         <div className="flex flex-col min-w-0">
           <span className="text-[10px] uppercase font-bold tracking-wider text-[#708077] truncate">
             {selectedSize} • {selectedColor}
@@ -598,7 +625,7 @@ export default function ProductDetailPage() {
             </>
           )}
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

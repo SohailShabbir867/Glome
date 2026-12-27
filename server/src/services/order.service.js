@@ -48,7 +48,9 @@ const buildLines = async (rawItems) => {
     const key = `${item.productId}:${item.variantId}`;
     merged.set(key, { ...item, quantity: (merged.get(key)?.quantity || 0) + item.quantity });
   }
+  // Enforce the same per-variant cap after merging repeated cart lines.
   const lines = [...merged.values()];
+  if (lines.some((line) => line.quantity > 20)) throw ApiError.badRequest('Maximum 20 of each option per order');
 
   const products = await Product.find({ _id: { $in: lines.map((l) => l.productId) }, isActive: true });
   const byId = new Map(products.map((p) => [p._id.toString(), p]));
@@ -103,6 +105,8 @@ const reserveStock = async (lines, orderRef) => {
       const updated = await Product.findOneAndUpdate(
         {
           _id: l.product._id,
+          // A product may have been withdrawn since the customer received a quote.
+          isActive: true,
           variants: { $elemMatch: { _id: l.variant._id, stock: { $gte: l.quantity } } },
         },
         { $inc: { 'variants.$.stock': -l.quantity, soldCount: l.quantity } },
@@ -202,13 +206,11 @@ export const placeOrder = async (user, body) => {
 
   const { items, couponCode, paymentMethod, address, addressId, customerNote, idempotencyKey } = body;
 
+  // The HTTP header must obey the same size bound as the validated request body.
+  if (idempotencyKey && idempotencyKey.length > 100) throw ApiError.badRequest('Invalid order retry key');
   if (idempotencyKey) {
     const existing = await Order.findOne({ idempotencyKey, user: user._id });
     if (existing) return sanitizeCustomerOrder(existing);
-  }
-
-  if (!availablePaymentMethods().includes(paymentMethod)) {
-    throw ApiError.badRequest('This payment method is not available right now');
   }
 
   // Abuse prevention: Cap open unpaid orders per customer account (SRV-009)
@@ -227,8 +229,9 @@ export const placeOrder = async (user, body) => {
   const quote = await quoteOrder({ items, couponCode, userId: user._id });
   if (couponCode && quote.couponError) throw ApiError.badRequest(quote.couponError);
 
-  // Prevent unsupported or zero-value card reservations before any stock is taken.
-  if (paymentMethod === PAYMENT_METHOD.CARD && (!availablePaymentMethods(quote.settings.store.currency).includes(paymentMethod) || quote.total <= 0)) {
+  // Recheck demo mode, payment configuration and currency before reserving anything.
+  if (!availablePaymentMethods(quote.settings).includes(paymentMethod) ||
+      (paymentMethod === PAYMENT_METHOD.CARD && quote.total <= 0)) {
     throw ApiError.badRequest('Choose another payment method for this order.');
   }
   let shippingAddress = address;
@@ -242,6 +245,7 @@ export const placeOrder = async (user, body) => {
   await reserveStock(quote.lines, orderRef);
 
   let couponRedeemed = false;
+  let order;
   try {
     if (quote.coupon) {
       await redeemCoupon(quote.coupon._id, user._id);
@@ -277,11 +281,11 @@ export const placeOrder = async (user, body) => {
       logger.warn('Failed to round-robin assign admin to order:', assignErr.message);
     }
 
-    let order;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
         order = await Order.create({
           _id: orderRef,
+          isDemo: Boolean(quote.settings.store.demo),
           orderNumber: makeOrderNumber(),
           user: user._id,
           items: quote.lines.map((l) => ({
@@ -327,24 +331,23 @@ export const placeOrder = async (user, body) => {
       } catch (err) {
         // Order numbers are random; on the rare clash just draw another one.
         if (err.code === 11000 && err.keyPattern?.orderNumber && attempt < 3) continue;
-        if (err.code === 11000 && (err.keyPattern?.idempotencyKey || err.message?.includes('idempotencyKey'))) {
-          await restoreLines(quote.lines, orderRef, 'idempotent_duplicate').catch(() => {});
-          if (couponRedeemed) await releaseCoupon(quote.coupon._id, user._id).catch(() => {});
-          const existing = await Order.findOne({ idempotencyKey, user: user._id });
-          if (existing) return sanitizeCustomerOrder(existing);
-        }
         throw err;
       }
     }
 
-    await User.updateOne(
-      { _id: user._id },
-      {
-        $inc: { 'stats.orderCount': 1, 'stats.totalSpent': order.total },
-        $set: { 'stats.lastOrderAt': new Date() },
-      },
-    );
-    await Cart.deleteOne({ user: user._id });
+    // The order is durable. A cart or profile outage must not erase a completed checkout.
+    const profile = {
+      $inc: { 'stats.orderCount': 1, 'stats.totalSpent': order.total },
+      $set: { 'stats.lastOrderAt': new Date() },
+    };
+    if (body.saveAddress && address && !addressId) {
+      profile.$push = { addresses: { ...address, isDefault: user.addresses.length === 0 } };
+    }
+    await User.updateOne({ _id: user._id }, profile)
+      .catch((e) => logger.error('Order profile update failed', { orderId: orderRef, message: e.message }));
+    // Preserve a bag updated by a second device after this checkout was recorded.
+    await Cart.deleteOne({ user: user._id, updatedAt: { $lte: order.createdAt } })
+      .catch((e) => logger.error('Order bag cleanup failed', { orderId: orderRef, message: e.message }));
 
     if (assignedAdminId) {
       notify({
@@ -363,15 +366,28 @@ export const placeOrder = async (user, body) => {
       body: `${order.shippingAddress.fullName} · ${order.total}`,
       link: `/admin/orders?open=${order._id}`,
     });
-    sendOrderConfirmation(order, user).catch((e) => logger.warn('Order email failed', e.message));
+    // Sample orders must never send real payment or dispatch instructions.
+    if (!order.isDemo) sendOrderConfirmation(order, user).catch((e) => logger.warn('Order email failed', e.message));
 
     return sanitizeCustomerOrder(order);
   } catch (err) {
-    // If order record was created but subsequent operations failed (e.g. User.updateOne/Cart.deleteOne), delete it so no ghost order exists
-    await Order.findByIdAndDelete(orderRef).catch((e) => logger.error('Order deletion rollback failed', e));
-    // Anything failed after stock was taken: put everything back.
-    await restoreLines(quote.lines, orderRef, 'cancellation').catch((e) => logger.error('Stock rollback failed', e));
-    if (couponRedeemed) await releaseCoupon(quote.coupon._id, user._id).catch(() => {});
+    // After an acknowledged insert, never undo inventory for a durable order.
+    if (order) {
+      logger.error('Order follow-up failed', { orderId: orderRef, message: err.message });
+      return sanitizeCustomerOrder(order);
+    }
+    // A network error may mean the insert was acknowledged only on the database side.
+    // Do not release its inventory if the record exists or the outcome remains unknown.
+    const persisted = await Order.findById(orderRef);
+    if (persisted) return sanitizeCustomerOrder(persisted);
+
+    // Roll back the losing request exactly once, using a valid stock ledger reason on every line.
+    await restoreLines(quote.lines, orderRef, 'cancellation');
+    if (couponRedeemed) await releaseCoupon(quote.coupon._id, user._id);
+    if (idempotencyKey && err.code === 11000 && (err.keyPattern?.idempotencyKey || err.message?.includes('idempotencyKey'))) {
+      const winner = await Order.findOne({ idempotencyKey, user: user._id });
+      if (winner) return sanitizeCustomerOrder(winner);
+    }
     throw err;
   }
 };
@@ -550,8 +566,9 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
 
   // Atomic Compare-and-Set (CAS) transition on current status (SRV-007)
   const updatedOrder = await Order.findOneAndUpdate(
-    { _id: id, status: order.status, ...(card && {
-      'payment.status': order.payment.status, 'payment.sessionId': order.payment.sessionId || { $exists: false },
+    // A concurrent payment or refund invalidates an earlier cancellation decision.
+    { _id: id, status: order.status, 'payment.status': order.payment.status, ...(card && {
+      'payment.sessionId': order.payment.sessionId || { $exists: false },
     }) },
     {
       $set: setFields,
@@ -611,7 +628,7 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
       title: `Order ${updatedOrder.orderNumber} is ${status.replace(/_/g, ' ')}`,
       link: `/account/orders/${updatedOrder._id}`,
     });
-    if (customerFacing.has(status)) sendOrderStatusEmail(updatedOrder, customer).catch(() => {});
+    if (!updatedOrder.isDemo && customerFacing.has(status)) sendOrderStatusEmail(updatedOrder, customer).catch(() => {});
   }
   return updatedOrder;
 };
@@ -665,7 +682,8 @@ export const markPaid = async (id, reference) => {
 
   // Atomic Compare-and-Set: only update if still pending
   const updated = await Order.findOneAndUpdate(
-    { _id: id, 'payment.status': PAYMENT_STATUS.PENDING },
+    // A cancellation must also prevent a late manual payment confirmation.
+    { _id: id, status: order.status, 'payment.status': PAYMENT_STATUS.PENDING },
     {
       $set: {
         'payment.status': PAYMENT_STATUS.PAID,

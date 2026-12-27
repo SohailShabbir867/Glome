@@ -105,7 +105,7 @@ export default function StaffOrdersPage() {
               rows={rows}
               onRowClick={(o) => update({ open: o._id })}
               columns={[
-                { key: 'orderNumber', header: 'Order', render: (o) => <span className="font-semibold text-forest">{o.orderNumber}</span> },
+                { key: 'orderNumber', header: 'Order', render: (o) => <span className="font-semibold text-forest">{/* Preserve the demo label after switching to live sales. */}{o.isDemo && 'Demo · '}{o.orderNumber}</span> },
                 { key: 'customer', header: 'Customer', render: (o) => <span><span className="block font-semibold text-forest">{o.user?.name || o.shippingAddress.fullName}</span><span className="text-xs text-ink-muted">{o.shippingAddress.city}</span></span> },
                 { key: 'createdAt', header: 'Placed', render: (o) => <span className="text-ink-muted">{dateTime(o.createdAt)}</span> },
                 { key: 'items', header: 'Items', align: 'right', render: (o) => o.items.reduce((s, i) => s + i.quantity, 0) },

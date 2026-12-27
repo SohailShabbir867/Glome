@@ -143,9 +143,24 @@ export default function Sneaker3DShowcase() {
       />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Left 7 cols: Interactive 3D WebGL Sneaker Stage */}
-          <ScrollReveal className="lg:col-span-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-x-10 lg:gap-y-6 items-center">
+          {/* On phones, put the heading before the shoe and the swatches immediately below it. */}
+          <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:self-end">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#FFAB69]/30 bg-[#FFAB69]/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#FFAB69]">
+                {failed ? 'Footwear' : '3D studio'}
+              </span>
+              <h2 className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.08] text-[#FAF7F2]">
+                {failed ? 'Explore our shoes' : 'Design a sneaker'}
+              </h2>
+              <p className="text-sm text-emerald-100/75 leading-relaxed">
+                {failed ? 'Browse the footwear collection for available sizes and colors.' : 'Try different colors and finishes on this concept model. Shop footwear to see available styles.'}
+              </p>
+            </div>
+
+          </div>
+          {/* Keep the preview alongside both the heading and the controls on desktop. */}
+          <ScrollReveal className="lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:row-span-2">
             {/* A local photograph replaces the entire interactive panel if WebGL fails. */}
             <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#ecdcc5] via-[#faf6ed] to-[#d0c0a9] shadow-xl">
               {failed ? (
@@ -196,25 +211,13 @@ export default function Sneaker3DShowcase() {
             </div>
           </ScrollReveal>
 
-          {/* Right 5 cols: Editorial Story + Real-Time 3D Colorway Configurator */}
-          <ScrollReveal delay={0.12} className="lg:col-span-5 space-y-6">
-            <div className="space-y-3">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#FFAB69]/30 bg-[#FFAB69]/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#FFAB69]">
-                {failed ? 'Footwear' : '3D studio'}
-              </span>
-              <h2 className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.08] text-[#FAF7F2]">
-                {failed ? 'Explore our shoes' : 'Design a sneaker'}
-              </h2>
-              <p className="text-sm text-emerald-100/75 leading-relaxed">
-                {failed ? 'Browse the footwear collection for available sizes and colors.' : 'Try different colors and finishes on this concept model. Shop footwear to see available styles.'}
-              </p>
-            </div>
-
+          {/* Show color controls first on narrow screens to reduce scrolling between a swatch and the model. */}
+          <ScrollReveal delay={0.12} className="lg:col-span-5 lg:col-start-8 lg:row-start-2 lg:self-start flex flex-col gap-4 lg:gap-6">
             {/* Signature Colorway Presets */}
             {!failed && <>
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-emerald-200/80">Signature Editions</p>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
                 {PRESETS.map((preset) => {
                   const isSelected = activePreset === preset.id;
                   return (
@@ -232,7 +235,7 @@ export default function Sneaker3DShowcase() {
                         <div className="text-xs font-semibold text-white truncate">{preset.name}</div>
                         <div className="text-[10px] text-emerald-100/90">{preset.tag}</div>
                       </div>
-                      <div className="flex -space-x-1.5 shrink-0 pl-2">
+                      <div className="hidden min-[425px]:flex -space-x-1.5 shrink-0 pl-2">
                         <span
                           className="h-4 w-4 rounded-full border border-white/40"
                           style={{ backgroundColor: preset.colors.upper }}
@@ -249,16 +252,16 @@ export default function Sneaker3DShowcase() {
             </div>
 
             {/* Part-by-Part Customizer */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
+            <div className="order-first lg:order-none rounded-2xl border border-white/10 bg-white/[0.04] p-3 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-emerald-100">Customize Part</span>
-                <div className="flex flex-wrap items-center gap-1 rounded-full bg-black/35 p-0.5">
+                <span className="sr-only sm:not-sr-only text-xs font-semibold text-emerald-100">Customize Part</span>
+                <div className="flex w-full sm:w-auto justify-between items-center gap-1 rounded-full bg-black/35 p-0.5">
                   {Object.keys(PART_SWATCHES).map((part) => (
                     <button
                       key={part}
                       type="button"
                       aria-pressed={activePart === part} onClick={() => { setActivePart(part); showDetail(part); }}
-                      className={`rounded-full px-2.5 py-2.5 text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                      className={`rounded-full px-2 sm:px-2.5 py-2.5 text-xs font-semibold capitalize transition-colors cursor-pointer ${
                         activePart === part
                           ? 'bg-[#FFAB69] text-[#012015]'
                           : 'text-emerald-100/75 hover:text-white'
@@ -270,7 +273,7 @@ export default function Sneaker3DShowcase() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-1">
                 {/* Include the selected preset shade even when it is outside the default swatch list. */}
                 {[...new Set([...PART_SWATCHES[activePart], colors[activePart]])].map((hex) => {
                   const isActive = colors[activePart]?.toLowerCase() === hex.toLowerCase();
