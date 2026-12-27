@@ -55,6 +55,19 @@ export default function Header({ chatOpen, onChat }) {
     setUserDropdownOpen(false);
   }, [location.pathname, location.search]);
 
+  // Close open header menus on Escape for keyboard accessibility
+  useEffect(() => {
+    if (!mobileMenuOpen && !userDropdownOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setUserDropdownOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen, userDropdownOpen]);
+
   const handleLogout = async () => {
     setUserDropdownOpen(false);
     setMobileMenuOpen(false);
@@ -152,24 +165,24 @@ export default function Header({ chatOpen, onChat }) {
           {/* Keep the guide accessible without placing it over products or the 3D swatches. */}
           <button type="button" aria-label="Glome shopping guide" aria-expanded={chatOpen}
             onClick={() => { setMobileMenuOpen(false); onChat(); }}
-            title="Glome shopping guide" className="grid size-9 place-items-center rounded-full text-forest hover:bg-forest/5">
-            <MessageCircle size={20} />
+            title="Glome shopping guide" className="grid size-11 sm:size-10 place-items-center rounded-full text-forest hover:bg-forest/5 transition-colors cursor-pointer">
+            <MessageCircle size={20} aria-hidden="true" />
           </button>
 
           {/* Cart Icon with badge - opens Cart Drawer */}
           <button
             type="button"
             onClick={() => dispatch(openDrawer())}
-            aria-label="Shopping bag"
-            className="relative p-2 text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
+            aria-label={`Shopping bag${cartCount ? `, ${cartCount} items` : ''}`}
+            className="relative grid size-11 sm:size-10 place-items-center text-[#14211d] hover:text-[#0b3b2c] hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
           >
-            <ShoppingBag className="h-5 w-5" />
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             {cartCount > 0 && (
               <motion.span
                 key={cartCount}
                 initial={{ scale: 0.6 }}
                 animate={{ scale: 1 }}
-                className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0b3b2c] px-1 text-[9px] font-bold text-white shadow-xs"
+                className="tabular absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0b3b2c] px-1 text-[9px] font-bold text-white shadow-xs"
               >
                 {cartCount}
               </motion.span>
@@ -287,9 +300,9 @@ export default function Header({ chatOpen, onChat }) {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            className="lg:hidden p-2 text-[#14211d] hover:bg-gray-100 rounded-lg transition-colors ml-1"
+            className="lg:hidden grid size-11 place-items-center text-[#14211d] hover:bg-gray-100 rounded-xl transition-colors"
           >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {mobileMenuOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -320,15 +333,15 @@ export default function Header({ chatOpen, onChat }) {
                 aria-label="Search products"
                 maxLength={100} value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search"
-                className="w-full rounded-full border border-gray-200 bg-[#f8f9fa] py-2 pl-4 pr-10 text-xs text-[#14211d] focus:border-[#0b3b2c] focus:outline-none"
+                placeholder="Search products..."
+                className="w-full rounded-full border border-gray-200 bg-[#f8f9fa] py-2.5 pl-4 pr-11 text-base sm:text-xs text-[#14211d] focus:border-[#0b3b2c] focus:outline-none"
               />
               <button
                 type="submit"
                 aria-label="Submit mobile search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-[#0b3b2c]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 grid size-9 place-items-center text-gray-500 hover:text-[#0b3b2c]"
               >
-                <Search className="h-3.5 w-3.5" />
+                <Search className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
 

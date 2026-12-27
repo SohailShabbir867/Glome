@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import Header from '@/components/common/Header';
 import Footer from '@/components/common/Footer';
+import MobileBottomNav from '@/components/common/MobileBottomNav';
 import CartDrawer from '@/features/cart/components/CartDrawer';
 import CustomerSupportChat from '@/components/common/CustomerSupportChat';
 import SmoothScrollProvider from '@/components/motion/SmoothScrollProvider';
@@ -16,7 +17,7 @@ export default function StoreLayout() {
 
   return (
     <SmoothScrollProvider>
-      <div className="flex min-h-screen flex-col bg-white">
+      <div className="flex min-h-dvh flex-col bg-white">
         <Header chatOpen={chatOpen} onChat={() => setChatOpen(!chatOpen)} />
         <motion.main id="main" tabIndex={-1}
           key={location.pathname}
@@ -28,6 +29,7 @@ export default function StoreLayout() {
           <Outlet />
         </motion.main>
         <Footer />
+        <MobileBottomNav />
         <CartDrawer />
         <CustomerSupportChat isOpen={chatOpen} setIsOpen={setChatOpen} />
       </div>

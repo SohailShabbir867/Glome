@@ -163,18 +163,18 @@ export default function Footer() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"
                     aria-label="Email address"
-                    className="min-w-0 flex-[1_1_10rem] rounded-lg bg-white py-3 px-3 text-xs text-[#14211d] placeholder-gray-500 focus:outline-2 focus:outline-offset-2 focus:outline-white"
+                    className="min-w-0 flex-[1_1_10rem] rounded-lg bg-white py-3 px-3 text-base sm:text-xs text-[#14211d] placeholder-gray-500 focus:outline-2 focus:outline-offset-2 focus:outline-white"
                     disabled={loading}
                   />
                   <button
                     type="submit"
                     disabled={loading}
-                    className="rounded-lg bg-cream px-4 py-3 text-xs font-bold text-forest hover:bg-white transition-colors disabled:opacity-50"
+                    className="min-h-11 rounded-lg bg-cream px-4 py-3 text-xs font-bold text-forest hover:bg-white transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {loading ? 'Subscribing...' : 'Subscribe'}
                   </button>
                 </div>
-                {error && <p className="text-[11px] text-red-300">{error}</p>}
+                {error && <p role="alert" className="text-[11px] text-red-300">{error}</p>}
               </form>
             )}
           </div>
@@ -209,15 +209,17 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Keep back-to-top in the footer to avoid obscuring banners and product actions. */}
-      <button
-        type="button"
-        onClick={scrollToTop}
-        aria-label="Scroll to top"
-        className="mx-auto mb-24 sm:mb-8 h-11 w-11 rounded-full bg-white text-[#0b3b2c] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center border border-[#e4ded3] cursor-pointer"
-      >
-        <ArrowUp className="h-5 w-5" />
-      </button>
+      {/* Keep back-to-top clear of the mobile bottom navigation bar and safe area. */}
+      <div className="pb-24 md:pb-8 pb-safe-flush">
+        <button
+          type="button"
+          onClick={scrollToTop}
+          aria-label="Scroll to top"
+          className="mx-auto size-11 rounded-full bg-white text-[#0b3b2c] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center border border-[#e4ded3] cursor-pointer"
+        >
+          <ArrowUp className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
     </footer>
   );
 }
