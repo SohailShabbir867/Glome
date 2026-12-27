@@ -29,6 +29,9 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     password: { type: String, required: true, minlength: 8, select: false },
+    // One Firebase identity can be connected only to one store account.
+    firebaseUid: { type: String, select: false },
+    connectedProviders: [{ type: String, enum: ['google', 'apple'] }],
     phone: { type: String, trim: true },
     avatar: { url: String, publicId: String },
 
@@ -87,6 +90,7 @@ const userSchema = new mongoose.Schema(
 
 // Listing users by role (staff page) and sorting customers by value.
 userSchema.index({ role: 1, createdAt: -1 });
+userSchema.index({ firebaseUid: 1 }, { unique: true, sparse: true });
 userSchema.index({ role: 1, 'stats.totalSpent': -1 });
 
 // Async hook without the `next` callback (works in all current Mongoose versions).
@@ -108,6 +112,7 @@ userSchema.methods.changedPasswordAfter = function changedPasswordAfter(tokenIss
 userSchema.set('toJSON', {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.firebaseUid;
     delete ret.refreshTokens;
     delete ret.passwordResetToken;
     delete ret.passwordResetExpires;
