@@ -10,6 +10,8 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "@firebase/app": "^0.14.9",
+    "@firebase/auth": "^1.12.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "@reduxjs/toolkit": "^2.13.0",
