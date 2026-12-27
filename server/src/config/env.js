@@ -90,6 +90,14 @@ export const envSchema = z
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
 
+    // Firebase web configuration is public. Provider switches stay off until configured.
+    VITE_FIREBASE_API_KEY: z.string().optional(),
+    VITE_FIREBASE_AUTH_DOMAIN: z.string().optional(),
+    VITE_FIREBASE_PROJECT_ID: z.string().optional(),
+    VITE_FIREBASE_APP_ID: z.string().optional(),
+    FIREBASE_GOOGLE_ENABLED: z.enum(['true', 'false']).default('false'),
+    FIREBASE_APPLE_ENABLED: z.enum(['true', 'false']).default('false'),
+
     // Explicit opt-in prevents test credentials from enabling checkout on a production site.
     STRIPE_MODE: z.enum(['off', 'test', 'live']).default('off'),
     STRIPE_SECRET_KEY: z.string().optional(),
