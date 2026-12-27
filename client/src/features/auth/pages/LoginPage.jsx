@@ -16,6 +16,7 @@ import { setCredentials } from '@/features/auth/authSlice';
 import { setCartUser } from '@/features/cart/cartSlice';
 import { HOME_BY_ROLE } from '@/constants/roles';
 import { post, getErrorMessage } from '@/lib/api';
+import SocialAuthButtons from '@/features/auth/components/SocialAuthButtons';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -190,6 +191,13 @@ export default function LoginPage() {
             </div>
           )}
 
+          {/* Use the same cart ownership and safe destination as password sign-in. */}
+          <SocialAuthButtons rememberMe={rememberMe} disabled={loading} onError={setError} onSuccess={({ accessToken, user }) => {
+            dispatch(setCartUser(user._id || user.id));
+            dispatch(setCredentials({ accessToken, user }));
+            navigate(getSafeDestination(user), { replace: true });
+          }} />
+
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Email */}
@@ -203,7 +211,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. admin@glome.com"
+                  placeholder="you@example.com"
                   className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
                 />
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
