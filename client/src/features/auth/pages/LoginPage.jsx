@@ -96,7 +96,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#faf7f2]">
+    <div className="min-h-dvh flex bg-[#faf7f2]">
       {/* Left Column: Brand & Lifestyle Showcase (Hidden on small mobile) */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-[#0b3b2c] overflow-hidden text-white flex-col justify-between p-12 xl:p-16">
         {/* Background photo with overlay */}
@@ -186,7 +186,7 @@ export default function LoginPage() {
 
 
           {error && (
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+            <div role="alert" aria-live="polite" className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
               {error}
             </div>
           )}
@@ -202,26 +202,28 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Email */}
             <div>
-              <label className="block text-xs font-bold text-[#012D1D] mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-bold text-[#012D1D] mb-1.5">
                 Email Address
               </label>
               <div className="relative">
                 <input
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
+                  className="w-full min-h-11 rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-base sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
                 />
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
               </div>
             </div>
 
             {/* Password */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-[#012D1D]">Password</label>
+                <label htmlFor="login-password" className="text-xs font-bold text-[#012D1D]">Password</label>
                 <Link
                   to="/forgot-password"
                   className="text-[11px] font-semibold text-[#8E4E14] hover:underline"
@@ -231,20 +233,23 @@ export default function LoginPage() {
               </div>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-10 text-xs sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
+                  className="w-full min-h-11 rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-11 text-base sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
                 />
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 grid size-9 place-items-center text-gray-400 hover:text-gray-600 cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
