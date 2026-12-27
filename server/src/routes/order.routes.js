@@ -25,6 +25,8 @@ const orderPlaceLimiter = rateLimit({
 // ---- Customer ---------------------------------------------------------
 router.post('/orders/quote', protect, validate({ body: v.quoteBody }), ctrl.quote);
 router.post('/orders', orderPlaceLimiter, protect, validate({ body: v.placeOrderBody }), ctrl.placeOrder);
+// Resume the reserved order rather than creating another one on a checkout retry.
+router.post('/orders/mine/:id/checkout', orderPlaceLimiter, protect, validate({ params: idParams }), ctrl.cardCheckout);
 router.get('/orders/mine', protect, validate({ query: v.myOrdersQuery }), ctrl.myOrders);
 router.get('/orders/mine/:id', protect, validate({ params: idParams }), ctrl.myOrder);
 router.post(

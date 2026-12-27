@@ -315,6 +315,11 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
     if (!hasPermission(staff, PERMISSIONS.ORDERS_REFUND)) {
       throw ApiError.forbidden('Only a store administrator can complete return refunds');
     }
+    // Do not complete a card return until the provider confirms the refund.
+    const paymentOrder = await Order.findById(ticket.order).select('payment');
+    if (paymentOrder?.payment.method === 'card' && paymentOrder.payment.status !== PAYMENT_STATUS.REFUNDED) {
+      throw ApiError.conflict('Complete the refund in Stripe before closing this return.');
+    }
   }
 
   // Atomic Compare-and-Set to prevent concurrent status advancements / duplicate stock restorations (SRV-007)
@@ -377,7 +382,7 @@ export const updateExchange = async (id, { status, resolutionNote }, staff) => {
   // If a return request is completed, execute the real refund on the paid order
   if (status === EXCHANGE_STATUS.COMPLETED && updatedTicket.type === 'return') {
     const order = await Order.findById(updatedTicket.order);
-    if (order && order.payment.status === PAYMENT_STATUS.PAID) {
+    if (order && order.payment.method !== 'card' && order.payment.status === PAYMENT_STATUS.PAID) {
       const refundAmount = updatedTicket.items.reduce((sum, item) => {
         const line = order.items.id(item.orderItemId);
         if (!line) return sum;

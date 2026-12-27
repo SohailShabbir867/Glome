@@ -10,6 +10,9 @@ import rateLimit from 'express-rate-limit';
 
 import { env, isProduction, allowedClientOrigins } from './config/env.js';
 import routes from './routes/index.js';
+import { verifyStripeEvent, handleStripeEvent } from './services/stripe.service.js';
+import { asyncHandler } from './utils/asyncHandler.js';
+import mediaRoutes from './routes/media.routes.js';
 import { UPLOAD_DIR } from './routes/upload.routes.js';
 import { notFound, errorHandler } from './middlewares/error.middleware.js';
 
@@ -52,6 +55,14 @@ app.use(
   }),
 );
 app.use(compression());
+// Serve immutable catalogue photos before parsing JSON and applying the business API budget.
+app.use(['/api/v1/media', '/v1/media'], mediaRoutes);
+// Stripe requires the exact signed bytes. Do not parse JSON before verification.
+app.post('/api/v1/stripe/webhook', express.raw({ type: 'application/json', limit: '256kb' }), asyncHandler(async (req, res) => {
+  const event = verifyStripeEvent(req.body, req.headers['stripe-signature']);
+  await handleStripeEvent(event);
+  res.sendStatus(200);
+}));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());

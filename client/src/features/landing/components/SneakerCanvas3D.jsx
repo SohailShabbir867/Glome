@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Cross sections from the heel to the toe, in local model coordinates.
 // Each station gives the lengthwise position, half-width and height of the vamp.
@@ -106,6 +107,18 @@ function makeShoe() {
     add('trim', surface(40, 8, (u, v) => upper(7.45 + u * 4.9, side * (.37 + v * .19), .018)));
     add('thread', cord(samples(24, (u) => upper(7.58 + u * 4.66, side * .54, .026)), .006));
   }
+  // Add a stitched heel counter and an inset band following the edge of the midsole.
+  for (const side of [-1, 1]) {
+    add('thread', cord(samples(42, (u) => upper(3.6 + u * 2.3, side * (.31 + u * 1.246), .023)), .004));
+    add('welt', cord(samples(80, (u) => sole(.6 + u * (end - 1.2), side, .55, 1.054)), .009));
+    // The ventilation holes sit on the toe box between the final lace and the toe guard.
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 4 - row; col++) {
+        const pos = upper(12.56 + row * .39, side * (.072 + col * .142), .002);
+        add('vent', new THREE.SphereGeometry(.014, 8, 6).translate(...pos));
+      }
+    }
+  }
   // A raised tongue and crossing laces use the actual height at every sample.
   add('upper', surface(48, 16, (u, v) => upper(7.15 + u * 5.05, (v * 2 - 1) * .37, .047)));
   add('accent', surface(8, 10, (u, v) => upper(7.6 + u * .56, (v * 2 - 1) * .21, .06)));
@@ -119,13 +132,27 @@ function makeShoe() {
         .048 + (.045 + side * .021) * Math.sin(Math.PI * u))), .019));
     }
   }
-  return parts;
+  // Batch static details by material so changing a colour updates one mesh per part.
+  const grouped = new Map();
+  for (const { material, geometry } of parts) {
+    geometry.deleteAttribute('uv');
+    if (!grouped.has(material)) grouped.set(material, []);
+    grouped.get(material).push(geometry);
+  }
+  return [...grouped].map(([material, pieces]) => {
+    const geometry = mergeGeometries(pieces);
+    pieces.forEach((piece) => piece.dispose());
+    return { material, geometry };
+  });
 }
 
 function Sneaker({ colors, finish }) {
   const parts = useMemo(makeShoe, []);
   const trim = new THREE.Color(colors.upper).lerp(new THREE.Color('#a69880'), .135);
-  const palette = { ...colors, trim, lining: colors.upper, thread: colors.sole, rubber: '#28241f' };
+  // Preserve the user's chosen colours while adding contrast at the collar, tread and seams.
+  const shade = (color, factor) => new THREE.Color(color).multiplyScalar(factor);
+  const palette = { ...colors, trim, lining: shade(colors.upper, .33), thread: colors.sole,
+    welt: shade(colors.sole, .52), vent: shade(colors.upper, .13), rubber: shade(colors.sole, .12) };
   const roughness = { leather: .52, patent: .17, suede: .94 }[finish];
   return (
     <group>
@@ -140,7 +167,7 @@ function Sneaker({ colors, finish }) {
 }
 
 // Hold a selected angle even when spin was previously enabled. Reapply on resize or repeat selection.
-const views = { hero: [2.75, 1.55, 4.2], side: [0, .52, 5.1], top: [0, 5.15, .02], heel: [-4.4, 1.32, -2.25] };
+const views = { hero: [2.5, 1.65, 4.12], side: [0, .69, 4.84], top: [0, 4.86, .02], heel: [-4.4, 1.32, -2.25] };
 function CameraRig({ activeView, revision, controls, reducedMotion }) {
   const { camera, size } = useThree();
   const target = useRef(null);
@@ -177,6 +204,7 @@ export default function SneakerCanvas3D({ colors, finish, activeView, revision, 
   const controls = useRef(null);
   return (
     <Canvas
+      aria-label="Interactive sneaker. Drag to rotate, or use the view controls."
       dpr={[1, 1.5]} frameloop={isVisible ? 'always' : 'never'}
       camera={{ position: views.hero, fov: 36, near: .1, far: 50 }}
       gl={{ antialias: true, alpha: true }}

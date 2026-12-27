@@ -90,6 +90,8 @@ export const envSchema = z
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
 
+    // Explicit opt-in prevents test credentials from enabling checkout on a production site.
+    STRIPE_MODE: z.enum(['off', 'test', 'live']).default('off'),
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
 

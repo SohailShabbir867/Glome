@@ -22,7 +22,16 @@ export default function OrderDetailPage() {
   const confirm = useConfirm();
   const [exchangeOpen, setExchangeOpen] = useState(false);
 
-  const order = useQuery({ queryKey: ['orders', id], queryFn: async () => (await get(`/orders/mine/${id}`)).data });
+  // Check the authenticated order after the redirect. The return URL never proves payment.
+  const checkout = useMutation({
+    mutationFn: () => post('/orders/mine/' + id + '/checkout'),
+    onSuccess: ({ data }) => window.location.assign(data.url),
+    onError: (err) => { toast.error(getErrorMessage(err)); order.refetch(); },
+  });
+  const order = useQuery({
+    refetchInterval: ({ state }) => state.data?.payment?.method === 'card' &&
+      state.data.payment.status === 'pending' && state.dataUpdateCount < 10 ? 4000 : false,
+    queryKey: ['orders', id], queryFn: async () => (await get(`/orders/mine/${id}`)).data });
 
   const exchangesQuery = useQuery({
     queryKey: ['exchanges', 'mine'],
@@ -55,7 +64,9 @@ export default function OrderDetailPage() {
 
   const reached = STEPS.findIndex(([s]) => s === o.status);
   const ended = ['cancelled', 'returned'].includes(o.status);
-  const canCancel = ['pending', 'confirmed'].includes(o.status);
+  const cardPending = o.payment.method === 'card' && o.payment.status === 'pending' && !ended;
+  const canCancel = ['pending', 'confirmed'].includes(o.status) &&
+    (o.payment.method !== 'card' || o.payment.status === 'refunded');
   const canExchange = o.status === 'delivered' && Date.now() - new Date(o.tracking?.deliveredAt || o.updatedAt).getTime() < 14 * 86400000;
 
   // The invoice is a PDF behind a sign-in, so it is fetched with the token and opened as a blob.
@@ -78,6 +89,12 @@ export default function OrderDetailPage() {
     <section aria-labelledby="order-title" className="space-y-5">
       <Link to="/account/orders" className="inline-flex items-center gap-1.5 text-sm font-semibold text-caramel hover:underline"><ArrowLeft className="h-4 w-4" aria-hidden /> All orders</Link>
 
+      {/* A customer returning from a closed checkout tab can resume the original reservation. */}
+      {cardPending && <Card>
+        <h2 className="font-serif text-xl font-bold">Awaiting card payment</h2>
+        <p className="my-3 text-sm text-ink-muted">If you already paid, allow a moment for confirmation. Unpaid reservations expire after an hour.</p>
+        <Button onClick={() => checkout.mutate()} disabled={checkout.isPending}>Continue to Stripe</Button>
+      </Card>}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

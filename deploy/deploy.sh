@@ -127,17 +127,17 @@ fi
 say "Backing up MongoDB database before switching release"
 mkdir -p "$BACKUP_DIR"
 backup="$BACKUP_DIR/glome-$(date +%Y%m%d-%H%M%S)-before-${SHA:0:7}.archive"
-if docker exec "$DB_CONTAINER" mongodump --db "$DB_NAME" --authenticationDatabase admin --archive > "$backup.part" 2>/dev/null; then
+# Use credentials already mounted in the DB container. Keep the archive private.
+if (umask 077; docker exec "$DB_CONTAINER" sh -c 'mongodump --db "$1" --authenticationDatabase admin --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --archive' sh "$DB_NAME" > "$backup.part" 2>/dev/null) && [ -s "$backup.part" ]; then
   mv "$backup.part" "$backup"
   echo "Saved database backup to $backup"
 else
   rm -f "$backup.part"
-  echo "Warning: Database backup failed (non-fatal if database is empty on initial install)."
+  die "Could not back up the GLOME database. The live release has not been switched."
 fi
 ls -1t "$BACKUP_DIR"/glome-*.archive 2> /dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | xargs -r rm -f 2>/dev/null || true
 
-say "Verifying store catalogue"
-node server/src/seed/seed-catalogue.js || true
+# Only explicit imports or admin edits can modify merchandise during a release.
 
 say "Restarting API backend via PM2"
 PM2_NAME="$PM2_NAME" pm2 startOrReload "$ROOT/deploy/ecosystem.config.cjs" --update-env

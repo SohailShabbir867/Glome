@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bagLink, filteredOption, firstOption, matchVariant, productLink, selectedPrice, storeProduct } from '../src/features/shop/utils/storeProduct.js';
+import { galleryFor, bagLink, filteredOption, firstOption, matchVariant, productLink, selectedPrice, storeProduct } from '../src/features/shop/utils/storeProduct.js';
 import { estimateBag } from '../src/features/cart/estimateBag.js';
 import { reconcileBag } from '../src/features/cart/reconcileBag.js';
 
@@ -84,4 +84,18 @@ test('bag estimates use store settings after discounts and avoid invented delive
   assert.deepEqual(estimateBag(80, 10, settings), { taxable: 70, shippingCost: 5, tax: 5.25, estimatedTotal: 80.25 });
   assert.equal(estimateBag(80, 5, settings).shippingCost, 0);
   assert.deepEqual(estimateBag(80, 10), { taxable: 70 });
+});
+
+// The same item may have a shared detail photo and unique swatch previews.
+test('selecting a colour changes card, detail and bag images without mixing colourways', () => {
+  const sample = { ...product, images: [
+    { url: 'detail' }, { url: 'white', color: 'Ivory' },
+    { url: 'green', thumbnail: 'green-sm', color: 'Forest' },
+  ] };
+  assert.deepEqual(galleryFor(sample, 'Forest'), ['green', 'detail']);
+  assert.deepEqual(galleryFor(sample, 'Forest', true), ['green-sm', 'detail']);
+  assert.deepEqual(galleryFor(sample, 'Ivory'), ['white', 'detail']);
+  assert.deepEqual(galleryFor(sample, 'Other'), ['detail']);
+  const bag = reducer(undefined, addToCart({ product: sample, selectedColor: 'Forest', selectedSize: '41' }));
+  assert.equal(bag.items[0].image, 'green-sm');
 });

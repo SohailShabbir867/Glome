@@ -20,6 +20,9 @@ const variantSchema = new mongoose.Schema(
 const imageSchema = new mongoose.Schema(
   {
     url: { type: String, required: true },
+    // A colour may have several angles. Untagged photos are shared across variants.
+    color: { type: String, trim: true },
+    thumbnail: String,
     publicId: { type: String },
     alt: { type: String, trim: true },
   },

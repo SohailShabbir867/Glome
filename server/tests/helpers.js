@@ -1,6 +1,8 @@
 // Shared setup for the integration tests. They run against a separate database
 // (glome_test) on the local MongoDB, so they never touch development data.
 process.env.NODE_ENV = 'test';
+// Isolate payment state even when local development has live credentials.
+process.env.STRIPE_MODE = 'off';
 process.env.CRON_ENABLED = 'false';
 process.env.MONGO_URI = process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27017/glome_test';
 process.env.CLIENT_URL ||= 'http://localhost:5173';
@@ -64,13 +66,14 @@ export const stopApp = async () => {
   await disconnectDB();
 };
 
-export const api = async (path, { token, method = 'GET', body, cookie, raw } = {}) => {
+export const api = async (path, { token, method = 'GET', body, cookie, raw, headers = {} } = {}) => {
   const res = await fetch(base + path, {
     method,
     headers: {
       'content-type': 'application/json',
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(cookie ? { cookie } : {}),
+      ...headers,
     },
     body: body ? JSON.stringify(body) : undefined,
   });

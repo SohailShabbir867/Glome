@@ -6,7 +6,7 @@ import { Modal } from '@/components/ui';
 import { imageUrl, money } from '@/lib/format';
 import { addToCart, MAX_QTY } from '@/features/cart/cartSlice';
 import { useWishlist } from '../hooks';
-import { firstOption, matchVariant, productLink, selectedPrice } from '../utils/storeProduct';
+import { galleryFor, firstOption, matchVariant, productLink, selectedPrice } from '../utils/storeProduct';
 import VariantPicker from './VariantPicker';
 
 export default function QuickViewModal({ product, onClose }) {
@@ -21,8 +21,7 @@ export default function QuickViewModal({ product, onClose }) {
   const [zoom, setZoom] = useState(false);
   // Keep the picker usable even if a shop upload is unavailable.
   const [failed, setFailed] = useState([]);
-  const images = (product.images || []).map((img) => img?.url || (typeof img === 'string' && img))
-    .filter(Boolean).map(imageUrl).filter((src) => !failed.includes(src));
+  const images = galleryFor(product, color).map(imageUrl).filter((src) => !failed.includes(src));
   const currentPhoto = images[photo] || images[0];
   const variant = matchVariant(product, color, size);
   const displayed = variant || product.variants.find((v) => v.size === size && v.color.name === color);
@@ -45,7 +44,7 @@ export default function QuickViewModal({ product, onClose }) {
           <button type="button" aria-label="Zoom product image" aria-pressed={zoom} disabled={!currentPhoto} onClick={() => setZoom(!zoom)}
             className="relative block h-[min(32dvh,18rem)] w-full overflow-hidden rounded-2xl bg-cream md:h-[22rem]">
             {currentPhoto ? <>
-            <img src={currentPhoto} alt={product.name} onError={() => { setFailed((urls) => [...urls, currentPhoto]); setPhoto(0); setZoom(false); }} className={'size-full object-contain transition-transform ' + (zoom ? 'scale-150' : '')} />
+            <img src={currentPhoto} alt={[product.name, color].join(' — ')} onError={() => { setFailed((urls) => [...urls, currentPhoto]); setPhoto(0); setZoom(false); }} className={'size-full object-contain transition-transform ' + (zoom ? 'scale-150' : '')} />
             <ZoomIn className="absolute right-3 bottom-3 rounded-full bg-white p-1" size={30} />
             </> : <span className="text-sm text-ink-muted">Photo unavailable</span>}
           </button>
@@ -68,6 +67,9 @@ export default function QuickViewModal({ product, onClose }) {
           </div>
           <VariantPicker product={product} color={color} size={size} onSize={setSize}
             onColor={(next) => {
+              // Start the new colour at its main photo and clear the previous magnification.
+              setPhoto(0);
+              setZoom(false);
               setColor(next);
               if (!matchVariant(product, next, size)) setSize(firstOption(product, next)?.size || '');
             }} />

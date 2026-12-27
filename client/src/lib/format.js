@@ -76,7 +76,8 @@ export const sortSizes = (sizes = []) =>
 // Images uploaded to the server come back as "/uploads/x.jpg"; remote images are absolute.
 export const imageUrl = (url) => {
   if (!url) return '/images/hero-fashion-rack.jpg';
-  if (url.startsWith('/uploads/')) {
+  // Database media follows the configured API host for split storefront deployments.
+  if (url.startsWith('/uploads/') || url.startsWith('/api/v1/media/')) {
     const apiBase = import.meta.env?.VITE_API_URL || '';
     if (/^https?:\/\//i.test(apiBase)) {
       try {

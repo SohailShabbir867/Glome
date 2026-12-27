@@ -2,34 +2,19 @@ import { Router } from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { v2 as cloudinary } from 'cloudinary';
+import { storeImage } from '../services/media.service.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
 import { INVENTORY_ROLES } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
-import { env } from '../config/env.js';
 
 export const UPLOAD_DIR = path.resolve(import.meta.dirname, '../../uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const isCloudinaryConfigured = () =>
-  Boolean(
-    env.CLOUDINARY_CLOUD_NAME?.trim() &&
-      env.CLOUDINARY_API_KEY?.trim() &&
-      env.CLOUDINARY_API_SECRET?.trim(),
-  );
-
-if (isCloudinaryConfigured()) {
-  cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME.trim(),
-    api_key: env.CLOUDINARY_API_KEY.trim(),
-    api_secret: env.CLOUDINARY_API_SECRET.trim(),
-    secure: true,
-  });
-}
-
+// Existing Cloudinary and disk URLs remain valid. New photos use shared MongoDB storage.
 export const verifyImageMagicBytes = async (filePath) => {
   const fd = await fs.promises.open(filePath, 'r');
   const buffer = Buffer.alloc(16);
@@ -82,7 +67,8 @@ const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 
 
 const upload = multer({
   storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
+    // Originals must never be available in the public legacy uploads directory.
+    destination: os.tmpdir(),
     filename: (req, file, cb) => cb(null, `${crypto.randomUUID()}${EXT[file.mimetype] || '.bin'}`),
   }),
   limits: { fileSize: 5 * 1024 * 1024, files: 8 },
@@ -100,45 +86,17 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.files?.length) throw ApiError.badRequest('Choose at least one image');
 
-    const hasCloudinary = isCloudinaryConfigured();
-
     const data = [];
-    for (const f of req.files) {
-      // Validate magic bytes to guard against forged MIME types
-      const verifiedMime = await verifyImageMagicBytes(f.path);
-      if (!verifiedMime) {
-        // Clean up uploaded files before throwing
-        for (const fileToClean of req.files) {
-          try { await fs.promises.unlink(fileToClean.path); } catch {}
-        }
-        throw ApiError.badRequest(`File content in "${f.originalname}" is not a valid JPG, PNG, WebP, or AVIF image`);
+    try {
+      for (const file of req.files) {
+        if (!(await verifyImageMagicBytes(file.path))) throw ApiError.badRequest('Invalid image type');
+        data.push(await storeImage(file.path));
       }
-
-      if (hasCloudinary) {
-        try {
-          const uploadResult = await cloudinary.uploader.upload(f.path, {
-            folder: 'glome/products',
-            resource_type: 'image',
-          });
-          try { await fs.promises.unlink(f.path); } catch {}
-          data.push({
-            url: uploadResult.secure_url,
-            publicId: uploadResult.public_id,
-            size: uploadResult.bytes || f.size,
-          });
-        } catch (cloudErr) {
-          // Clean up all disk files to prevent orphan files on Cloudinary failure
-          for (const fileToClean of req.files) {
-            try { await fs.promises.unlink(fileToClean.path); } catch {}
-          }
-          throw ApiError.badGateway(`Failed to upload image to cloud storage: ${cloudErr.message}`);
-        }
-      } else {
-        data.push({ url: `/uploads/${f.filename}`, size: f.size });
-      }
+      return sendSuccess(res, { statusCode: 201, message: 'Uploaded', data });
+    } finally {
+      // Always remove originals, including earlier files in a rejected multipart request.
+      await Promise.allSettled(req.files.map((file) => fs.promises.unlink(file.path)));
     }
-
-    return sendSuccess(res, { statusCode: 201, message: 'Uploaded', data });
   }),
 );
 

@@ -1,3 +1,4 @@
+import { startCheckout } from '../services/stripe.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import * as orders from '../services/order.service.js';
@@ -34,6 +35,12 @@ export const placeOrder = asyncHandler(async (req, res) => {
     );
   }
   return sendSuccess(res, { statusCode: 201, message: 'Order placed', data: order });
+});
+
+// Session creation is scoped to the signed-in owner and the saved server total.
+export const cardCheckout = asyncHandler(async (req, res) => {
+  const data = await startCheckout(req.user._id, req.params.id);
+  return sendSuccess(res, { data });
 });
 
 export const myOrders = asyncHandler(async (req, res) => {

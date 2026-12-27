@@ -22,7 +22,7 @@ import { addToCart, MAX_QTY } from '@/features/cart/cartSlice';
 import { useWishlist } from '@/features/shop/hooks';
 import { imageUrl, money } from '@/lib/format';
 import VariantPicker from '@/features/shop/components/VariantPicker';
-import { firstOption, isAvailable, matchVariant, selectedPrice, storeProduct } from '@/features/shop/utils/storeProduct';
+import { galleryFor, firstOption, isAvailable, matchVariant, selectedPrice, storeProduct } from '@/features/shop/utils/storeProduct';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -39,11 +39,10 @@ export default function ProductDetailPage() {
     enabled: Boolean(slug),
   });
 
-  // Use the catalogue adapter and resolve uploaded gallery URLs once per product.
+  // Preserve the photo-to-colour links from the catalogue for the entire product view.
   const product = useMemo(() => {
     if (!serverProduct) return null;
-    const images = (serverProduct.images || []).map((img) => img?.url).filter(Boolean).map(imageUrl);
-    return { ...storeProduct(serverProduct), images, image: images[0] };
+    return storeProduct(serverProduct);
   }, [serverProduct]);
 
   const prodId = product?._id || product?.id;
@@ -77,7 +76,7 @@ export default function ProductDetailPage() {
   // Sync state when product changes
   useEffect(() => {
     if (product) {
-      setActiveImage(product.image);
+      setActiveImage(null);
       setFailedImages([]);
       const first = product.variants.find((v) => v._id === requestedVariant) || firstOption(product);
       setSelectedSize(first?.size || '');
@@ -149,7 +148,7 @@ export default function ProductDetailPage() {
   }
 
   // If the selected photo fails, fall back to another photo of the same product.
-  const galleryImages = product.images.filter((src) => !failedImages.includes(src));
+  const galleryImages = galleryFor(product, selectedColor).map(imageUrl).filter((src) => !failedImages.includes(src));
 
   const currentImage = galleryImages.includes(activeImage) ? activeImage : galleryImages[0];
 
@@ -165,7 +164,7 @@ export default function ProductDetailPage() {
     if (!isSelectedInStock) return;
     dispatch(
       addToCart({
-        product,
+        product: { ...product, image: currentImage },
         selectedSize: matchedVariant?.size || selectedSize,
         selectedColor: matchedVariant?.color?.name || selectedColor,
         selectedVariantId: matchedVariant?._id,
@@ -251,7 +250,7 @@ export default function ProductDetailPage() {
                 onMouseLeave={() => setZoomPos({ x: 50, y: 50 })}>
                 {!currentImage ? (
                   <span className="text-sm text-ink-muted">Photo unavailable</span>
-                ) : <img src={currentImage} alt={product.name} onError={() => markFailed(currentImage)}
+                ) : <img src={currentImage} alt={[product.name, selectedColor].join(' — ')} onError={() => markFailed(currentImage)}
                   style={{ transformOrigin: zoomPos.x + '% ' + zoomPos.y + '%', transform: isZoomed ? 'scale(2)' : 'scale(1)' }}
                   className="size-full object-contain transition-transform duration-300" />}
               </button>
@@ -336,6 +335,8 @@ export default function ProductDetailPage() {
             {/* Share exact in-stock combinations with Quick View. Keep the chosen size when possible. */}
             <VariantPicker product={product} color={selectedColor} size={selectedSize} onSize={setSelectedSize}
               onColor={(next) => {
+                setActiveImage(null);
+                setIsZoomed(false);
                 setSelectedColor(next);
                 if (!matchVariant(product, next, selectedSize)) setSelectedSize(firstOption(product, next)?.size || '');
               }} />

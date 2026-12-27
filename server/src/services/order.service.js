@@ -1,3 +1,5 @@
+import { env } from '../config/env.js';
+import { photoFor } from './media.service.js';
 import { Order } from '../models/Order.model.js';
 import { Product } from '../models/Product.model.js';
 import { User } from '../models/User.model.js';
@@ -164,6 +166,12 @@ export const sanitizeCustomerOrder = (order) => {
   delete doc.internalNote;
   delete doc.assignedTo;
   delete doc.idempotencyKey;
+  // Only the authenticated checkout endpoint can issue a hosted payment URL.
+  if (doc.payment) {
+    doc.payment = { ...doc.payment };
+    delete doc.payment.sessionId;
+    delete doc.payment.mode;
+  }
 
   // Strip procurement cost from items
   if (Array.isArray(doc.items)) {
@@ -219,6 +227,10 @@ export const placeOrder = async (user, body) => {
   const quote = await quoteOrder({ items, couponCode, userId: user._id });
   if (couponCode && quote.couponError) throw ApiError.badRequest(quote.couponError);
 
+  // Prevent unsupported or zero-value card reservations before any stock is taken.
+  if (paymentMethod === PAYMENT_METHOD.CARD && (!availablePaymentMethods(quote.settings.store.currency).includes(paymentMethod) || quote.total <= 0)) {
+    throw ApiError.badRequest('Choose another payment method for this order.');
+  }
   let shippingAddress = address;
   if (addressId) {
     shippingAddress = user.addresses.id(addressId)?.toObject();
@@ -277,7 +289,7 @@ export const placeOrder = async (user, body) => {
             variantId: l.variant._id,
             name: l.product.name,
             slug: l.product.slug,
-            image: l.product.images[0]?.url,
+            image: photoFor(l.product.images, l.variant.color.name),
             sku: l.variant.sku,
             size: l.variant.size,
             color: l.variant.color.name,
@@ -297,6 +309,7 @@ export const placeOrder = async (user, body) => {
           },
           payment: {
             method: paymentMethod,
+            ...(paymentMethod === PAYMENT_METHOD.CARD && { currency: quote.settings.store.currency.toLowerCase(), mode: env.STRIPE_MODE }),
             status: PAYMENT_STATUS.PENDING,
           },
           subtotal: quote.subtotal,
@@ -459,13 +472,27 @@ const customerFacing = new Set([
   ORDER_STATUS.RETURNED,
 ]);
 
-export const changeStatus = async (id, { status, note, tracking, cancelReason }, actor) => {
+export const changeStatus = async (id, { status, note, tracking, cancelReason }, actor, expiredSessionId) => {
   const order = await Order.findById(id);
   if (!order) throw ApiError.notFound('Order not found');
 
   // Idempotent retry: if already in the target status, return current order
   if (order.status === status) return order;
 
+  // Protect inventory while a Stripe session can still collect payment.
+  const card = order.payment.method === PAYMENT_METHOD.CARD;
+  if (card) {
+    if (order.payment.status === PAYMENT_STATUS.PENDING &&
+        (status !== ORDER_STATUS.CANCELLED || (order.payment.sessionId && order.payment.sessionId !== expiredSessionId))) {
+      throw ApiError.conflict('Wait for Stripe to confirm payment or expire the checkout.');
+    }
+    if (order.payment.status === PAYMENT_STATUS.PAID && STOCK_RESTORING_STATUSES.includes(status)) {
+      throw ApiError.conflict('Refund this order in Stripe before cancelling or returning it.');
+    }
+    if (order.payment.status === PAYMENT_STATUS.REFUNDED && !STOCK_RESTORING_STATUSES.includes(status)) {
+      throw ApiError.conflict('A refunded order cannot be fulfilled.');
+    }
+  }
   const allowed = ORDER_STATUS_FLOW[order.status] || [];
   if (!allowed.includes(status)) {
     throw ApiError.badRequest(`An order that is ${order.status.replace(/_/g, ' ')} cannot become ${status.replace(/_/g, ' ')}`);
@@ -498,6 +525,7 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
   }
   if (status === ORDER_STATUS.CANCELLED) {
     setFields.cancelReason = cancelReason;
+    if (card && order.payment.status === PAYMENT_STATUS.PENDING) setFields['payment.status'] = PAYMENT_STATUS.FAILED;
     if (order.payment.status === PAYMENT_STATUS.PAID) {
       setFields['payment.status'] = PAYMENT_STATUS.REFUNDED;
       setFields['payment.refund'] = {
@@ -522,7 +550,9 @@ export const changeStatus = async (id, { status, note, tracking, cancelReason },
 
   // Atomic Compare-and-Set (CAS) transition on current status (SRV-007)
   const updatedOrder = await Order.findOneAndUpdate(
-    { _id: id, status: order.status },
+    { _id: id, status: order.status, ...(card && {
+      'payment.status': order.payment.status, 'payment.sessionId': order.payment.sessionId || { $exists: false },
+    }) },
     {
       $set: setFields,
       $push: {
@@ -621,6 +651,8 @@ export const markPaid = async (id, reference) => {
   const order = await Order.findById(id);
   if (!order) throw ApiError.notFound('Order not found');
 
+  // Staff cannot override provider payment confirmation.
+  if (order.payment.method === PAYMENT_METHOD.CARD) throw ApiError.conflict('Card payments are verified by Stripe.');
   if (order.status === ORDER_STATUS.CANCELLED || order.status === ORDER_STATUS.RETURNED) {
     throw ApiError.badRequest(`Cannot mark payment for an order with status "${order.status}"`);
   }
@@ -661,6 +693,8 @@ export const refundOrder = async (id, { amount, reason, reference } = {}, actor)
     throw ApiError.badRequest('Only paid orders can be refunded');
   }
 
+  // Recording a manual refund must never simulate a card refund.
+  if (order.payment.method === PAYMENT_METHOD.CARD) throw ApiError.conflict('Process the refund in Stripe.');
   const refundAmount = amount ? Math.min(Number(amount), order.total) : order.total;
   if (refundAmount <= 0) {
     throw ApiError.badRequest('Refund amount must be greater than zero');

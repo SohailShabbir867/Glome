@@ -67,6 +67,10 @@ const orderSchema = new mongoose.Schema(
         enum: Object.values(PAYMENT_STATUS),
         default: PAYMENT_STATUS.PENDING,
       },
+      // Bind the hosted session to one order and freeze its mode and currency at purchase.
+      sessionId: String,
+      mode: String,
+      currency: String,
       paidAt: Date,
       reference: String,
       refund: {
@@ -97,6 +101,8 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Support direct provider refund lookups without scanning unrelated orders.
+orderSchema.index({ 'payment.reference': 1 }, { sparse: true });
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ user: 1, createdAt: -1 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Eye, ShoppingBag, Star } from 'lucide-react';
-import { filteredOption, isAvailable, productLink, selectedPrice } from '../utils/storeProduct';
+import { galleryFor, filteredOption, isAvailable, productLink, selectedPrice } from '../utils/storeProduct';
 import { useWishlist } from '@/features/shop/hooks';
 import { imageUrl, money } from '@/lib/format';
 import TiltCard3D from '@/components/motion/TiltCard3D';
@@ -28,8 +28,8 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
   };
 
   // Preserve a real product picture if the alternate photo cannot load.
-  const mainImage = product.images?.[0]?.url || product.image;
-  const pictures = [mainImage, product.secondaryImage].filter(Boolean).map(imageUrl);
+  // Request only thumbnail files for the current swatch, including when a shop filter changes.
+  const pictures = galleryFor(product, selectedColor, true).map(imageUrl);
   const displayImage = (isHovered ? pictures.reverse() : pictures).find((url) => !failedImages.includes(url));
 
   const productUrl = productLink(product, option);
@@ -55,7 +55,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
             {!displayImage ? (
               <span className="grid size-full place-content-center text-xs text-ink-muted">Photo unavailable</span>
             ) : (
-              <img src={displayImage} alt={product.name} loading="lazy" onError={() => setFailedImages((failed) => [...failed, displayImage])}
+              <img src={displayImage} alt={[product.name, selectedColor].filter(Boolean).join(' — ')} loading="lazy" decoding="async" onError={() => setFailedImages((failed) => [...failed, displayImage])}
                 className="size-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" />
             )}
           </Link>
@@ -148,8 +148,8 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
                       setSwatch(color.name);
                     }}
                     aria-label={color.name} aria-pressed={isSelected} title={color.name}
-                    className={`h-6 w-6 rounded-full border border-black/15 transition-transform ${
-                      isSelected ? 'ring-1.5 ring-[#0b3b2c] scale-115' : 'hover:scale-110'
+                    className={`h-7 w-7 rounded-full border border-black/15 transition-transform ${
+                      isSelected ? 'ring-2 ring-offset-2 ring-[#0b3b2c]' : 'hover:scale-110'
                     }`}
                     style={{ backgroundColor: color.hex }}
                   />

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Building2,
+  CreditCard,
   Check,
   Copy,
   AlertTriangle,
@@ -290,7 +291,8 @@ export default function CheckoutPage() {
           quantity: item.quantity,
         })),
         couponCode: quote?.coupon?.code || undefined,
-        paymentMethod: paymentMethod === 'bank_transfer' ? 'bank_transfer' : 'cod',
+        // Pass the actual selection. The server rechecks availability before reserving stock.
+        paymentMethod,
         address: {
           fullName: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
           phone: formData.phone.trim(),
@@ -309,7 +311,22 @@ export default function CheckoutPage() {
         headers: { 'Idempotency-Key': checkoutKeyRef.current },
       });
       if (res.data?.data) {
-        setConfirmedOrderData(res.data.data);
+        // A reserved card order is unpaid until Stripe sends a verified event.
+        const order = res.data.data;
+        if (order.payment?.method === 'card') {
+          setOrderConfirmed(true);
+          dispatch(clearCart());
+          const orderPath = '/account/orders/' + order._id;
+          navigate(orderPath, { replace: true });
+          try {
+            const checkout = await api.post('/orders/mine/' + order._id + '/checkout');
+            window.location.assign(checkout.data.data.url);
+          } catch {
+            toast.error('Your order is reserved. Use Continue to Stripe to retry payment.');
+          }
+          return;
+        }
+        setConfirmedOrderData(order);
         setOrderConfirmed(true);
         dispatch(clearCart());
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -613,7 +630,7 @@ export default function CheckoutPage() {
                 <ShieldCheck className="h-6 w-6 text-[#0b3b2c]" />
               </div>
 
-              {/* Payment Option Tabs */}
+              {/* No raw card details are collected on the store domain. */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -628,7 +645,7 @@ export default function CheckoutPage() {
                   <div>
                     <span className="text-xs font-bold block text-gray-900">Cash on Delivery (COD)</span>
                     <span className="text-[11px] font-normal text-gray-500 block mt-0.5">
-                      Pay cash to the delivery rider upon inspecting your parcel.
+                      Pay the courier when your parcel arrives.
                     </span>
                   </div>
                 </button>
@@ -650,14 +667,22 @@ export default function CheckoutPage() {
                     </span>
                   </div>
                 </button>
+                {settings.paymentMethods?.includes('card') && (
+                  <button type="button" aria-pressed={paymentMethod === 'card'} onClick={() => setPaymentMethod('card')}
+                    className="flex items-start gap-3 rounded-2xl border-2 border-gray-200 p-4 text-left text-forest aria-pressed:border-forest aria-pressed:bg-forest/5 sm:col-span-2">
+                    <CreditCard className="mt-0.5 size-5 shrink-0" />
+                    <span><strong className="block text-sm">Credit or debit card</strong>
+                      <span className="text-xs text-ink-muted">Pay securely on Stripe, then return here to track your order.</span></span>
+                  </button>
+                )}
               </div>
 
               {/* Payment Details */}
               {paymentMethod === 'cod' && (
                 <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 space-y-1">
-                  <p className="font-bold">Doorstep Inspection Guarantee</p>
+                  <p className="font-bold">Cash on delivery</p>
                   <p className="text-emerald-800">
-                    Your order will be packaged in luxury sealed casing. Please have the exact total of{' '}
+                    Please have the exact total of{' '}
                     <strong>{formatPrice(quote?.total ?? cartSubtotal)}</strong> ready for our courier.
                   </p>
                 </div>
@@ -831,7 +856,7 @@ export default function CheckoutPage() {
                 ) : (
                   <>
                     <Lock className="h-4 w-4" />
-                    <span>Confirm Order{quote ? ` · ${formatPrice(quote.total)}` : ''}</span>
+                    <span>{paymentMethod === 'card' ? 'Continue to Stripe' : 'Confirm Order'}{quote ? ` · ${formatPrice(quote.total)}` : ''}</span>
                   </>
                 )}
               </button>

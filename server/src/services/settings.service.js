@@ -1,10 +1,10 @@
 import { Setting } from '../models/Setting.model.js';
 
-// Card payments require full Stripe Elements and webhook infrastructure.
-// Until real Stripe is wired, card payments remain disabled to prevent accepting raw/fake card data.
-export const availablePaymentMethods = () => [
-  'cod',
-  'bank_transfer',
+import { cardEnabled } from './stripe.service.js';
+
+// Only advertise a configured payment method for a supported store currency.
+export const availablePaymentMethods = (currency) => [
+  'cod', 'bank_transfer', ...(cardEnabled(currency) ? ['card'] : []),
 ];
 
 // The store settings live in one document. Create it on first read.
@@ -39,6 +39,6 @@ export const getPublicSettings = async () => {
     shipping: s.shipping,
     taxRate: s.taxRate,
     bankDetails: s.bankDetails,
-    paymentMethods: availablePaymentMethods(),
+    paymentMethods: availablePaymentMethods(s.store.currency),
   };
 };

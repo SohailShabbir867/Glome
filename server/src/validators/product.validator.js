@@ -79,6 +79,8 @@ const imageUrlSchema = z
   .refine(
     (u) =>
       /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(u) ||
+      // Allow only server-issued content hashes for local database images.
+      /^\/api\/v1\/media\/[a-f0-9]{64}\.webp$/.test(u) ||
       /^\/uploads\/[A-Za-z0-9_.-]+$/i.test(u),
     { message: 'Provide a valid image URL (http/https or /uploads/ filename)' },
   );
@@ -86,6 +88,8 @@ const imageUrlSchema = z
 const image = z.object({
   url: imageUrlSchema,
   publicId: z.string().optional(),
+  color: z.string().trim().min(1).max(80).optional(),
+  thumbnail: imageUrlSchema.optional(),
   alt: z.string().max(160).optional(),
 });
 

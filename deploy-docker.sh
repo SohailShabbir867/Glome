@@ -97,9 +97,7 @@ log_info "Waiting for container health checks..."
 sleep 5
 docker compose ps
 
-# Ensure catalogue is seeded and active
-log_info "Verifying catalogue in server container..."
-docker compose exec -T server node src/seed/seed-catalogue.js || true
+# Keep the store catalogue unchanged when deploying containers.
 
 # 5. Verify Health Probes
 log_info "Probing backend on port 5007..."

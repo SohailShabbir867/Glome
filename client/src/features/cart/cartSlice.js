@@ -1,4 +1,4 @@
-import { selectedPrice } from '../shop/utils/storeProduct.js';
+import { galleryFor, selectedPrice } from '../shop/utils/storeProduct.js';
 import { createSlice } from '@reduxjs/toolkit';
 
 export const MAX_QTY = 10;
@@ -55,6 +55,8 @@ export const cartSlice = createSlice({
       const variantId = matchedVariant._id;
       // Always derive the displayed amount from the selected option, including overrides.
       const price = selectedPrice(product, matchedVariant);
+      // Persist the matching swatch even when the shopper adds from the saved list.
+      const image = galleryFor(product, color, true)[0] || product.image;
 
       const existingIndex = state.items.findIndex(
         (item) => item.productId === prodId && item.variantId === variantId
@@ -63,6 +65,7 @@ export const cartSlice = createSlice({
       if (existingIndex >= 0) {
         state.items[existingIndex].quantity = Math.min(MAX_QTY, state.items[existingIndex].quantity + quantity);
         state.items[existingIndex].price = price;
+        state.items[existingIndex].image = image;
       } else {
         state.items.push({
           id: prodId,
@@ -70,7 +73,7 @@ export const cartSlice = createSlice({
           variantId: variantId || undefined,
           name: product.name,
           price,
-          image: product.image,
+          image,
           size,
           color,
           brand: product.brand,

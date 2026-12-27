@@ -1,3 +1,4 @@
+import { reconcileCards } from '../services/stripe.service.js';
 import { Cart } from '../models/Cart.model.js';
 import { Order } from '../models/Order.model.js';
 import { Product } from '../models/Product.model.js';
@@ -170,6 +171,13 @@ const cleanup = async () => {
 
 // name -> definition. `cron` uses the standard 5-field syntax.
 export const JOBS = {
+  // Release stale reservations only after checking the actual provider status.
+  cardReconciliation: {
+    label: 'Card payment reconciliation',
+    description: 'Checks overdue Stripe sessions and releases expired reservations.',
+    cron: '*/10 * * * *',
+    run: reconcileCards,
+  },
   abandonedCart: {
     label: 'Abandoned bag reminders',
     description: 'Emails customers who left items in their bag, with a 5% code that expires in 3 days.',

@@ -610,7 +610,7 @@ if [ "$RUN_BACKEND" -eq 1 ]; then
   fi
   ok "API healthy on port $API_PORT."
 
-  node "$APP_DIR/server/src/seed/seed-catalogue.js" || warn "Catalogue verification failed (non-fatal)."
+  # Catalogue changes belong to the admin API or an explicit import. Never seed on deployment.
 fi
 
 # ------------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { photoFor } from './media.service.js';
 import { User } from '../models/User.model.js';
 import { Cart } from '../models/Cart.model.js';
 import { Product } from '../models/Product.model.js';
@@ -95,7 +96,7 @@ const hydrateCart = async (cart) => {
         name: product.name,
         slug: product.slug,
         brand: product.brand,
-        image: product.images[0]?.url,
+        image: photoFor(product.images, variant.color.name),
         size: variant.size,
         color: variant.color.name,
         colorHex: variant.color.hex,

@@ -52,3 +52,12 @@ export function productLink(product, variant) {
   const path = '/product/' + encodeURIComponent(product.slug);
   return variant?._id ? path + '?variant=' + encodeURIComponent(variant._id) : path;
 }
+
+// Place matching photos first and keep shared detail shots. Never hover into a different colour.
+export function galleryFor(product, color, small = false) {
+  const photos = product?.images || [];
+  const matching = color ? photos.filter((p) => p.color === color) : [];
+  const shared = photos.filter((p) => !p.color);
+  const visible = [...matching, ...shared];
+  return visible.map((photo) => (small && photo.thumbnail) || photo.url || (typeof photo === 'string' && photo)).filter(Boolean);
+}

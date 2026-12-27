@@ -40,7 +40,8 @@ export default function ProductEditor({ productId, onClose }) {
     setForm({
       name: p.name, description: p.description, brand: p.brand || '', category: p.category?._id || '', audience: p.audience, price: p.price, costPrice: p.costPrice ?? '',
       discountPercent: p.discountPercent, lowStockThreshold: p.lowStockThreshold, isFeatured: p.isFeatured, isTrending: Boolean(p.isTrending), isActive: p.isActive,
-      images: p.images.map((i) => ({ url: i.url, alt: i.alt })),
+      // Preserve existing colour assignments and optimized thumbnails when editing price or stock.
+      images: p.images.map(({ url, thumbnail, alt, color, publicId }) => ({ url, thumbnail, alt, color, publicId })),
       variants: p.variants.map((v) => ({ _id: v._id, sku: v.sku, size: v.size, color: v.color, stock: v.stock, priceOverride: v.priceOverride ?? '' })),
     });
   }, [existing.data]);
@@ -56,7 +57,7 @@ export default function ProductEditor({ productId, onClose }) {
       [...files].forEach((f) => body.append('images', f));
       const { data } = await api.post('/staff/uploads', body);
       const uploaded = data.data || [];
-      setForm((f) => ({ ...f, images: [...f.images, ...uploaded.map((d) => ({ url: d.url }))] }));
+      setForm((f) => ({ ...f, images: [...f.images, ...uploaded.map(({ url, thumbnail }) => ({ url, thumbnail }))] }));
       if (uploaded.length) toast.success(`Uploaded ${uploaded.length} image${uploaded.length > 1 ? 's' : ''}`);
     } catch (e) {
       toast.error(getErrorMessage(e));
@@ -99,7 +100,7 @@ export default function ProductEditor({ productId, onClose }) {
     mutationFn: () => (isNew ? post('/staff/products', payload()) : put(`/staff/products/${productId}`, payload())),
     onSuccess: ({ message }) => {
       toast.success(message);
-      ['admin-products', 'products', 'inventory', 'product', 'admin-dashboard', 'facets'].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
+      ['admin-products', 'shopProducts', 'saleProducts', 'categories', 'wishlist', 'wishlistProducts', 'products', 'inventory', 'product', 'admin-dashboard', 'facets'].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
       onClose();
     },
     onError: (e) => {
@@ -181,11 +182,22 @@ export default function ProductEditor({ productId, onClose }) {
               {form.images.map((img, i) => (
                 <li key={img.url + i} className="group relative">
                   <img src={resolveImageUrl(img.url)} alt="" className="h-24 w-24 rounded-xl border border-line object-cover" />
-                  {i === 0 && <span className="absolute bottom-1 left-1 rounded-full bg-forest px-2 py-0.5 text-xs font-semibold text-white">Main</span>}
+                  {i === 0 && <span className="absolute top-1 left-1 rounded-full bg-forest px-2 py-0.5 text-xs font-semibold text-white">Main</span>}
                   <button type="button" onClick={() => setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }))} aria-label="Remove image" className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-danger text-white shadow"><X className="h-4 w-4" /></button>
                   {i > 0 && (
                     <button type="button" onClick={() => setForm((f) => { const imgs = [...f.images]; [imgs[0], imgs[i]] = [imgs[i], imgs[0]]; return { ...f, images: imgs }; })} className="absolute inset-x-1 top-1 hidden rounded-full bg-white/95 py-0.5 text-xs font-semibold text-forest group-focus-within:block group-hover:block">Make main</button>
                   )}
+                  {/* Select a specific swatch or keep the photo visible for every colour. */}
+                  <select aria-label={'Colour for photo ' + (i + 1)} value={img.color || ''}
+                    className="mt-2 min-h-10 w-24 rounded-lg border border-line bg-white p-1 text-xs"
+                    onChange={(event) => {
+                      const color = event.target.value || undefined;
+                      setForm((curr) => ({ ...curr, images: curr.images.map((photo, index) => index === i ? { ...photo, color } : photo) }));
+                    }}>
+                    <option value="">All colours</option>
+                    {[...new Set([...form.variants.map((v) => v.color.name.trim()), img.color].filter(Boolean))].map((name) =>
+                      <option key={name} value={name}>{name}</option>)}
+                  </select>
                 </li>
               ))}
               <li>

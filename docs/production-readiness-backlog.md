@@ -1,5 +1,16 @@
 # GLOME storefront changes and launch checklist
 
+## Catalog and checkout release
+
+| ID | Change | Verification |
+| --- | --- | --- |
+| IMG-01 | Added compressed MongoDB images, thumbnail URLs and swatch assignment in the editor. | Confirm the correct colour in listing, detail, Quick View, wishlist, bag and order snapshots. |
+| UI-06 | Added toe perforations, welt, stitching and material batching to the 3D sneaker. Paused rotation when working on a part and added WebGL retry. | Switch between colour presets and individual parts on desktop and mobile. |
+| PAY-01 | Added Stripe-hosted Checkout, signed events, expiration, recovery and full refund confirmation. | Run the isolated tests and then the provider-backed sandbox checks in [payment setup](payments-and-catalog.md). |
+| OPS-01 | Removed deployment seeding and fixed authenticated backups on the PM2 release path. | Check the backup before each release and schedule a staging restore drill. |
+
+The updated suite passed 77 server tests and 7 client tests with an isolated MongoDB container. Lint, the Vite production build and the production dependency audit also passed. Live card processing remains disabled until the owner configures Stripe.
+
 ## Storefront corrections after 3a60846
 
 | ID | Change | How to verify |
@@ -26,7 +37,7 @@ The [campaign artwork notes](storefront-artwork.md) document the generated image
 - Admin product and category editing remains available. Category updates reject missing parents, cycles and unsupported levels.
 - Search, filters, sorting, counts and pagination run on the server. Stable tie-breaking keeps results ordered across pages. Public product cards use real review counts and availability.
 
-## Local verification
+## Earlier local verification for ebd1681
 
 - Run `npm run lint` and `npm run build` from the repository root. On this Windows machine the minified build used a writable workspace temporary directory for esbuild.
 - Run `node --test client/tests/storefront.test.js` for the six storefront regression tests. The client CI job now includes this command.
