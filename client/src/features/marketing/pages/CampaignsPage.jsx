@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Mail, Pencil, Plus, Send, Trash2, Users } from 'lucide-react';
+import { Copy, Mail, Monitor, Pencil, Plus, Send, Smartphone, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, Card, Drawer, EmptyState, ErrorState, Input, Select, Skeleton, Textarea, useConfirm } from '@/components/ui';
 import { del, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api';
@@ -97,6 +97,7 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
   const [id, setId] = useState(campaign?._id || null);
   const [errors, setErrors] = useState({});
   const [testTo, setTestTo] = useState(user.email);
+  const [previewDevice, setPreviewDevice] = useState('desktop');
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const audience = useQuery({ queryKey: ['audience', form.segment], queryFn: async () => (await get('/staff/marketing/campaigns/audience', { segment: form.segment })).data.count });
@@ -177,24 +178,48 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
             <Input label="Schedule for later (optional)" type="datetime-local" value={form.scheduledAt} onChange={set('scheduledAt')} error={errors.scheduledAt} hint="Leave empty to send now or save as a draft." wrapperClassName="mt-4" />
           </div>
 
-          <div className="flex items-end gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Input label="Send a test to" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} wrapperClassName="flex-1" />
-            <Button variant="outline" onClick={() => test.mutate()} loading={test.isPending}>Send test</Button>
+            <Button variant="outline" onClick={() => test.mutate()} loading={test.isPending} className="w-full sm:w-auto">Send test</Button>
           </div>
         </div>
 
         <aside className="border-t border-line bg-cream p-5 lg:border-l lg:border-t-0" aria-label="Email preview">
-          <p className="mb-3 text-sm font-semibold text-forest">Preview</p>
-          <div className="overflow-hidden rounded-2xl border border-line bg-white text-sm shadow-card">
-            <div className="bg-forest px-6 py-4 font-serif text-2xl font-bold text-white">Glome</div>
-            <div className="space-y-4 p-6">
-              <p className="text-xs text-ink-light">{form.subject || 'Subject line'}</p>
-              <h2 className="font-serif text-2xl font-bold leading-tight text-forest">{form.headline || form.subject || 'Headline'}</h2>
-              {paragraphs.map((p, i) => <p key={i} className="whitespace-pre-wrap leading-relaxed text-forest">{p}</p>)}
-              {form.couponCode && <p className="rounded-xl border border-dashed border-caramel bg-cream p-3 text-center text-forest">Use code <strong className="tracking-wider">{form.couponCode}</strong> at checkout</p>}
-              {form.ctaLabel && <span className="inline-block rounded-full bg-caramel px-6 py-3 font-bold text-white">{form.ctaLabel}</span>}
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-forest">Preview</p>
+            <div className="inline-flex rounded-lg border border-line bg-white p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setPreviewDevice('desktop')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition-colors ${previewDevice === 'desktop' ? 'bg-forest text-white' : 'text-ink-muted hover:text-forest'}`}
+                aria-pressed={previewDevice === 'desktop'}
+              >
+                <Monitor className="h-3.5 w-3.5" aria-hidden /> Desktop
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewDevice('mobile')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition-colors ${previewDevice === 'mobile' ? 'bg-forest text-white' : 'text-ink-muted hover:text-forest'}`}
+                aria-pressed={previewDevice === 'mobile'}
+              >
+                <Smartphone className="h-3.5 w-3.5" aria-hidden /> Mobile
+              </button>
             </div>
-            <p className="border-t border-line px-6 py-3 text-xs text-ink-muted">Unsubscribe from marketing emails</p>
+          </div>
+          <div className={`mx-auto overflow-hidden border border-line bg-white text-sm shadow-card transition-all ${previewDevice === 'mobile' ? 'max-w-[340px] rounded-[14px]' : 'w-full rounded-2xl'}`}>
+            <div className={`bg-forest font-serif text-2xl font-bold text-white ${previewDevice === 'mobile' ? 'px-5 py-4' : 'px-6 py-4'}`}>Glome</div>
+            <div className={`space-y-4 break-words ${previewDevice === 'mobile' ? 'p-5' : 'p-6'}`}>
+              <p className="text-xs text-ink-light break-words">{form.subject || 'Subject line'}</p>
+              <h2 className={`font-serif font-bold leading-tight text-forest break-words ${previewDevice === 'mobile' ? 'text-xl' : 'text-2xl'}`}>{form.headline || form.subject || 'Headline'}</h2>
+              {paragraphs.map((p, i) => <p key={i} className="whitespace-pre-wrap break-words leading-relaxed text-forest">{p}</p>)}
+              {form.couponCode && <p className="rounded-xl border border-dashed border-caramel bg-cream p-3 text-center text-forest">Use code <strong className="tracking-wider">{form.couponCode}</strong> at checkout</p>}
+              {form.ctaLabel && (
+                <span className={`rounded-full bg-caramel px-6 py-3 text-center font-bold text-white ${previewDevice === 'mobile' ? 'block w-full' : 'inline-block'}`}>
+                  {form.ctaLabel}
+                </span>
+              )}
+            </div>
+            <p className={`border-t border-line py-3 text-xs text-ink-muted ${previewDevice === 'mobile' ? 'px-5' : 'px-6'}`}>Unsubscribe from marketing emails</p>
           </div>
         </aside>
       </div>

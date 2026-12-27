@@ -24,8 +24,8 @@ export default function NewsletterConfirmPage() {
   }, [token]);
 
   return (
-    <main id="main" className="grid min-h-screen place-items-center bg-cream px-6 text-center py-16">
-      <div className="max-w-md w-full bg-white p-8 rounded-3xl border border-line shadow-card">
+    <main id="main" className="grid min-h-screen place-items-center bg-cream px-4 py-12 text-center sm:px-6 sm:py-16">
+      <div className="w-full max-w-md rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
         <MailCheck className="mx-auto h-12 w-12 text-forest" aria-hidden />
 
         {status === 'loading' && (

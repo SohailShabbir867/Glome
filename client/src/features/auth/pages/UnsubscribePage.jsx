@@ -26,8 +26,8 @@ export default function UnsubscribePage() {
   };
 
   return (
-    <main id="main" className="grid min-h-screen place-items-center bg-cream px-6 text-center">
-      <div className="max-w-md w-full bg-white p-8 rounded-3xl border border-line shadow-card">
+    <main id="main" className="grid min-h-screen place-items-center bg-cream px-4 py-12 text-center sm:px-6">
+      <div className="w-full max-w-md rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
         <MailX className="mx-auto h-12 w-12 text-forest" aria-hidden />
 
         {status === 'idle' && (
@@ -75,8 +75,8 @@ export default function UnsubscribePage() {
           </div>
         )}
 
-        <div className="mt-8 flex justify-center gap-3">
-          <Button to="/">Back to Store</Button>
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Button to="/" className="w-full sm:w-auto">Back to Store</Button>
           <Link
             to="/account/profile"
             className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-caramel hover:underline"
