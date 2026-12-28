@@ -101,21 +101,69 @@ export default function StaffOrdersPage() {
           <EmptyState icon={ShoppingBag} title="No orders here" description={q || status || mine ? 'Try a different filter or search.' : 'New orders will appear as soon as customers place them.'} />
         ) : (
           <div className={`px-2 pb-2 ${orders.isPlaceholderData ? 'opacity-60' : ''}`}>
-            <Table
-              caption="Orders"
-              rows={rows}
-              onRowClick={(o) => update({ open: o._id })}
-              columns={[
-                { key: 'orderNumber', header: 'Order', render: (o) => <span className="font-semibold text-forest">{/* Preserve the demo label after switching to live sales. */}{o.isDemo && 'Demo · '}{o.orderNumber}</span> },
-                { key: 'customer', header: 'Customer', render: (o) => <span><span className="block font-semibold text-forest">{o.user?.name || o.shippingAddress.fullName}</span><span className="text-xs text-ink-muted">{o.shippingAddress.city}</span></span> },
-                { key: 'createdAt', header: 'Placed', render: (o) => <span className="text-ink-muted">{dateTime(o.createdAt)}</span> },
-                { key: 'items', header: 'Items', align: 'right', render: (o) => o.items.reduce((s, i) => s + i.quantity, 0) },
-                { key: 'total', header: 'Total', align: 'right', render: (o) => <strong className="text-forest">{money(o.total)}</strong> },
-                { key: 'payment', header: 'Payment', render: (o) => <PaymentBadge status={o.payment.status} /> },
-                { key: 'status', header: 'Status', render: (o) => <OrderStatusBadge status={o.status} /> },
-                { key: 'assignedTo', header: 'Handled by', render: (o) => <span className="text-ink-muted">{o.assignedTo?.name || '—'}</span> },
-              ]}
-            />
+            <div className="hidden md:block">
+              <Table
+                caption="Orders"
+                rows={rows}
+                onRowClick={(o) => update({ open: o._id })}
+                columns={[
+                  { key: 'orderNumber', header: 'Order', render: (o) => <span className="font-semibold text-forest">{/* Preserve the demo label after switching to live sales. */}{o.isDemo && 'Demo · '}{o.orderNumber}</span> },
+                  { key: 'customer', header: 'Customer', render: (o) => <span><span className="block font-semibold text-forest">{o.user?.name || o.shippingAddress.fullName}</span><span className="text-xs text-ink-muted">{o.shippingAddress.city}</span></span> },
+                  { key: 'createdAt', header: 'Placed', render: (o) => <span className="text-ink-muted">{dateTime(o.createdAt)}</span> },
+                  { key: 'items', header: 'Items', align: 'right', render: (o) => o.items.reduce((s, i) => s + i.quantity, 0) },
+                  { key: 'total', header: 'Total', align: 'right', render: (o) => <strong className="text-forest">{money(o.total)}</strong> },
+                  { key: 'payment', header: 'Payment', render: (o) => <PaymentBadge status={o.payment.status} /> },
+                  { key: 'status', header: 'Status', render: (o) => <OrderStatusBadge status={o.status} /> },
+                  { key: 'assignedTo', header: 'Handled by', render: (o) => <span className="text-ink-muted">{o.assignedTo?.name || '—'}</span> },
+                ]}
+              />
+            </div>
+            <ul aria-label="Orders" className="divide-y divide-line/70 md:hidden">
+              {rows.map((o) => {
+                const itemCount = o.items.reduce((s, i) => s + i.quantity, 0);
+                return (
+                  <li key={o._id}>
+                    <button
+                      type="button"
+                      onClick={() => update({ open: o._id })}
+                      className="block w-full rounded-xl px-2.5 py-3.5 text-left transition-colors hover:bg-cream focus-visible:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/30"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold text-forest">
+                            {o.isDemo && 'Demo · '}
+                            {o.orderNumber}
+                          </p>
+                          <p className="mt-0.5 truncate text-sm font-medium text-forest">
+                            {o.user?.name || o.shippingAddress.fullName}
+                            {o.shippingAddress.city && <span className="font-normal text-ink-muted"> · {o.shippingAddress.city}</span>}
+                          </p>
+                        </div>
+                        <strong className="shrink-0 text-sm text-forest tabular">{money(o.total)}</strong>
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <OrderStatusBadge status={o.status} />
+                        <PaymentBadge status={o.payment.status} />
+                      </div>
+                      <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                        <div className="min-w-0">
+                          <dt className="inline text-ink-muted">Placed: </dt>
+                          <dd className="inline text-forest tabular">{dateTime(o.createdAt)}</dd>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <dt className="inline text-ink-muted">Items: </dt>
+                          <dd className="inline font-semibold text-forest tabular">{itemCount}</dd>
+                        </div>
+                        <div className="col-span-2 min-w-0">
+                          <dt className="inline text-ink-muted">Handled by: </dt>
+                          <dd className="inline break-words text-forest">{o.assignedTo?.name || '—'}</dd>
+                        </div>
+                      </dl>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
             <div className="px-3 pb-3"><Pagination meta={orders.data?.meta} onPage={(p) => update({ page: p })} /></div>
           </div>
         )}
