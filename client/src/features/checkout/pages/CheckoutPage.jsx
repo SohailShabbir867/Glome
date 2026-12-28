@@ -767,9 +767,11 @@ export default function CheckoutPage() {
                     key={`${item.id}-${item.size}-${item.color}`}
                     className="flex items-center gap-3.5 pt-3 first:pt-0"
                   >
-                    <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-stone-100 border border-gray-200 shrink-0">
-                      <img src={imageUrl(item.image)} alt={item.name} className="h-full w-full object-cover" />
-                      <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] font-bold text-white shadow-2xs">
+                    <div className="relative h-16 w-16 shrink-0">
+                      <div className="h-full w-full overflow-hidden rounded-2xl bg-stone-100 border border-gray-200">
+                        <img src={imageUrl(item.image)} alt={item.name} className="h-full w-full object-cover" />
+                      </div>
+                      <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] font-bold text-white shadow-2xs">
                         {item.quantity}
                       </span>
                     </div>
@@ -791,16 +793,17 @@ export default function CheckoutPage() {
                 <div className="flex gap-2">
                   <input
                     type="text"
+                    aria-label="Coupon code"
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
-                    placeholder="Coupon Code (e.g. WELCOME10)"
-                    className="flex-1 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2 text-xs uppercase text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
+                    placeholder="Coupon code"
+                    className="min-w-0 flex-1 min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 sm:py-2 text-base sm:text-xs uppercase text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleApplyPromo}
                     disabled={quoteLoading}
-                    className="rounded-xl bg-[#0b3b2c] px-4 py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-11 sm:min-h-0 shrink-0 rounded-xl bg-[#0b3b2c] px-4 py-2.5 sm:py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
                   >
                     Apply
                   </button>
