@@ -10,6 +10,7 @@ test('admin overview imports compactMoney for its inventory mini metrics', () =>
   assert.match(overviewSource, /import\s*\{[^}]*\bcompactMoney\b[^}]*\}\s*from\s*['"]@\/lib\/format['"]/);
   assert.match(overviewSource, /compactMoney\(d\.inventory\.costValue\)/);
   assert.match(overviewSource, /compactMoney\(d\.inventory\.retailValue\)/);
+  assert.match(overviewSource, /hint="Total sales in selected period"/);
 });
 
 test('large two-decimal KPI values wrap inside narrow cards while larger layouts retain sizing', () => {

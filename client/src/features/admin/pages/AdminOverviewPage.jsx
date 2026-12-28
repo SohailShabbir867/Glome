@@ -82,7 +82,7 @@ export default function AdminOverviewPage() {
 
       {/* KPIs */}
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
-        <StatCard label="Revenue" value={money(k.revenue.value)} change={k.revenue.change} hint={money(k.revenue.value)} spark={spark('revenue')} color={PALETTE[0]} />
+        <StatCard label="Revenue" value={money(k.revenue.value)} change={k.revenue.change} hint="Total sales in selected period" spark={spark('revenue')} color={PALETTE[0]} />
         <StatCard label="Orders" value={num(k.orders.value)} change={k.orders.change} hint={`${num(k.units.value)} items sold`} spark={spark('orders')} color={PALETTE[1]} />
         <StatCard label="Average order" value={money(k.aov.value)} change={k.aov.change} hint="Per order" color={PALETTE[2]} />
         <StatCard label="Gross profit" value={money(k.profit.value)} change={k.profit.change} hint={`${percent(margin, 0)} margin`} color={PALETTE[3]} />
