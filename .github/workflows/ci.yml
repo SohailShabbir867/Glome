@@ -83,5 +83,8 @@ jobs:
       - name: Storefront regression tests
         run: node --test client/tests/storefront.test.js
 
+      - name: Session and checkout regression tests
+        run: node --test client/tests/requestPolicy.test.js client/tests/session.integration.test.js client/tests/checkout-settings.test.js
+
       - name: Build Client Production Bundle
         run: npm run build -w client
