@@ -83,5 +83,8 @@ jobs:
       - name: Storefront regression tests
         run: node --test client/tests/storefront.test.js
 
+      - name: Admin filter regression tests
+        run: node --test client/tests/admin-filters.test.js
+
       - name: Build Client Production Bundle
         run: npm run build -w client
