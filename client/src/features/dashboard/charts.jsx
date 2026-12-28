@@ -95,7 +95,7 @@ export function RevenueChart({ series, bucket = 'day', height = 320 }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Chart metric" className="inline-flex rounded-full bg-cream p-1">
           {[['revenue', 'Revenue'], ['orders', 'Orders']].map(([v, l]) => (
-            <button key={v} onClick={() => setMetric(v)} aria-pressed={metric === v} className={`h-9 rounded-full px-4 text-sm font-semibold ${metric === v ? 'bg-white text-forest shadow-card' : 'text-ink-muted'}`}>{l}</button>
+          <button key={v} onClick={() => setMetric(v)} aria-pressed={metric === v} className={`h-11 sm:h-9 rounded-full px-4 text-sm font-semibold ${metric === v ? 'bg-white text-forest shadow-card' : 'text-ink-muted'}`}>{l}</button>
           ))}
         </div>
         <div className="flex items-center gap-4 text-xs text-ink-muted">
