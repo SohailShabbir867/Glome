@@ -8,6 +8,7 @@ import { del, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api'
 import { dateTime, num } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import PageHeader from '@/features/dashboard/PageHeader';
+import { audienceQueryParams } from '../queryParams';
 
 export const SEGMENTS = {
   all: 'Everyone who agreed to marketing',
@@ -100,7 +101,7 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
   const [previewDevice, setPreviewDevice] = useState('desktop');
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const audience = useQuery({ queryKey: ['audience', form.segment], queryFn: async () => (await get('/staff/marketing/campaigns/audience', { segment: form.segment })).data.count });
+  const audience = useQuery({ queryKey: ['audience', form.segment], queryFn: async () => (await get('/staff/marketing/campaigns/audience', { params: audienceQueryParams(form.segment) })).data.count });
   const coupons = useQuery({ queryKey: ['coupons'], queryFn: async () => (await get('/staff/coupons')).data });
 
   const body = () => ({
