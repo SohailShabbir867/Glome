@@ -140,9 +140,9 @@ export default function ProductsAdminPage() {
                     const isActive = productStatus === PRODUCT_STATUS.ACTIVE;
                     return (
                       <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(p._id)} aria-label={`Edit ${p.name}`}><Pencil className="h-4 w-4" aria-hidden /></Button>
+                        <Button size="sm" variant="ghost" className="min-h-11" onClick={() => setEditing(p._id)} aria-label={`Edit ${p.name}`}><Pencil className="h-4 w-4" aria-hidden /></Button>
                         {isActive ? (
-                          <Button size="sm" variant="ghost" onClick={() => archive(p)} aria-label={`Archive ${p.name}`}><Archive className="h-4 w-4" aria-hidden /></Button>
+                          <Button size="sm" variant="ghost" className="min-h-11" onClick={() => archive(p)} aria-label={`Archive ${p.name}`}><Archive className="h-4 w-4" aria-hidden /></Button>
                         ) : (
                           <Button
                             size="sm"

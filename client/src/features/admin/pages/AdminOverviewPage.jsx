@@ -57,21 +57,21 @@ export default function AdminOverviewPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/admin/inventory"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest hover:border-forest transition-colors"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest hover:border-forest transition-colors"
           >
             <Warehouse className="h-3.5 w-3.5 text-caramel" />
             Manage Stock
           </Link>
           <Link
             to="/admin/offers"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-light transition-colors shadow-xs"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-light transition-colors shadow-xs"
           >
             <Percent className="h-3.5 w-3.5 text-gold" />
             Put Offer / Coupon
           </Link>
           <Link
             to="/admin/products"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest hover:border-forest transition-colors"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest hover:border-forest transition-colors"
           >
             <Package className="h-3.5 w-3.5 text-forest" />
             Products
@@ -283,7 +283,7 @@ export default function AdminOverviewPage() {
       </div>
 
       <div className="flex justify-end">
-        <button onClick={() => downloadFile('/staff/export/orders', 'orders.csv')} className="flex items-center gap-2 text-sm font-semibold text-caramel hover:underline cursor-pointer"><Download className="h-4 w-4" aria-hidden /> Download all orders (CSV)</button>
+        <button onClick={() => downloadFile('/staff/export/orders', 'orders.csv')} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-caramel hover:underline cursor-pointer"><Download className="h-4 w-4" aria-hidden /> Download all orders (CSV)</button>
       </div>
     </motion.div>
   );
