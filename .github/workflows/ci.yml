@@ -90,7 +90,7 @@ jobs:
         run: node --test client/tests/requestPolicy.test.js client/tests/session.integration.test.js client/tests/checkout-settings.test.js
 
       - name: Campaign audience regression tests
-        run: node --test client/tests/a09-audience.test.js
+        run: node --test client/tests/a09-audience.test.js client/tests/a09-audience-state.test.js
 
       - name: Build Client Production Bundle
         run: npm run build -w client
