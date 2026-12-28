@@ -66,42 +66,42 @@ export default function Footer() {
             <h4 className="font-serif text-sm font-bold text-white tracking-wide">Quick Links</h4>
             <ul className="space-y-2 text-[#dce7e2]">
               <li>
-                <Link to="/" className="hover:text-white transition-colors">
+                <Link to="/" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Home
                 </Link>
               </li>
               <li>
-                <Link to="/shop" className="hover:text-white transition-colors">
+                <Link to="/shop" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Shop All
                 </Link>
               </li>
               <li>
-                <Link to="/men" className="hover:text-white transition-colors">
+                <Link to="/men" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Men&apos;s Clothing
                 </Link>
               </li>
               <li>
-                <Link to="/women" className="hover:text-white transition-colors">
+                <Link to="/women" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Women&apos;s Wear
                 </Link>
               </li>
               <li>
-                <Link to="/shoes" className="hover:text-white transition-colors">
+                <Link to="/shoes" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Shoes
                 </Link>
               </li>
               <li>
-                <Link to="/accessories" className="hover:text-white transition-colors">
+                <Link to="/accessories" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Accessories
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="hover:text-white transition-colors">
+                <Link to="/about" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   About Us
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-white transition-colors">
+                <Link to="/contact" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Contact
                 </Link>
               </li>
@@ -113,27 +113,27 @@ export default function Footer() {
             <h4 className="font-serif text-sm font-bold text-white tracking-wide">Customer Care</h4>
             <ul className="space-y-2 text-[#dce7e2]">
               <li>
-                <Link to="/faqs" className="hover:text-white transition-colors">
+                <Link to="/faqs" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   FAQs
                 </Link>
               </li>
               <li>
-                <Link to="/shipping" className="hover:text-white transition-colors">
+                <Link to="/shipping" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Shipping &amp; Delivery
                 </Link>
               </li>
               <li>
-                <Link to="/returns" className="hover:text-white transition-colors">
+                <Link to="/returns" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Returns &amp; Refunds
                 </Link>
               </li>
               <li>
-                <Link to="/track-order" className="hover:text-white transition-colors">
+                <Link to="/track-order" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Track Order
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-white transition-colors">
+                <Link to="/contact" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
                   Contact Us
                 </Link>
               </li>
@@ -198,11 +198,11 @@ export default function Footer() {
         <div className="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[#dce7e2]">
           <p>&copy; {new Date().getFullYear()} Glome. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <Link to="/privacy" className="hover:text-white transition-colors">
+            <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
               Privacy Policy
             </Link>
             <span className="text-white/20">|</span>
-            <Link to="/terms" className="hover:text-white transition-colors">
+            <Link to="/terms" className="inline-flex min-h-11 items-center hover:text-white transition-colors">
               Terms &amp; Conditions
             </Link>
           </div>

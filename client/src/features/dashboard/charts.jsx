@@ -19,7 +19,7 @@ export function RangeSelect({ value, onChange }) {
           key={v}
           onClick={() => onChange(v)}
           aria-pressed={value === v}
-          className={`h-9 rounded-full px-4 text-sm font-semibold transition-colors ${value === v ? 'bg-forest text-white' : 'text-forest hover:bg-forest/5'}`}
+          className={`min-h-11 rounded-full px-4 text-sm font-semibold transition-colors ${value === v ? 'bg-forest text-white' : 'text-forest hover:bg-forest/5'}`}
         >
           {label}
         </button>
