@@ -19,6 +19,7 @@ import PasswordInput from '@/features/auth/components/PasswordInput';
 import { get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/constants/roles';
+import { canManageTeamMember } from '@/features/admin/staffPermissions';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import PageHeader from '@/features/dashboard/PageHeader';
 
@@ -160,7 +161,7 @@ export default function TeamPage() {
                   key: 'actions',
                   header: '',
                   align: 'right',
-                  render: (p) => (
+                  render: (p) => canManageTeamMember(me?.role, p.role) ? (
                     <span className="flex justify-end gap-1">
                       <Button
                         size="sm"
@@ -179,7 +180,7 @@ export default function TeamPage() {
                         <KeyRound className="h-4 w-4" aria-hidden />
                       </Button>
                     </span>
-                  ),
+                  ) : <span aria-label="Protected account" className="text-ink-muted">—</span>,
                 },
               ]}
             />

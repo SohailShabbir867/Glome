@@ -142,7 +142,11 @@ export const router = createBrowserRouter([
               { path: 'offers', lazy: CouponsPage },
               { path: 'coupons', lazy: CouponsPage },
               { path: 'reports', lazy: ReportsPage },
-              { path: 'team', lazy: TeamPage },
+              {
+                path: 'team',
+                element: <RoleRoute requiredPermission="staff" />,
+                children: [{ index: true, lazy: TeamPage }],
+              },
               { path: 'activity', lazy: ActivityPage },
               { path: 'settings', lazy: SettingsPage },
             ],

@@ -3,12 +3,13 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectCurrentUser, selectIsAuthReady } from '@/features/auth/authSlice';
 import { HOME_BY_ROLE } from '@/constants/roles';
+import { canAccessRoleRoute } from '@/routes/roleAccess';
 
 // Usage in routes:
 //   <RoleRoute allowedRoles={ADMIN_ROLES} />   -> only admin and super admin
 //   <RoleRoute />                              -> any logged-in user
 // This only improves the user experience. The REAL protection is on the server.
-export default function RoleRoute({ allowedRoles }) {
+export default function RoleRoute({ allowedRoles, requiredPermission }) {
   const user = useSelector(selectCurrentUser);
   const isAuthReady = useSelector(selectIsAuthReady);
   const location = useLocation();
@@ -25,11 +26,8 @@ export default function RoleRoute({ allowedRoles }) {
     return <Navigate to="/first-login" replace />;
   }
 
-  if (allowedRoles) {
-    const isRoleAllowed = allowedRoles.includes(user.role);
-    if (!isRoleAllowed) {
-      return <Navigate to={HOME_BY_ROLE[user.role] || '/'} replace />;
-    }
+  if (!canAccessRoleRoute(user, { allowedRoles, requiredPermission })) {
+    return <Navigate to={HOME_BY_ROLE[user.role] || '/'} replace />;
   }
 
   return <Outlet />;
