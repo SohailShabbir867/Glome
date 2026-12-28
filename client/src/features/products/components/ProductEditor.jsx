@@ -4,17 +4,49 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Drawer, Input, Modal, Select, Spinner, Textarea, Toggle } from '@/components/ui';
-import { api, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api';
+import { api, post, getErrorMessage, getFieldErrors } from '@/lib/api';
 import { imageUrl as resolveImageUrl, money } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { OWNER_ROLES } from '@/constants/roles';
+import {
+  PRODUCT_STATUS,
+  canDeleteProduct,
+  createStaffProduct,
+  getStaffProduct,
+  invalidateCatalogQueries,
+  listStaffCategories,
+  normalizeProductPayloadStatus,
+  resolveProductStatus,
+  updateStaffProduct,
+} from '../catalogApi';
 
-const blank = { name: '', description: '', brand: '', category: '', audience: 'unisex', price: '', costPrice: '', discountPercent: 0, lowStockThreshold: 8, isFeatured: false, isTrending: false, isActive: true, images: [], variants: [] };
+const blank = {
+  name: '',
+  description: '',
+  brand: '',
+  category: '',
+  audience: 'unisex',
+  price: '',
+  costPrice: '',
+  discountPercent: 0,
+  lowStockThreshold: 8,
+  isFeatured: false,
+  isTrending: false,
+  status: PRODUCT_STATUS.ACTIVE,
+  images: [],
+  variants: [],
+};
+
+const STATUS_HINTS = Object.freeze({
+  [PRODUCT_STATUS.ACTIVE]: 'Published and visible to shoppers in the store.',
+  [PRODUCT_STATUS.DRAFT]: 'Saved in admin only. Hidden from shoppers until published.',
+  [PRODUCT_STATUS.ARCHIVED]: 'Hidden from the shop while keeping past order history.',
+});
 
 const skuPart = (s) => s.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
 
 // Create or edit one product. Existing variants keep their ids, so carts and orders stay valid.
-export default function ProductEditor({ productId, onClose }) {
+export default function ProductEditor({ productId, onClose, onSaved, onRequestDelete }) {
   const queryClient = useQueryClient();
   const user = useSelector(selectCurrentUser);
   const isOwner = OWNER_ROLES.includes(user?.role);
@@ -24,6 +56,7 @@ export default function ProductEditor({ productId, onClose }) {
   const [uploading, setUploading] = useState(false);
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+  const [pendingAction, setPendingAction] = useState(null);
   const fileRef = useRef(null);
 
   // Variant generator inputs
@@ -31,15 +64,15 @@ export default function ProductEditor({ productId, onClose }) {
   const [colors, setColors] = useState([{ name: '', hex: '#14211d' }]);
   const [startStock, setStartStock] = useState(10);
 
-  const categories = useQuery({ queryKey: ['staff-categories'], queryFn: async () => (await get('/staff/categories')).data });
-  const existing = useQuery({ queryKey: ['admin-product', productId], queryFn: async () => (await get(`/staff/products/${productId}`)).data, enabled: !isNew });
+  const categories = useQuery({ queryKey: ['staff-categories'], queryFn: async () => (await listStaffCategories()).data });
+  const existing = useQuery({ queryKey: ['admin-product', productId], queryFn: async () => (await getStaffProduct(productId)).data, enabled: !isNew });
 
   useEffect(() => {
     const p = existing.data;
     if (!p) return;
     setForm({
       name: p.name, description: p.description, brand: p.brand || '', category: p.category?._id || '', audience: p.audience, price: p.price, costPrice: p.costPrice ?? '',
-      discountPercent: p.discountPercent, lowStockThreshold: p.lowStockThreshold, isFeatured: p.isFeatured, isTrending: Boolean(p.isTrending), isActive: p.isActive,
+      discountPercent: p.discountPercent, lowStockThreshold: p.lowStockThreshold, isFeatured: p.isFeatured, isTrending: Boolean(p.isTrending), status: resolveProductStatus(p),
       // Preserve existing colour assignments and optimized thumbnails when editing price or stock.
       images: p.images.map(({ url, thumbnail, alt, color, publicId }) => ({ url, thumbnail, alt, color, publicId })),
       variants: p.variants.map((v) => ({ _id: v._id, sku: v.sku, size: v.size, color: v.color, stock: v.stock, priceOverride: v.priceOverride ?? '' })),
@@ -86,10 +119,12 @@ export default function ProductEditor({ productId, onClose }) {
     setForm((f) => ({ ...f, variants: [...f.variants, ...made.filter((m) => !taken.has(m.sku))] }));
   };
 
-  const payload = () => ({
+  const payload = (overrideStatus) => ({
     name: form.name.trim(), description: form.description.trim(), brand: form.brand.trim() || undefined, category: form.category, audience: form.audience,
     price: Number(form.price), costPrice: form.costPrice === '' ? undefined : Number(form.costPrice), discountPercent: Number(form.discountPercent) || 0,
-    lowStockThreshold: Number(form.lowStockThreshold) || 0, isFeatured: form.isFeatured, isTrending: form.isTrending, isActive: form.isActive, images: form.images,
+    lowStockThreshold: Number(form.lowStockThreshold) || 0, isFeatured: form.isFeatured, isTrending: form.isTrending,
+    ...normalizeProductPayloadStatus(overrideStatus || form.status),
+    images: form.images,
     variants: form.variants.map((v) => ({
       ...(v._id && { _id: v._id }), sku: v.sku, size: v.size, color: { name: v.color.name, hex: v.color.hex || undefined },
       stock: Number(v.stock) || 0, priceOverride: v.priceOverride === '' || v.priceOverride == null ? undefined : Number(v.priceOverride),
@@ -97,19 +132,22 @@ export default function ProductEditor({ productId, onClose }) {
   });
 
   const save = useMutation({
-    mutationFn: () => (isNew ? post('/staff/products', payload()) : put(`/staff/products/${productId}`, payload())),
-    onSuccess: ({ message }) => {
-      toast.success(message);
-      ['admin-products', 'shopProducts', 'saleProducts', 'categories', 'wishlist', 'wishlistProducts', 'products', 'inventory', 'product', 'admin-dashboard', 'facets'].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
+    mutationFn: (targetStatus) =>
+      isNew ? createStaffProduct(payload(targetStatus)) : updateStaffProduct(productId, payload(targetStatus)),
+    onSuccess: (res, targetStatus) => {
+      toast.success(res?.message || 'Product saved');
+      invalidateCatalogQueries(queryClient);
+      onSaved?.(targetStatus);
       onClose();
     },
     onError: (e) => {
       const f = getFieldErrors(e);
       if (Object.keys(f).length) { setErrors(f); toast.error('Fix the highlighted fields'); } else toast.error(getErrorMessage(e));
     },
+    onSettled: () => setPendingAction(null),
   });
 
-  const submit = (e) => {
+  const submit = (e, overrideStatus) => {
     e?.preventDefault();
     const local = {};
     if (form.name.trim().length < 2) local.name = 'Enter a product name';
@@ -120,7 +158,9 @@ export default function ProductEditor({ productId, onClose }) {
     if (!form.variants.length) local.variants = 'Add at least one size and colour';
     setErrors(local);
     if (Object.keys(local).length) return toast.error('Fix the highlighted fields');
-    return save.mutate();
+    const targetStatus = overrideStatus || form.status;
+    setPendingAction(overrideStatus === PRODUCT_STATUS.DRAFT ? 'draft' : 'primary');
+    return save.mutate(targetStatus);
   };
 
   const cats = categories.data || [];
@@ -130,6 +170,9 @@ export default function ProductEditor({ productId, onClose }) {
 
   const finalPrice = Number(form.price) * (1 - (Number(form.discountPercent) || 0) / 100);
   const margin = form.costPrice !== '' && finalPrice ? ((finalPrice - Number(form.costPrice)) / finalPrice) * 100 : null;
+  const primaryLabel = isNew
+    ? (form.status === PRODUCT_STATUS.DRAFT ? 'Create draft' : 'Create product')
+    : (form.status === PRODUCT_STATUS.DRAFT ? 'Save draft' : 'Save changes');
 
   return (
     <Drawer
@@ -137,7 +180,42 @@ export default function ProductEditor({ productId, onClose }) {
       onClose={onClose}
       title={isNew ? 'Add product' : 'Edit product'}
       width="max-w-3xl"
-      footer={<div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} loading={save.isPending}>{isNew ? 'Create product' : 'Save changes'}</Button></div>}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {!isNew && existing.data && canDeleteProduct(existing.data) && onRequestDelete && (
+              <Button
+                variant="outline"
+                className="border-danger/30 text-danger hover:border-danger hover:bg-danger-soft"
+                onClick={() => onRequestDelete(existing.data)}
+                disabled={save.isPending}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden /> Delete
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+            {form.status !== PRODUCT_STATUS.DRAFT && (
+              <Button
+                variant="outline"
+                onClick={() => submit(undefined, PRODUCT_STATUS.DRAFT)}
+                loading={save.isPending && pendingAction === 'draft'}
+                disabled={save.isPending && pendingAction !== 'draft'}
+              >
+                Save as draft
+              </Button>
+            )}
+            <Button
+              onClick={() => submit()}
+              loading={save.isPending && pendingAction === 'primary'}
+              disabled={save.isPending && pendingAction !== 'primary'}
+            >
+              {primaryLabel}
+            </Button>
+          </div>
+        </div>
+      }
     >
       {!isNew && existing.isPending ? <Spinner /> : (
         <form onSubmit={submit} className="space-y-8 p-5" noValidate>
@@ -270,8 +348,17 @@ export default function ProductEditor({ productId, onClose }) {
             )}
           </section>
 
-          <section aria-label="Visibility" className="space-y-4 rounded-2xl border border-line p-5">
-            <Toggle label="Show on the shop" description="Turn off to hide it without archiving." checked={form.isActive} onChange={(v) => setForm((f) => ({ ...f, isActive: v }))} />
+          <section aria-label="Status and visibility" className="space-y-4 rounded-2xl border border-line p-5">
+            <Select
+              label="Product status"
+              value={form.status}
+              onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+              hint={STATUS_HINTS[form.status]}
+            >
+              <option value={PRODUCT_STATUS.ACTIVE}>Active (published in shop)</option>
+              <option value={PRODUCT_STATUS.DRAFT}>Draft (hidden work in progress)</option>
+              <option value={PRODUCT_STATUS.ARCHIVED}>Archived (retired from shop)</option>
+            </Select>
             <Toggle label="Mark as Trending" description="Display in the 'Trending Now' / 'Popular Right Now' carousel on the homepage." checked={form.isTrending} onChange={(v) => setForm((f) => ({ ...f, isTrending: v }))} />
             <Toggle label="Feature on the homepage" description="Feature in curated store collection banners." checked={form.isFeatured} onChange={(v) => setForm((f) => ({ ...f, isFeatured: v }))} />
           </section>

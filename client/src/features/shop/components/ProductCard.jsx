@@ -88,16 +88,18 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
             onClick={handleToggleWishlist}
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
             aria-pressed={isWishlisted}
-            className="absolute top-2 right-2 z-10 flex size-9 sm:size-8 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer"
+            className="group/wish absolute top-1 right-1 sm:top-2 sm:right-2 z-10 flex size-11 sm:size-8 items-center justify-center cursor-pointer"
           >
-            <Heart
-              aria-hidden="true"
-              className={`h-4 w-4 transition-colors ${
-                isWishlisted
-                  ? 'fill-rose-500 text-rose-500'
-                  : 'text-gray-500 hover:text-rose-500'
-              }`}
-            />
+            <span className="flex size-9 sm:size-8 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-xs group-hover/wish:scale-110 group-active/wish:scale-95 transition-all">
+              <Heart
+                aria-hidden="true"
+                className={`h-4 w-4 transition-colors ${
+                  isWishlisted
+                    ? 'fill-rose-500 text-rose-500'
+                    : 'text-gray-500 hover:text-rose-500'
+                }`}
+              />
+            </span>
           </button>
 
           {/* Quick View Button (hover overlay) */}
@@ -118,8 +120,8 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
         {/* Product Meta */}
         <div className="pt-3.5 space-y-1.5">
           {/* Brand & Category & Rating */}
-          <div className="flex items-center justify-between text-[11px] text-[#708077]">
-            <span className="truncate uppercase tracking-wider font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-[#708077]">
+            <span className="min-w-0 whitespace-normal uppercase tracking-wider font-semibold">
               {product.brand || product.categoryLabel}
             </span>
             {product.reviewsCount > 0 && <div className="flex shrink-0 items-center gap-1">
@@ -138,7 +140,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
 
           {/* Color Swatches */}
           {product.colors && product.colors.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <div className="flex flex-wrap items-center gap-0.5 sm:gap-1.5 pt-0.5">
               {product.colors.map((color) => {
                 const isSelected = selectedColor === color.name;
                 return (
@@ -150,11 +152,15 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
                       setSwatch(color.name);
                     }}
                     aria-label={color.name} aria-pressed={isSelected} title={color.name}
-                    className={`h-7 w-7 rounded-full border border-black/15 transition-transform ${
-                      isSelected ? 'ring-2 ring-offset-2 ring-[#0b3b2c]' : 'hover:scale-110'
-                    }`}
-                    style={{ backgroundColor: color.hex }}
-                  />
+                    className="group/swatch flex size-11 sm:size-7 items-center justify-center rounded-full cursor-pointer"
+                  >
+                    <span
+                      className={`size-6 sm:size-full rounded-full border border-black/15 transition-transform ${
+                        isSelected ? 'ring-2 ring-offset-2 ring-[#0b3b2c]' : 'group-hover/swatch:scale-110'
+                      }`}
+                      style={{ backgroundColor: color.hex }}
+                    />
+                  </button>
                 );
               })}
             </div>
@@ -170,7 +176,7 @@ export default function ProductCard({ product, onQuickView, onQuickAdd, preferre
         </div>
         {handleQuickAction && (
           <button type="button" onClick={preview} aria-label={'Choose options for ' + product.name}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-forest text-white hover:bg-forest-2 disabled:bg-stone-300 cursor-pointer sm:w-auto sm:gap-2 sm:px-4">
+            className="inline-flex size-11 sm:h-10 sm:w-auto shrink-0 items-center justify-center rounded-full bg-forest text-white hover:bg-forest-2 disabled:bg-stone-300 cursor-pointer sm:gap-2 sm:px-4">
             <ShoppingBag size={16} aria-hidden="true" /><span className="hidden text-xs font-semibold sm:inline">{available ? 'Add' : 'Options'}</span>
           </button>
         )}

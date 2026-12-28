@@ -1,9 +1,11 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.model.js';
-import { USER_STATUS, ROLES, hasPermission } from '../constants/roles.js';
+import { USER_STATUS, ROLES, ROLE_LIST, hasPermission } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+
+const ROLE_SET = new Set(ROLE_LIST);
 
 const extractToken = (req) => {
   const header = req.headers.authorization;
@@ -29,19 +31,36 @@ export const protect = asyncHandler(async (req, res, next) => {
   next();
 });
 
-// 2) Does the logged-in person have the right role or permission?
-// Accepts roles, role arrays (e.g. SALES_ROLES), and module permission names.
+// 2) Does the logged-in person have the right role and permission?
+// Accepts roles, role arrays (e.g. OWNER_ROLES), and module/action permission names.
+// When both roles and permissions are given, callers must satisfy the role gate AND
+// at least one required permission (unscoped admins fall back to DEFAULT_ROLE_PERMISSIONS).
 export const authorize =
   (...allowed) =>
   (req, res, next) => {
     if (!req.user) return next(ApiError.unauthorized());
     if (req.user.role === ROLES.SUPER_ADMIN) return next();
 
-    const flat = allowed.flat();
-    if (flat.includes(req.user.role)) return next();
+    const flat = allowed.flat().filter((entry) => typeof entry === 'string');
+    const allowedRoles = flat.filter((entry) => ROLE_SET.has(entry));
+    const requiredPermissions = flat.filter((entry) => !ROLE_SET.has(entry));
 
-    const hasPerm = flat.some((key) => typeof key === 'string' && hasPermission(req.user, key));
-    if (hasPerm) return next();
+    if (allowedRoles.length > 0 && !allowedRoles.includes(req.user.role)) {
+      return next(ApiError.forbidden());
+    }
+
+    if (requiredPermissions.length > 0) {
+      const hasPerm = requiredPermissions.some((key) => hasPermission(req.user, key));
+      return hasPerm ? next() : next(ApiError.forbidden());
+    }
+
+    // Role-only gate: deny explicitly scoped admins who do not hold unscoped owner authority.
+    if (allowedRoles.length > 0) {
+      if (Array.isArray(req.user.permissions) && req.user.permissions.length > 0) {
+        return next(ApiError.forbidden());
+      }
+      return next();
+    }
 
     return next(ApiError.forbidden());
   };

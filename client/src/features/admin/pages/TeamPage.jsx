@@ -21,6 +21,7 @@ import { dateTime, money } from '@/lib/format';
 import { ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/constants/roles';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import PageHeader from '@/features/dashboard/PageHeader';
+import { getTeamMemberAccess } from '@/features/admin/teamAccess';
 
 const DISPLAY_ROLES = [
   ROLES.SUPER_ADMIN,
@@ -91,7 +92,7 @@ export default function TeamPage() {
                       <span>
                         <span className="block font-semibold text-forest">
                           {p.name}
-                          {p._id === me._id && (
+                          {p._id === me?._id && (
                             <span className="ml-1.5 text-xs font-normal text-ink-muted">
                               (you)
                             </span>
@@ -160,26 +161,34 @@ export default function TeamPage() {
                   key: 'actions',
                   header: '',
                   align: 'right',
-                  render: (p) => (
-                    <span className="flex justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setModal({ type: 'edit', person: p })}
-                        aria-label={`Edit ${p.name}`}
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setModal({ type: 'password', person: p })}
-                        aria-label={`Reset password for ${p.name}`}
-                      >
-                        <KeyRound className="h-4 w-4" aria-hidden />
-                      </Button>
-                    </span>
-                  ),
+                  render: (p) => {
+                    const access = getTeamMemberAccess(me, p);
+                    if (!access.canEdit && !access.canResetPassword) return null;
+                    return (
+                      <span className="flex justify-end gap-1">
+                        {access.canEdit && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setModal({ type: 'edit', person: p })}
+                            aria-label={`Edit ${p.name}`}
+                          >
+                            <Pencil className="h-4 w-4" aria-hidden />
+                          </Button>
+                        )}
+                        {access.canResetPassword && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setModal({ type: 'password', person: p })}
+                            aria-label={`Reset password for ${p.name}`}
+                          >
+                            <KeyRound className="h-4 w-4" aria-hidden />
+                          </Button>
+                        )}
+                      </span>
+                    );
+                  },
                 },
               ]}
             />
@@ -189,20 +198,20 @@ export default function TeamPage() {
 
       {modal?.type === 'new' && (
         <PersonModal
-          currentUserRole={me.role}
+          currentUser={me}
           onSuccessCredentials={(creds) => setCredentialsModal(creds)}
           onClose={() => setModal(null)}
         />
       )}
-      {modal?.type === 'edit' && (
+      {modal?.type === 'edit' && getTeamMemberAccess(me, modal.person).canEdit && (
         <PersonModal
           person={modal.person}
-          currentUserRole={me.role}
-          isSelf={modal.person._id === me._id}
+          currentUser={me}
+          isSelf={modal.person._id === me?._id}
           onClose={() => setModal(null)}
         />
       )}
-      {modal?.type === 'password' && (
+      {modal?.type === 'password' && getTeamMemberAccess(me, modal.person).canResetPassword && (
         <PasswordModal
           person={modal.person}
           onSuccessCredentials={(creds) => setCredentialsModal(creds)}
@@ -220,9 +229,10 @@ export default function TeamPage() {
   );
 }
 
-function PersonModal({ person, isSelf, currentUserRole, onSuccessCredentials, onClose }) {
+function PersonModal({ person, isSelf, currentUser, onSuccessCredentials, onClose }) {
   const queryClient = useQueryClient();
   const isNew = !person;
+  const access = getTeamMemberAccess(currentUser, person);
   const [form, setForm] = useState({
     name: person?.name || '',
     email: person?.email || '',
@@ -235,10 +245,11 @@ function PersonModal({ person, isSelf, currentUserRole, onSuccessCredentials, on
   const [errors, setErrors] = useState({});
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const isSuperAdmin = currentUserRole === ROLES.SUPER_ADMIN;
-
   const save = useMutation({
     mutationFn: () => {
+      if (!isNew && !access.canEdit) {
+        return Promise.reject(new Error('Only super administrators can modify super administrator accounts'));
+      }
       const clean = (o) =>
         Object.fromEntries(Object.entries(o).filter(([, v]) => v !== ''));
       return isNew
@@ -337,11 +348,11 @@ function PersonModal({ person, isSelf, currentUserRole, onSuccessCredentials, on
           value={form.role}
           onChange={set('role')}
           error={errors.role}
-          disabled={isSelf}
+          disabled={isSelf || (!isNew && !access.canChangeRole)}
           hint={ROLE_DESCRIPTIONS[form.role]}
         >
           <option value={ROLES.ADMIN}>Store Administrator</option>
-          {isSuperAdmin && (
+          {access.canAssignSuperAdmin && (
             <option value={ROLES.SUPER_ADMIN}>Super Administrator</option>
           )}
         </Select>
@@ -358,12 +369,12 @@ function PersonModal({ person, isSelf, currentUserRole, onSuccessCredentials, on
           onChange={set('phone')}
           error={errors.phone}
         />
-        {!isNew && (
+        {!isNew && access.canEdit && (
           <Select
             label="Account Status"
             value={form.status}
             onChange={set('status')}
-            disabled={isSelf}
+            disabled={isSelf || !access.canChangeStatus}
             hint={
               form.status === 'blocked'
                 ? 'They are signed out immediately and cannot sign in.'

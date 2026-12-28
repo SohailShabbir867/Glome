@@ -1,3 +1,4 @@
+import SessionStatus from '@/features/auth/components/SessionStatus';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -26,6 +27,8 @@ import {
 import { selectCurrentUser, selectIsAuthReady } from '@/features/auth/authSlice';
 import { api } from '@/lib/api';
 import { imageUrl } from '@/lib/format';
+import { loadCheckoutSettings } from '../loadCheckoutSettings';
+import { buildQuoteRequest, createQuoteRequester } from '../quoteRequest';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -50,7 +53,6 @@ export default function CheckoutPage() {
   // Location promo transfer if available
   const locationState = location.state || {};
   const [promoCode, setPromoCode] = useState(locationState.appliedPromo || '');
-  const [appliedCoupon, setAppliedCoupon] = useState(locationState.appliedPromo || '');
   const [couponFeedback, setCouponFeedback] = useState(null);
 
   // Server quote state
@@ -131,110 +133,140 @@ export default function CheckoutPage() {
 
   // Load public settings from backend
   useEffect(() => {
-    let active = true;
-    const loadSettings = async () => {
-      try {
-        const res = await api.get('/settings/public');
-        if (active && res.data?.data) {
-          setSettings(res.data.data);
-        }
-      } catch (err) {
-        console.warn('Could not load public store settings:', err.message);
-      }
-    };
-    loadSettings();
-    return () => {
-      active = false;
-    };
+    return loadCheckoutSettings(api, setSettings);
   }, []);
 
-  // Fetch real quote from server
-  const fetchQuote = useCallback(
-    async (codeToEvaluate = appliedCoupon) => {
-      if (cartItems.length === 0) return;
-      if (!currentUser) return; // User must be authenticated to quote
+  // Refs for deduplicating quote requests and tracking mount state
+  const mountedRef = useRef(true);
+  const cartItemsRef = useRef(cartItems);
+  cartItemsRef.current = cartItems;
+  const appliedCouponRef = useRef(locationState.appliedPromo || '');
+  const quoteRequesterRef = useRef(null);
+  if (!quoteRequesterRef.current) {
+    quoteRequesterRef.current = createQuoteRequester((payload, config) =>
+      api.post('/orders/quote', payload, config)
+    );
+  }
 
-      const invalidItem = cartItems.find((item) => !item.variantId);
-      if (invalidItem) {
-        setQuoteError(`The item "${invalidItem.name || 'in your bag'}" requires a size/variant selection. Please re-add it from the catalog.`);
-        setQuoteLoading(false);
+  const userKey = currentUser?._id || currentUser?.id || (currentUser ? 'authenticated' : '');
+  const itemsSignature = JSON.stringify(
+    cartItems.map((item) => ({
+      productId: item.productId || item.id || '',
+      variantId: item.variantId || '',
+      quantity: item.quantity,
+    }))
+  );
+
+  // Fetch real quote from server (deduplicated for identical cart/coupon/user state)
+  const fetchQuote = useCallback(
+    async (codeToEvaluate = appliedCouponRef.current, { force = false, isActive } = {}) => {
+      const activeCheck = isActive || (() => mountedRef.current);
+      const items = cartItemsRef.current;
+      const preview = buildQuoteRequest(items, codeToEvaluate, userKey);
+
+      if (preview.status === 'skip') {
+        quoteRequesterRef.current.abort();
         return;
       }
 
-      setQuoteLoading(true);
+      if (preview.status === 'invalid') {
+        if (activeCheck()) {
+          setQuoteError(preview.message);
+          setQuoteLoading(false);
+        }
+        return;
+      }
+
+      let started = false;
       try {
-        const payload = {
-          items: cartItems.map((item) => ({
-            productId: item.productId || item.id,
-            variantId: item.variantId,
-            quantity: item.quantity,
-          })),
-          couponCode: codeToEvaluate ? codeToEvaluate.trim() : undefined,
-        };
-
-        const res = await api.post('/orders/quote', payload);
-        if (res.data?.data) {
-          const data = res.data.data;
-          const resolvedCode = data.coupon?.code || data.couponCode || '';
-          setQuote({
-            subtotal: data.subtotal,
-            discount: data.discount,
-            shippingFee: data.shippingFee,
-            tax: data.tax,
-            total: data.total,
-            coupon: resolvedCode ? { code: resolvedCode, description: data.coupon?.description } : null,
-            couponError: data.couponError,
-          });
-          setQuoteError(null);
-          if (data.settings) {
-            setSettings((prev) => ({ ...prev, ...data.settings }));
-          }
-
-          if (codeToEvaluate) {
-            if (data.couponError) {
-              setCouponFeedback({ type: 'error', message: data.couponError });
-              if (appliedCoupon === codeToEvaluate) {
-                setAppliedCoupon('');
-              }
-            } else if (resolvedCode) {
-              if (appliedCoupon !== resolvedCode) {
-                setAppliedCoupon(resolvedCode);
-              }
-              setCouponFeedback({
-                type: 'success',
-                message: data.coupon?.description
-                  ? `Coupon "${resolvedCode}" applied: ${data.coupon.description}`
-                  : `Coupon "${resolvedCode}" applied! Discount activated.`,
-              });
+        const result = await quoteRequesterRef.current.request({
+          cartItems: items,
+          couponCode: codeToEvaluate,
+          userKey,
+          force,
+          onStart: () => {
+            started = true;
+            if (activeCheck()) {
+              setQuoteLoading(true);
             }
-          } else {
-            setCouponFeedback(null);
+          },
+        });
+
+        if (!activeCheck() || result.status === 'stale') {
+          return;
+        }
+        if (started) {
+          setQuoteLoading(false);
+        }
+        if (result.status !== 'ok') {
+          return;
+        }
+
+        const { data, requestedCode, resolvedCode } = result;
+        setQuote({
+          subtotal: data.subtotal,
+          discount: data.discount,
+          shippingFee: data.shippingFee,
+          tax: data.tax,
+          total: data.total,
+          coupon: resolvedCode ? { code: resolvedCode, description: data.coupon?.description } : null,
+          couponError: data.couponError,
+        });
+        setQuoteError(null);
+        if (data.settings) {
+          setSettings((prev) => ({ ...prev, ...data.settings }));
+        }
+
+        if (requestedCode) {
+          if (data.couponError) {
+            setCouponFeedback({ type: 'error', message: data.couponError });
+            appliedCouponRef.current = '';
+          } else if (resolvedCode) {
+            appliedCouponRef.current = resolvedCode;
+            setCouponFeedback({
+              type: 'success',
+              message: data.coupon?.description
+                ? `Coupon "${resolvedCode}" applied: ${data.coupon.description}`
+                : `Coupon "${resolvedCode}" applied! Discount activated.`,
+            });
           }
+        } else {
+          appliedCouponRef.current = '';
+          setCouponFeedback(null);
         }
       } catch (err) {
+        if (!activeCheck()) return;
         setQuoteError(err.response?.data?.message || err.message || 'Unable to calculate quote for your cart items');
         setQuote(null);
-      } finally {
-        setQuoteLoading(false);
+        if (started) {
+          setQuoteLoading(false);
+        }
       }
     },
-    [cartItems, appliedCoupon, currentUser]
+    [userKey]
   );
 
   useEffect(() => {
-    fetchQuote(appliedCoupon);
-  }, [fetchQuote, appliedCoupon]);
+    mountedRef.current = true;
+    let active = true;
+    fetchQuote(appliedCouponRef.current, { isActive: () => active && mountedRef.current });
+    return () => {
+      active = false;
+      mountedRef.current = false;
+    };
+  }, [fetchQuote, itemsSignature]);
 
   // Handle promo code submit
   const handleApplyPromo = (e) => {
     e.preventDefault();
-    if (!promoCode.trim()) {
-      setAppliedCoupon('');
+    const trimmed = promoCode.trim();
+    if (!trimmed) {
+      appliedCouponRef.current = '';
       setCouponFeedback(null);
       fetchQuote('');
       return;
     }
-    fetchQuote(promoCode.trim());
+    fetchQuote(trimmed);
   };
 
   // Validation
@@ -360,14 +392,7 @@ export default function CheckoutPage() {
   };
 
   if (!isAuthReady) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-[#faf7f2]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0b3b2c] border-t-transparent" />
-          <span className="text-xs font-semibold text-[#596b63]">Preparing checkout...</span>
-        </div>
-      </div>
-    );
+    return <SessionStatus label="Preparing checkout..." />;
   }
 
   return (
@@ -618,7 +643,7 @@ export default function CheckoutPage() {
                     type="text"
                     value={formData.customerNote}
                     onChange={(e) => setFormData({ ...formData, customerNote: e.target.value })}
-                    placeholder="Special instructions for rider (e.g., ring bell twice)"
+                    placeholder="Rider instructions (optional)"
                     className="w-full min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -742,9 +767,11 @@ export default function CheckoutPage() {
                     key={`${item.id}-${item.size}-${item.color}`}
                     className="flex items-center gap-3.5 pt-3 first:pt-0"
                   >
-                    <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-stone-100 border border-gray-200 shrink-0">
-                      <img src={imageUrl(item.image)} alt={item.name} className="h-full w-full object-cover" />
-                      <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] font-bold text-white shadow-2xs">
+                    <div className="relative h-16 w-16 shrink-0">
+                      <div className="h-full w-full overflow-hidden rounded-2xl bg-stone-100 border border-gray-200">
+                        <img src={imageUrl(item.image)} alt={item.name} className="h-full w-full object-cover" />
+                      </div>
+                      <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b3b2c] text-[10px] font-bold text-white shadow-2xs">
                         {item.quantity}
                       </span>
                     </div>
@@ -766,16 +793,17 @@ export default function CheckoutPage() {
                 <div className="flex gap-2">
                   <input
                     type="text"
+                    aria-label="Coupon code"
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
-                    placeholder="Coupon Code (e.g. WELCOME10)"
-                    className="flex-1 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2 text-xs uppercase text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
+                    placeholder="Coupon code"
+                    className="min-w-0 flex-1 min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 sm:py-2 text-base sm:text-xs uppercase text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleApplyPromo}
                     disabled={quoteLoading}
-                    className="rounded-xl bg-[#0b3b2c] px-4 py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-11 sm:min-h-0 shrink-0 rounded-xl bg-[#0b3b2c] px-4 py-2.5 sm:py-2 text-xs font-bold text-white hover:bg-[#124e3b] transition-colors cursor-pointer disabled:opacity-50"
                   >
                     Apply
                   </button>
@@ -802,7 +830,7 @@ export default function CheckoutPage() {
                   <p>{quoteError}</p>
                   <button
                     type="button"
-                    onClick={() => fetchQuote(appliedCoupon)}
+                    onClick={() => fetchQuote(appliedCouponRef.current, { force: true })}
                     className="text-rose-900 font-semibold underline hover:no-underline cursor-pointer"
                   >
                     Retry Quote

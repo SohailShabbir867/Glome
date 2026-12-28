@@ -12,6 +12,7 @@ const staff = [protect, authorize(OWNER_ROLES, 'orders')];
 const canAssign = [protect, authorize(OWNER_ROLES, PERMISSIONS.ORDERS_ASSIGN)];
 const canRecordPayment = [protect, authorize(OWNER_ROLES, PERMISSIONS.PAYMENTS_RECORD)];
 const canRefund = [protect, authorize(OWNER_ROLES, PERMISSIONS.ORDERS_REFUND)];
+const couponsRead = [protect, authorize(OWNER_ROLES, 'discounts', PERMISSIONS.COUPONS_MANAGE)];
 const ownerCoupons = [protect, authorize(OWNER_ROLES, PERMISSIONS.COUPONS_MANAGE)];
 
 const orderPlaceLimiter = rateLimit({
@@ -80,7 +81,7 @@ router.post(
   validate({ params: idParams, body: v.assignBody }),
   ctrl.assign,
 );
-router.get('/staff/coupons', ...ownerCoupons, ctrl.listCoupons);
+router.get('/staff/coupons', ...couponsRead, ctrl.listCoupons);
 router.post('/staff/coupons', ...ownerCoupons, validate({ body: v.couponBody }), ctrl.createCoupon);
 router.put(
   '/staff/coupons/:id',

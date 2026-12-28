@@ -26,6 +26,7 @@ import { dateTime, imageUrl, num, titleCase } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { INVENTORY_ROLES } from '@/constants/roles';
 import PageHeader from '@/features/dashboard/PageHeader';
+import { inventoryQueryParams } from '../queryParams';
 
 export default function InventoryPage() {
   const user = useSelector(selectCurrentUser);
@@ -49,13 +50,7 @@ export default function InventoryPage() {
 
   const list = useQuery({
     queryKey: ['inventory', q, lowOnly, page],
-    queryFn: () =>
-      get('/staff/inventory', {
-        q: q || undefined,
-        lowOnly: lowOnly || undefined,
-        page,
-        limit: 20,
-      }),
+    queryFn: () => get('/staff/inventory', { params: inventoryQueryParams({ q, lowOnly, page }) }),
     placeholderData: (p) => p,
   });
 

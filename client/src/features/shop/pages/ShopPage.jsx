@@ -215,7 +215,7 @@ export default function ShopPage() {
                   key={cat.id}
                   type="button"
                   onClick={() => handleFilterChange('category', cat.id)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+                  className={`inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-all ${
                     isSelected
                       ? 'bg-[#0b3b2c] text-white shadow-xs'
                       : 'bg-[#f4efe9] text-[#14211d] hover:bg-[#eae2d7]'

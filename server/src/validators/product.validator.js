@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectId, pageQuery } from './common.js';
+import { PRODUCT_STATUS_LIST } from '../constants/index.js';
 
 // "a,b,c" or repeated ?brand=a&brand=b -> ['a','b','c']
 const list = z
@@ -43,7 +44,7 @@ export const adminListQuery = z.object({
   ...pageQuery,
   q: z.string().trim().max(100).optional(),
   category: objectId.optional(),
-  status: z.enum(['active', 'archived']).optional(),
+  status: z.enum(PRODUCT_STATUS_LIST).optional(),
   lowStock: flag,
   trending: flag,
   featured: flag,
@@ -108,6 +109,7 @@ export const productBody = z.object({
   tags: z.array(z.string().trim().toLowerCase()).max(20).optional(),
   isFeatured: z.boolean().optional(),
   isTrending: z.boolean().optional(),
+  status: z.enum(PRODUCT_STATUS_LIST).optional(),
   isActive: z.boolean().optional(),
   lowStockThreshold: z.coerce.number().int().min(0).optional(),
 });

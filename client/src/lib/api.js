@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { store } from '@/app/store';
+import { isRejectedSession, shouldRefresh } from './requestPolicy';
 
 // One configured axios instance for the whole app.
 export const api = axios.create({
@@ -57,13 +58,14 @@ api.interceptors.response.use(
       originalRequest.url?.includes('/auth/forgot-password') ||
       originalRequest.url?.includes('/auth/reset-password');
 
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
+    if (shouldRefresh(error.response?.status, originalRequest._retry, isAuthRoute, originalRequest.headers?.Authorization)) {
       originalRequest._retry = true;
       try {
         const { accessToken } = await requestRefresh();
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
+        if (!isRejectedSession(refreshError)) return Promise.reject(refreshError);
         try {
           await api.post('/auth/logout');
         } catch {

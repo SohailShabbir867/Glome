@@ -8,6 +8,8 @@ import { del, get, post, put, getErrorMessage, getFieldErrors } from '@/lib/api'
 import { dateTime, num } from '@/lib/format';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import PageHeader from '@/features/dashboard/PageHeader';
+import { audienceQueryParams } from '../queryParams';
+import { audienceCountMessage, canSendCampaign } from '../audienceState';
 
 export const SEGMENTS = {
   all: 'Everyone who agreed to marketing',
@@ -100,7 +102,7 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
   const [previewDevice, setPreviewDevice] = useState('desktop');
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const audience = useQuery({ queryKey: ['audience', form.segment], queryFn: async () => (await get('/staff/marketing/campaigns/audience', { segment: form.segment })).data.count });
+  const audience = useQuery({ queryKey: ['audience', form.segment], queryFn: async () => (await get('/staff/marketing/campaigns/audience', { params: audienceQueryParams(form.segment) })).data.count });
   const coupons = useQuery({ queryKey: ['coupons'], queryFn: async () => (await get('/staff/coupons')).data });
 
   const body = () => ({
@@ -141,7 +143,8 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
   });
 
   const askSend = async () => {
-    if (await confirm({ title: 'Send this campaign now?', description: `It goes to ${num(audience.data ?? 0)} people. This cannot be undone.`, confirmLabel: 'Send now' })) sendNow.mutate();
+    if (!canSendCampaign(audience)) return;
+    if (await confirm({ title: 'Send this campaign now?', description: `It goes to ${num(audience.data)} people. This cannot be undone.`, confirmLabel: 'Send now' })) sendNow.mutate();
   };
 
   const paragraphs = (form.body || 'Your message appears here.').split(/\n{2,}/);
@@ -152,7 +155,7 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Close</Button>
           <Button variant="outline" onClick={() => draft.mutate()} loading={draft.isPending}>{form.scheduledAt ? 'Save and schedule' : 'Save draft'}</Button>
-          <Button onClick={askSend} loading={sendNow.isPending} disabled={!audience.data}><Send className="h-4 w-4" aria-hidden /> Send now</Button>
+          <Button onClick={askSend} loading={sendNow.isPending} disabled={!canSendCampaign(audience)}><Send className="h-4 w-4" aria-hidden /> Send now</Button>
         </div>
       }>
       <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
@@ -174,7 +177,7 @@ function CampaignEditor({ campaign, onClose, onChanged }) {
             <Select label="Who gets it?" value={form.segment} onChange={set('segment')}>
               {Object.entries(SEGMENTS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
-            <p className="mt-2 flex items-center gap-2 text-sm text-forest"><Users className="h-4 w-4 text-caramel" aria-hidden />{audience.isPending ? 'Counting…' : <><strong className="tabular">{num(audience.data)}</strong> people will receive this</>}</p>
+            <p className="mt-2 flex items-center gap-2 text-sm text-forest"><Users className="h-4 w-4 text-caramel" aria-hidden />{audienceCountMessage(audience)}</p>
             <Input label="Schedule for later (optional)" type="datetime-local" value={form.scheduledAt} onChange={set('scheduledAt')} error={errors.scheduledAt} hint="Leave empty to send now or save as a draft." wrapperClassName="mt-4" />
           </div>
 

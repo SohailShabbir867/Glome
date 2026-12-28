@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { slugify } from '../utils/slugify.js';
+import { PRODUCT_STATUS, PRODUCT_STATUS_LIST } from '../constants/index.js';
 
 // One product, many variants. Works for shoes (size 42), clothes (size M),
 // and one-size items (size "One Size") with the same structure.
@@ -70,6 +71,12 @@ const productSchema = new mongoose.Schema(
 
     isFeatured: { type: Boolean, default: false },
     isTrending: { type: Boolean, default: false, index: true },
+    status: {
+      type: String,
+      enum: PRODUCT_STATUS_LIST,
+      default: PRODUCT_STATUS.ACTIVE,
+      index: true,
+    },
     isActive: { type: Boolean, default: true },
     lowStockThreshold: { type: Number, default: 5 },
 
@@ -89,6 +96,34 @@ productSchema.virtual('isLowStock').get(function isLowStock() {
 
 productSchema.virtual('totalStock').get(function totalStock() {
   return this.variants.reduce((sum, v) => sum + v.stock, 0);
+});
+
+// Keep `status` ('draft' | 'active' | 'archived') and legacy `isActive` boolean in sync.
+productSchema.pre('validate', function syncProductStatus() {
+  if (!this.status) {
+    this.status = this.isActive === false ? PRODUCT_STATUS.ARCHIVED : PRODUCT_STATUS.ACTIVE;
+  }
+
+  if (this.isNew) {
+    if (this.status === PRODUCT_STATUS.DRAFT || this.status === PRODUCT_STATUS.ARCHIVED) {
+      this.isActive = false;
+    } else if (this.isActive === false) {
+      this.status = PRODUCT_STATUS.ARCHIVED;
+    } else {
+      this.isActive = true;
+    }
+    return;
+  }
+
+  if (this.isModified('status')) {
+    this.isActive = this.status === PRODUCT_STATUS.ACTIVE;
+  } else if (this.isModified('isActive')) {
+    if (this.isActive) {
+      this.status = PRODUCT_STATUS.ACTIVE;
+    } else if (this.status !== PRODUCT_STATUS.DRAFT) {
+      this.status = PRODUCT_STATUS.ARCHIVED;
+    }
+  }
 });
 
 // The slug is created once and then stays stable, so shared links and SEO never break

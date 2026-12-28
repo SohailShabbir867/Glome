@@ -83,5 +83,28 @@ jobs:
       - name: Storefront regression tests
         run: node --test client/tests/storefront.test.js
 
+      - name: Admin filter regression tests
+        run: node --test client/tests/admin-filters.test.js client/tests/a09-currency.test.js
+
+      - name: Session and checkout regression tests
+        run: node --test client/tests/requestPolicy.test.js client/tests/session.integration.test.js client/tests/checkout-settings.test.js client/tests/checkout-quote.test.js
+
+      - name: Admin dashboard regression tests
+        run: node --test client/tests/admin-heatmap.test.js
+      - name: Admin KPI formatting and layout regression tests
+        run: node --test client/tests/a09-kpi-layout.test.js
+
+      - name: Campaign audience regression tests
+        run: node --test client/tests/a09-audience.test.js client/tests/a09-audience-state.test.js
+
+      - name: Team RBAC regression tests
+        run: node --test client/tests/a10-team-access.test.js
+
+      - name: Admin route RBAC regression tests
+        run: node --test client/tests/a10-admin-route-access.test.js
+
+      - name: Admin products regression tests
+        run: node --test client/tests/admin-products.test.js
+
       - name: Build Client Production Bundle
         run: npm run build -w client

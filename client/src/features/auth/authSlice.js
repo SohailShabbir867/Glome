@@ -9,6 +9,7 @@ const initialState = {
   impersonatedUser: null,
   accessToken: null, // Kept strictly in memory only (never saved to localStorage)
   isAuthReady: false,
+  sessionError: false,
 };
 
 const authSlice = createSlice({
@@ -24,12 +25,18 @@ const authSlice = createSlice({
       state.impersonatedUser = null;
       state.accessToken = payload?.accessToken || null;
       state.isAuthReady = true;
+      state.sessionError = false;
     },
     setUser: (state, { payload }) => {
       state.user = payload;
     },
     setAuthReady: (state, { payload }) => {
       state.isAuthReady = payload ?? true;
+      state.sessionError = false;
+    },
+    setSessionError: (state) => {
+      state.isAuthReady = false;
+      state.sessionError = true;
     },
     impersonateStaff: (state, { payload }) => {
       state.impersonatedUser = {
@@ -45,6 +52,7 @@ const authSlice = createSlice({
       state.impersonatedUser = null;
       state.accessToken = null;
       state.isAuthReady = true;
+      state.sessionError = false;
       try {
         localStorage.removeItem('glome_user');
         localStorage.removeItem('glome_access_token');
@@ -61,6 +69,7 @@ export const {
   setCredentials,
   setUser,
   setAuthReady,
+  setSessionError,
   impersonateStaff,
   stopImpersonation,
   clearCredentials,
@@ -82,10 +91,9 @@ export const selectIsAuthReady = (state) => state.auth.isAuthReady;
  * Restores user session and access token into memory via httpOnly refresh cookie.
  */
 export const bootstrapSession = () => async (dispatch) => {
-  const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 5000));
+  dispatch(setAuthReady(false));
   try {
-    const refreshPromise = requestRefresh();
-    const result = await Promise.race([refreshPromise, timeoutPromise]);
+    const result = await requestRefresh();
     const { accessToken, user } = result || {};
     if (accessToken && user) {
       dispatch({ type: 'cart/setCartUser', payload: user._id || user.id });
@@ -93,9 +101,9 @@ export const bootstrapSession = () => async (dispatch) => {
     } else {
       dispatch(setAuthReady(true));
     }
-  } catch {
-    // Visitor remains a guest
-    dispatch(setAuthReady(true));
+  } catch (error) {
+    if (error?.response?.status === 401) dispatch(setAuthReady(true));
+    else dispatch(setSessionError());
   }
 };
 

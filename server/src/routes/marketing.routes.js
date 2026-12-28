@@ -8,7 +8,11 @@ import * as ctrl from '../controllers/marketing.controller.js';
 
 // Everything in here belongs to the store owner or authorized marketing managers.
 const router = Router();
-router.use(protect, authorize(OWNER_ROLES, PERMISSIONS.MARKETING_MANAGE));
+router.use(protect);
+
+const canReadMarketing = authorize(OWNER_ROLES, 'marketing', PERMISSIONS.MARKETING_MANAGE);
+const canManageMarketing = authorize(OWNER_ROLES, PERMISSIONS.MARKETING_MANAGE);
+const canReadAutomations = authorize(OWNER_ROLES, 'automations', 'marketing', PERMISSIONS.MARKETING_MANAGE);
 
 const automationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -18,13 +22,13 @@ const automationLimiter = rateLimit({
   message: { success: false, message: 'Too many automation runs requested, please wait before retrying' },
 });
 
-router.get('/campaigns', ctrl.list);
-router.get('/campaigns/audience', validate({ query: ctrl.audienceQuery }), ctrl.audience);
-router.post('/campaigns', validate({ body: ctrl.campaignBody }), ctrl.create);
-router.get('/campaigns/:id', validate({ params: idParams }), ctrl.get);
-router.put('/campaigns/:id', validate({ params: idParams, body: ctrl.campaignUpdateBody }), ctrl.update);
-router.delete('/campaigns/:id', validate({ params: idParams }), ctrl.remove);
-router.post('/campaigns/:id/duplicate', validate({ params: idParams }), ctrl.duplicate);
+router.get('/campaigns', canReadMarketing, ctrl.list);
+router.get('/campaigns/audience', canReadMarketing, validate({ query: ctrl.audienceQuery }), ctrl.audience);
+router.post('/campaigns', canManageMarketing, validate({ body: ctrl.campaignBody }), ctrl.create);
+router.get('/campaigns/:id', canReadMarketing, validate({ params: idParams }), ctrl.get);
+router.put('/campaigns/:id', canManageMarketing, validate({ params: idParams, body: ctrl.campaignUpdateBody }), ctrl.update);
+router.delete('/campaigns/:id', canManageMarketing, validate({ params: idParams }), ctrl.remove);
+router.post('/campaigns/:id/duplicate', canManageMarketing, validate({ params: idParams }), ctrl.duplicate);
 router.post(
   '/campaigns/:id/test',
   authorize(OWNER_ROLES, PERMISSIONS.MARKETING_SEND),
@@ -38,7 +42,7 @@ router.post(
   ctrl.send,
 );
 
-router.get('/automations', ctrl.listAutomations);
-router.post('/automations/:job/run', automationLimiter, authorize(OWNER_ROLES), ctrl.runAutomation);
+router.get('/automations', canReadAutomations, ctrl.listAutomations);
+router.post('/automations/:job/run', automationLimiter, canManageMarketing, ctrl.runAutomation);
 
 export default router;

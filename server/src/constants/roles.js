@@ -87,6 +87,7 @@ export const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
 export const hasPermission = (user, moduleKey) => {
   if (!user) return false;
   if (user.role === ROLES.SUPER_ADMIN) return true;
+  if (!STAFF_ROLES.includes(user.role)) return false;
   if (moduleKey === 'staff') return user.role === ROLES.SUPER_ADMIN;
   if (Array.isArray(user.permissions) && user.permissions.length > 0) {
     return user.permissions.includes(moduleKey);

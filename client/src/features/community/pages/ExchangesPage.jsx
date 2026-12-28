@@ -55,19 +55,54 @@ export default function ExchangesPage() {
           <EmptyState icon={RefreshCcw} title="No requests" description="Exchange and return requests from customers appear here." />
         ) : (
           <div className="px-2 pb-2">
-            <Table
-              caption="Exchange requests"
-              rows={rows}
-              onRowClick={setActive}
-              columns={[
-                { key: 'ticketNumber', header: 'Ticket', render: (r) => <span className="font-semibold text-forest">{r.ticketNumber}</span> },
-                { key: 'type', header: 'Type', render: (r) => <Badge>{r.type === 'return' ? 'Return' : 'Exchange'}</Badge> },
-                { key: 'customer', header: 'Customer', render: (r) => <span><span className="block font-semibold text-forest">{r.user?.name}</span><span className="text-xs text-ink-muted">Order {r.order?.orderNumber}</span></span> },
-                { key: 'items', header: 'Items', render: (r) => <span className="text-ink-muted">{r.items.map((i) => i.name).join(', ')}</span> },
-                { key: 'createdAt', header: 'Asked', render: (r) => <span className="text-ink-muted">{dateTime(r.createdAt)}</span> },
-                { key: 'status', header: 'Status', render: (r) => <Badge tone={TONE[r.status]}>{r.status}</Badge> },
-              ]}
-            />
+            <div className="hidden md:block">
+              <Table
+                caption="Exchange requests"
+                rows={rows}
+                onRowClick={setActive}
+                columns={[
+                  { key: 'ticketNumber', header: 'Ticket', render: (r) => <span className="font-semibold text-forest">{r.ticketNumber}</span> },
+                  { key: 'type', header: 'Type', render: (r) => <Badge>{r.type === 'return' ? 'Return' : 'Exchange'}</Badge> },
+                  { key: 'customer', header: 'Customer', render: (r) => <span><span className="block font-semibold text-forest">{r.user?.name}</span><span className="text-xs text-ink-muted">Order {r.order?.orderNumber}</span></span> },
+                  { key: 'items', header: 'Items', render: (r) => <span className="text-ink-muted">{r.items.map((i) => i.name).join(', ')}</span> },
+                  { key: 'createdAt', header: 'Asked', render: (r) => <span className="text-ink-muted">{dateTime(r.createdAt)}</span> },
+                  { key: 'status', header: 'Status', render: (r) => <Badge tone={TONE[r.status]}>{r.status}</Badge> },
+                ]}
+              />
+            </div>
+            <ul aria-label="Exchange requests" className="divide-y divide-line/70 md:hidden">
+              {rows.map((r) => (
+                <li key={r._id}>
+                  <button
+                    type="button"
+                    onClick={() => setActive(r)}
+                    className="block w-full rounded-xl px-2.5 py-3.5 text-left transition-colors hover:bg-cream focus-visible:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/30"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-forest">{r.ticketNumber}</p>
+                        <p className="mt-0.5 truncate text-sm font-medium text-forest">{r.user?.name}</p>
+                        <p className="text-xs text-ink-muted">Order {r.order?.orderNumber}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                        <Badge>{r.type === 'return' ? 'Return' : 'Exchange'}</Badge>
+                        <Badge tone={TONE[r.status]}>{r.status}</Badge>
+                      </div>
+                    </div>
+                    <dl className="mt-2.5 space-y-1 text-xs">
+                      <div className="min-w-0">
+                        <dt className="inline text-ink-muted">Items: </dt>
+                        <dd className="inline break-words text-forest">{r.items.map((i) => i.name).join(', ')}</dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="inline text-ink-muted">Asked: </dt>
+                        <dd className="inline text-forest tabular">{dateTime(r.createdAt)}</dd>
+                      </div>
+                    </dl>
+                  </button>
+                </li>
+              ))}
+            </ul>
             <div className="px-3 pb-3"><Pagination meta={list.data?.meta} onPage={setPage} /></div>
           </div>
         )}

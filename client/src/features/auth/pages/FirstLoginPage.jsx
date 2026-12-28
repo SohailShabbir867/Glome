@@ -1,3 +1,4 @@
+import SessionStatus from '../components/SessionStatus';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -28,11 +29,7 @@ export default function FirstLoginPage() {
 
   // Still verifying auth session
   if (!isAuthReady) {
-    return (
-      <div className="grid min-h-screen place-items-center text-muted">
-        Loading...
-      </div>
-    );
+    return <SessionStatus />;
   }
 
   // Not signed in -> send to login

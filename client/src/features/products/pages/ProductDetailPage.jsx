@@ -213,7 +213,7 @@ export default function ProductDetailPage() {
       {/* 1. Breadcrumbs */}
       <div className="border-b border-gray-200/80 bg-white shadow-2xs">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3.5">
-          <nav aria-label="Breadcrumb" className="no-scrollbar flex items-center gap-1.5 text-xs text-[#708077] overflow-x-auto whitespace-nowrap">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#708077]">
             <Link to="/" className="hover:text-[#0b3b2c] transition-colors">
               Home
             </Link>
@@ -229,7 +229,7 @@ export default function ProductDetailPage() {
               {product.categoryLabel || 'Collection'}
             </Link>
             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-            <span className="font-semibold text-[#0b3b2c] truncate">{product.name}</span>
+            <span className="min-w-0 break-words font-semibold text-[#0b3b2c]">{product.name}</span>
           </nav>
         </div>
       </div>
@@ -296,7 +296,7 @@ export default function ProductDetailPage() {
                 type="button"
                 onClick={handleToggleWishlist}
                 aria-label="Wishlist"
-                className="absolute top-4 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-md hover:scale-110 active:scale-95 transition-all pointer-events-auto"
+                className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-10 flex size-11 sm:size-10 items-center justify-center rounded-full bg-white/90 backdrop-blur-xs text-[#14211d] shadow-md hover:scale-110 active:scale-95 transition-all pointer-events-auto"
               >
                 <Heart
                   className={`h-5 w-5 ${
@@ -376,7 +376,7 @@ export default function ProductDetailPage() {
                   <button
                     type="button"
                     disabled={quantity <= 1} aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="h-8 w-8 rounded-xl hover:bg-gray-100 text-[#14211d] font-bold flex items-center justify-center transition-colors"
+                    className="size-11 sm:size-8 rounded-xl hover:bg-gray-100 text-[#14211d] font-bold flex items-center justify-center transition-colors"
                   >
                     -
                   </button>
@@ -388,7 +388,7 @@ export default function ProductDetailPage() {
                     disabled={quantity >= MAX_QTY || !isSelectedInStock}
                     onClick={() => setQuantity(Math.min(MAX_QTY, quantity + 1))}
                     aria-label="Increase quantity"
-                    className="h-8 w-8 rounded-xl hover:bg-gray-100 disabled:opacity-40 text-[#14211d] font-bold flex items-center justify-center transition-colors cursor-pointer"
+                    className="size-11 sm:size-8 rounded-xl hover:bg-gray-100 disabled:opacity-40 text-[#14211d] font-bold flex items-center justify-center transition-colors cursor-pointer"
                   >
                     +
                   </button>

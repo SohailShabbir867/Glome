@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { storeImage } from '../services/media.service.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
-import { INVENTORY_ROLES } from '../constants/roles.js';
+import { INVENTORY_ROLES, PERMISSIONS } from '../constants/roles.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
@@ -81,7 +81,7 @@ const router = Router();
 router.post(
   '/staff/uploads',
   protect,
-  authorize(INVENTORY_ROLES, 'products'),
+  authorize(INVENTORY_ROLES, 'products', PERMISSIONS.PRODUCTS_MANAGE),
   upload.array('images', 8),
   asyncHandler(async (req, res) => {
     if (!req.files?.length) throw ApiError.badRequest('Choose at least one image');

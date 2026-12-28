@@ -46,16 +46,16 @@ export function Delta({ change, invert = false }) {
 
 export function StatCard({ label, value, change, invert, hint, spark, color = PALETTE[0] }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+    <div className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-ink-muted">{label}</p>
+        <p className="min-w-0 text-xs font-semibold text-ink-muted sm:text-sm">{label}</p>
         <Delta change={change} invert={invert} />
       </div>
-      <p className="mt-2 font-serif text-3xl font-bold tabular text-forest">{value}</p>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <p className="text-xs text-ink-muted">{hint}</p>
+      <p className="mt-2 min-w-0 max-w-full break-all font-serif text-xl font-bold tabular tracking-tight text-forest sm:break-normal sm:text-3xl sm:tracking-normal">{value}</p>
+      <div className="mt-1 flex min-w-0 items-end justify-between gap-2 sm:gap-3">
+        <p className="min-w-0 break-words text-xs text-ink-muted">{hint}</p>
         {spark && spark.length > 1 && (
-          <div className="h-9 w-24 shrink-0" aria-hidden>
+          <div className="h-9 w-16 shrink-0 sm:w-24" aria-hidden>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={spark} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
                 <Area type="monotone" dataKey="v" stroke={color} strokeWidth={2} fill={color} fillOpacity={0.12} isAnimationActive={false} />
@@ -209,20 +209,34 @@ export function Funnel({ steps }) {
 // ---- When do people buy? (weekday x hour) ---------------------------------------------------------------------------
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export function Heatmap({ rows }) {
+export function Heatmap({ rows = [] }) {
   const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
-  rows.forEach((r) => { grid[r.day][r.hour] = r.orders; });
+  rows.forEach((r) => {
+    if (grid[r.day] && r.hour >= 0 && r.hour < 24) {
+      grid[r.day][r.hour] = r.orders;
+    }
+  });
   const max = Math.max(...rows.map((r) => r.orders), 1);
   const best = rows.reduce((b, r) => (r.orders > (b?.orders || 0) ? r : b), null);
 
   return (
     <div>
       <div className="thin-scroll overflow-x-auto pb-1">
-        <table className="w-full min-w-[560px] border-separate border-spacing-1 text-xs" role="img" aria-label={best ? `Orders by weekday and hour. Busiest: ${DAYS[best.day]} at ${best.hour}:00 with ${best.orders} orders.` : 'Orders by weekday and hour'}>
+        <table className="w-full min-w-[600px] table-fixed border-separate border-spacing-1 text-xs" role="img" aria-label={best ? `Orders by weekday and hour. Busiest: ${DAYS[best.day]} at ${best.hour}:00 with ${best.orders} orders.` : 'Orders by weekday and hour'}>
+          <colgroup>
+            <col className="w-10" />
+            {Array.from({ length: 24 }, (_, h) => (
+              <col key={h} className="min-w-[18px]" />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th className="w-10" />
-              {Array.from({ length: 24 }, (_, h) => <th key={h} className="font-normal text-ink-light">{h % 3 === 0 ? h : ''}</th>)}
+              {Array.from({ length: 24 }, (_, h) => (
+                <th key={h} className="min-w-[18px] text-center font-normal tabular text-ink-light">
+                  {h % 3 === 0 ? h : ''}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -230,7 +244,12 @@ export function Heatmap({ rows }) {
               <tr key={d}>
                 <th scope="row" className="pr-2 text-left font-semibold text-ink-muted">{DAYS[d]}</th>
                 {hours.map((n, h) => (
-                  <td key={h} title={`${DAYS[d]} ${h}:00 · ${n} order${n === 1 ? '' : 's'}`} className="h-6 rounded" style={{ background: n ? `rgba(11,59,44,${0.12 + (n / max) * 0.88})` : '#f1ece3' }} />
+                  <td
+                    key={h}
+                    title={`${DAYS[d]} ${h}:00 · ${n} order${n === 1 ? '' : 's'}`}
+                    className="h-6 min-w-[18px] rounded"
+                    style={{ background: n ? `rgba(11,59,44,${0.12 + (n / max) * 0.88})` : '#f1ece3' }}
+                  />
                 ))}
               </tr>
             ))}
