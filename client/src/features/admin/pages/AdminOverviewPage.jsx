@@ -127,7 +127,7 @@ export default function AdminOverviewPage() {
 
       {/* Behaviour */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="When customers order" description="Orders by day and hour" />
           <Heatmap rows={d.heatmap} />
         </Card>
