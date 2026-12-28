@@ -27,6 +27,7 @@ import {
 import { selectCurrentUser, selectIsAuthReady } from '@/features/auth/authSlice';
 import { api } from '@/lib/api';
 import { imageUrl } from '@/lib/format';
+import { loadCheckoutSettings } from '../loadCheckoutSettings';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -132,19 +133,7 @@ export default function CheckoutPage() {
 
   // Load public settings from backend
   useEffect(() => {
-    let active = true;
-    const loadSettings = async () => {
-      try {
-        const res = await api.get('/settings/public');
-        if (active && res.data?.data) {
-          setSettings(res.data.data);
-        }
-      } catch (err) {
-        console.warn('Could not load public store settings:', err.message);
-      }
-    };
-    loadSettings();
-    return <SessionStatus />;
+    return loadCheckoutSettings(api, setSettings);
   }, []);
 
   // Fetch real quote from server
@@ -359,14 +348,7 @@ export default function CheckoutPage() {
   };
 
   if (!isAuthReady) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-[#faf7f2]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0b3b2c] border-t-transparent" />
-          <span className="text-xs font-semibold text-[#596b63]">Preparing checkout...</span>
-        </div>
-      </div>
-    );
+    return <SessionStatus />;
   }
 
   return (
