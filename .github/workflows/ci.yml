@@ -103,5 +103,8 @@ jobs:
       - name: Admin route RBAC regression tests
         run: node --test client/tests/a10-admin-route-access.test.js
 
+      - name: Admin products regression tests
+        run: node --test client/tests/admin-products.test.js
+
       - name: Build Client Production Bundle
         run: npm run build -w client
