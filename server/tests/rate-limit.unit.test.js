@@ -15,14 +15,17 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
 
 const { envSchema } = await import('../src/config/env.js');
-const { REFRESH_COOKIE } = await import('../src/services/token.service.js');
+const { REFRESH_COOKIE, signAccessToken, signRefreshToken } = await import('../src/services/token.service.js');
 const {
   RATE_LIMIT_DEFAULTS,
   isReadMethod,
   isHealthPath,
   isDedicatedAuthPath,
+  getVerifiedRefreshSubject,
+  hasVerifiedRefreshToken,
   createApiReadLimiter,
   createApiWriteLimiter,
   createAuthLimiter,
@@ -74,6 +77,31 @@ describe('TRIAGE-05: rate-limit configuration and helper invariants', () => {
     assert.equal(envSchema.safeParse({ ...base, TRUST_PROXY_HOPS: 'true' }).success, false);
     assert.equal(envSchema.safeParse({ ...base, TRUST_PROXY_HOPS: '-1' }).success, false);
     assert.equal(envSchema.safeParse({ ...base, TRUST_PROXY_HOPS: '9' }).success, false);
+  });
+
+  test('getVerifiedRefreshSubject only accepts cryptographically valid unexpired refresh JWTs with sub', () => {
+    const validRefresh = signRefreshToken({ _id: '507f1f77bcf86cd799439011' });
+    const accessToken = signAccessToken({ _id: '507f1f77bcf86cd799439011', role: 'customer' });
+    const wrongSecret = jwt.sign({ sub: '507f1f77bcf86cd799439011' }, 'wrong-refresh-secret-wrong-refresh-secret-1234', {
+      expiresIn: '1h',
+    });
+    const expiredRefresh = jwt.sign({ sub: '507f1f77bcf86cd799439011' }, process.env.JWT_REFRESH_SECRET, {
+      expiresIn: -10,
+    });
+    const missingSub = jwt.sign({ jti: 'no-sub-claim' }, process.env.JWT_REFRESH_SECRET, { expiresIn: '1h' });
+
+    assert.equal(getVerifiedRefreshSubject({ cookies: {} }), null);
+    assert.equal(hasVerifiedRefreshToken({ cookies: {} }), false);
+    assert.equal(getVerifiedRefreshSubject({ cookies: { [REFRESH_COOKIE]: 'dummy-session-cookie' } }), null);
+    assert.equal(getVerifiedRefreshSubject({ cookies: { [REFRESH_COOKIE]: accessToken } }), null);
+    assert.equal(getVerifiedRefreshSubject({ cookies: { [REFRESH_COOKIE]: wrongSecret } }), null);
+    assert.equal(getVerifiedRefreshSubject({ cookies: { [REFRESH_COOKIE]: expiredRefresh } }), null);
+    assert.equal(getVerifiedRefreshSubject({ cookies: { [REFRESH_COOKIE]: missingSub } }), null);
+    assert.equal(getVerifiedRefreshSubject({ cookies: { [REFRESH_COOKIE]: 'x'.repeat(3000) } }), null);
+
+    const validReq = { cookies: { [REFRESH_COOKIE]: validRefresh } };
+    assert.equal(getVerifiedRefreshSubject(validReq), '507f1f77bcf86cd799439011');
+    assert.equal(hasVerifiedRefreshToken(validReq), true);
   });
 });
 
@@ -136,8 +164,9 @@ describe('TRIAGE-05: isolated read/write/auth/refresh bucket separation & Retry-
       '/api/v1/auth/refresh',
       createRefreshLimiter({ windowMs: 60_000, cookieLimit: 2, anonLimit: 2 }),
       (req, res) => {
-        if (!req.cookies?.[REFRESH_COOKIE]) return res.status(401).json({ success: false, message: 'No session' });
-        return res.status(200).json({ success: true });
+        const subject = getVerifiedRefreshSubject(req);
+        if (!subject) return res.status(401).json({ success: false, message: 'No session' });
+        return res.status(200).json({ success: true, subject });
       },
     );
     app.get('/api/v1/settings/public', (req, res) => res.json({ ok: true }));
@@ -154,8 +183,9 @@ describe('TRIAGE-05: isolated read/write/auth/refresh bucket separation & Retry-
       // Storefront GET reads remain completely unaffected
       assert.equal((await fetch(`${baseUrl}/api/v1/settings/public`)).status, 200);
 
-      // Authenticated cookie-bearing refreshes remain completely unaffected by anonymous probes
-      const cookieHeader = `${REFRESH_COOKIE}=dummy-session-cookie`;
+      // Cryptographically verified signed-in refreshes remain unaffected by anonymous probes
+      const validRefresh = signRefreshToken({ _id: '507f1f77bcf86cd799439012' });
+      const cookieHeader = `${REFRESH_COOKIE}=${validRefresh}`;
       assert.equal(
         (await fetch(`${baseUrl}/api/v1/auth/refresh`, { method: 'POST', headers: { cookie: cookieHeader } })).status,
         200,
@@ -170,6 +200,115 @@ describe('TRIAGE-05: isolated read/write/auth/refresh bucket separation & Retry-
       });
       assert.equal(cookie429.status, 429);
       assert.ok(Number(cookie429.headers.get('retry-after')) > 0);
+    } finally {
+      await close();
+    }
+  });
+
+  test('forged/invalid refresh cookies and other users on a shared IP cannot exhaust a signed-in user refresh bucket', async () => {
+    const app = express();
+    app.set('trust proxy', 1);
+    app.use(cookieParser());
+    app.post(
+      '/api/v1/auth/refresh',
+      createRefreshLimiter({ windowMs: 60_000, cookieLimit: 2, anonLimit: 3 }),
+      (req, res) => {
+        const subject = getVerifiedRefreshSubject(req);
+        if (!subject) return res.status(401).json({ success: false, message: 'Invalid session' });
+        return res.status(200).json({ success: true, subject });
+      },
+    );
+
+    const sharedNatIp = { 'x-forwarded-for': '203.0.113.55' };
+    const forgedJwt = jwt.sign({ sub: '507f1f77bcf86cd799439021' }, 'attacker-forged-secret-attacker-forged-secret', {
+      expiresIn: '1h',
+    });
+    const expiredJwt = jwt.sign({ sub: '507f1f77bcf86cd799439021' }, process.env.JWT_REFRESH_SECRET, {
+      expiresIn: -5,
+    });
+    const userAToken = signRefreshToken({ _id: '507f1f77bcf86cd799439021' });
+    const userBToken = signRefreshToken({ _id: '507f1f77bcf86cd799439022' });
+
+    const { baseUrl, close } = await startTempServer(app);
+    try {
+      // Attacker sends arbitrary, wrong-secret, and expired cookies from the same shared IP:
+      // all must count against the anonymous IP bucket and hit 429 once anonLimit (3) is reached.
+      assert.equal(
+        (
+          await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+            method: 'POST',
+            headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=dummy-forged-cookie` },
+          })
+        ).status,
+        401,
+      );
+      assert.equal(
+        (
+          await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+            method: 'POST',
+            headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${forgedJwt}` },
+          })
+        ).status,
+        401,
+      );
+      assert.equal(
+        (
+          await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+            method: 'POST',
+            headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${expiredJwt}` },
+          })
+        ).status,
+        401,
+      );
+      const forged429 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=another-forged-cookie` },
+      });
+      assert.equal(forged429.status, 429);
+      assert.ok(Number(forged429.headers.get('retry-after')) > 0);
+
+      // Legitimate signed-in User A on the same shared IP retains their full cookieLimit (2) quota
+      const a1 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${userAToken}` },
+      });
+      assert.equal(a1.status, 200);
+      assert.equal((await a1.json()).subject, '507f1f77bcf86cd799439021');
+
+      const a2 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${userAToken}` },
+      });
+      assert.equal(a2.status, 200);
+
+      // User A's own bucket is now exhausted (3rd request -> 429)
+      const a3 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${userAToken}` },
+      });
+      assert.equal(a3.status, 429);
+      assert.ok(Number(a3.headers.get('retry-after')) > 0);
+
+      // Signed-in User B behind the exact same shared NAT IP is completely isolated from both
+      // the exhausted anonymous/forged bucket and User A's exhausted bucket
+      const b1 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${userBToken}` },
+      });
+      assert.equal(b1.status, 200);
+      assert.equal((await b1.json()).subject, '507f1f77bcf86cd799439022');
+
+      const b2 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${userBToken}` },
+      });
+      assert.equal(b2.status, 200);
+
+      const b3 = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { ...sharedNatIp, cookie: `${REFRESH_COOKIE}=${userBToken}` },
+      });
+      assert.equal(b3.status, 429);
     } finally {
       await close();
     }

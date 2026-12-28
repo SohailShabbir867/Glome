@@ -1,5 +1,5 @@
-import rateLimit from 'express-rate-limit';
-import { REFRESH_COOKIE } from '../services/token.service.js';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { REFRESH_COOKIE, verifyRefreshToken } from '../services/token.service.js';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
@@ -37,7 +37,35 @@ export const isDedicatedAuthPath = (req) => {
   );
 };
 
-export const hasRefreshCookie = (req) => Boolean(req.cookies?.[REFRESH_COOKIE]);
+const MAX_REFRESH_TOKEN_LENGTH = 2048;
+const verifiedRefreshSubjectCache = new WeakMap();
+
+// Cryptographically verify the refresh cookie against JWT_REFRESH_SECRET and cache per request so
+// forged, expired, malformed, or wrong-secret cookies can never enter authenticated refresh buckets.
+export const getVerifiedRefreshSubject = (req) => {
+  if (!req || typeof req !== 'object') return null;
+  if (verifiedRefreshSubjectCache.has(req)) {
+    return verifiedRefreshSubjectCache.get(req);
+  }
+
+  let subject = null;
+  const token = req.cookies?.[REFRESH_COOKIE];
+  if (typeof token === 'string' && token.length > 0 && token.length <= MAX_REFRESH_TOKEN_LENGTH) {
+    try {
+      const payload = verifyRefreshToken(token);
+      if (typeof payload?.sub === 'string' && payload.sub.trim()) {
+        subject = payload.sub.trim();
+      }
+    } catch {
+      subject = null;
+    }
+  }
+
+  verifiedRefreshSubjectCache.set(req, subject);
+  return subject;
+};
+
+export const hasVerifiedRefreshToken = (req) => Boolean(getVerifiedRefreshSubject(req));
 
 const isTestEnv = () => process.env.NODE_ENV === 'test';
 
@@ -80,8 +108,9 @@ export const createAuthLimiter = ({
     message: { success: false, message: 'Too many attempts, please try again in a few minutes' },
   });
 
-// Isolate cookie-bearing session refreshes from anonymous cookie-less refresh probes so guest boot
-// probes on a shared NAT IP cannot exhaust authenticated users' token refresh allowance.
+// Isolate cryptographically verified session refreshes (keyed per verified subject + IP) from
+// anonymous or invalid-cookie refresh probes (keyed per IP) so neither anonymous callers, forged
+// cookies, nor other users behind a shared NAT IP can exhaust a signed-in user's refresh allowance.
 export const createRefreshLimiter = ({
   windowMs = RATE_LIMIT_DEFAULTS.REFRESH_WINDOW_MS,
   cookieLimit = isTestEnv() ? RATE_LIMIT_DEFAULTS.TEST_AUTH_LIMIT : RATE_LIMIT_DEFAULTS.REFRESH_COOKIE_LIMIT,
@@ -92,7 +121,12 @@ export const createRefreshLimiter = ({
     limit: cookieLimit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: (req) => !hasRefreshCookie(req),
+    skip: (req) => !hasVerifiedRefreshToken(req),
+    keyGenerator: (req) => {
+      const subject = getVerifiedRefreshSubject(req) || 'anonymous';
+      const ipKey = ipKeyGenerator(req.ip || req.socket?.remoteAddress || '');
+      return `${subject}:${ipKey}`;
+    },
     message: { success: false, message: 'Too many refresh requests, please try again later' },
   });
 
@@ -101,7 +135,7 @@ export const createRefreshLimiter = ({
     limit: anonLimit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: (req) => hasRefreshCookie(req),
+    skip: (req) => hasVerifiedRefreshToken(req),
     message: { success: false, message: 'Too many refresh requests, please try again later' },
   });
 
