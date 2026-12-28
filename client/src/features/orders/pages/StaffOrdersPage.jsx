@@ -10,6 +10,7 @@ import { selectCurrentUser } from '@/features/auth/authSlice';
 import { OWNER_ROLES } from '@/constants/roles';
 import { downloadFile } from '@/features/dashboard/download';
 import OrderDrawer from '../components/OrderDrawer';
+import { staffOrdersQueryParams } from '../queryParams';
 
 const TABS = [
   { value: '', label: 'All' },
@@ -54,7 +55,7 @@ export default function StaffOrdersPage() {
 
   const orders = useQuery({
     queryKey: ['staff-orders', { status, q, page, mine }],
-    queryFn: () => get('/staff/orders', { status: status || undefined, q: q || undefined, page, limit: 15, mine: mine || undefined }),
+    queryFn: () => get('/staff/orders', { params: staffOrdersQueryParams({ status, q, page, mine }) }),
     placeholderData: (p) => p,
     refetchInterval: 45 * 1000,
   });
