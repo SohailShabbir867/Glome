@@ -91,6 +91,8 @@ jobs:
 
       - name: Admin dashboard regression tests
         run: node --test client/tests/admin-heatmap.test.js
+      - name: Admin KPI formatting and layout regression tests
+        run: node --test client/tests/a09-kpi-layout.test.js
 
       - name: Campaign audience regression tests
         run: node --test client/tests/a09-audience.test.js client/tests/a09-audience-state.test.js

@@ -46,16 +46,16 @@ export function Delta({ change, invert = false }) {
 
 export function StatCard({ label, value, change, invert, hint, spark, color = PALETTE[0] }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+    <div className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-ink-muted">{label}</p>
+        <p className="min-w-0 text-xs font-semibold text-ink-muted sm:text-sm">{label}</p>
         <Delta change={change} invert={invert} />
       </div>
-      <p className="mt-2 font-serif text-3xl font-bold tabular text-forest">{value}</p>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <p className="text-xs text-ink-muted">{hint}</p>
+      <p className="mt-2 min-w-0 max-w-full break-all font-serif text-xl font-bold tabular tracking-tight text-forest sm:break-normal sm:text-3xl sm:tracking-normal">{value}</p>
+      <div className="mt-1 flex min-w-0 items-end justify-between gap-2 sm:gap-3">
+        <p className="min-w-0 break-words text-xs text-ink-muted">{hint}</p>
         {spark && spark.length > 1 && (
-          <div className="h-9 w-24 shrink-0" aria-hidden>
+          <div className="h-9 w-16 shrink-0 sm:w-24" aria-hidden>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={spark} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
                 <Area type="monotone" dataKey="v" stroke={color} strokeWidth={2} fill={color} fillOpacity={0.12} isAnimationActive={false} />

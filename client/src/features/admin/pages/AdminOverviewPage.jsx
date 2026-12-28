@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowRight, Download, MessageSquare, Package, Percent, R
 import { motion } from 'framer-motion';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, Skeleton, Table } from '@/components/ui';
 import { get } from '@/lib/api';
-import { imageUrl, money, num, percent, timeAgo } from '@/lib/format';
+import { compactMoney, imageUrl, money, num, percent, timeAgo } from '@/lib/format';
 import { useSelector } from 'react-redux';
 import { selectCurrentUser } from '@/features/auth/authSlice';
 import { BarList, DonutChart, Funnel, Heatmap, MiniBars, RangeSelect, RevenueChart, StatCard, PALETTE } from '@/features/dashboard/charts';
