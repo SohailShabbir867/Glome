@@ -112,8 +112,8 @@ export default function AdminOverviewPage() {
       {/* Breakdowns */}
       <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
         <Card className="min-w-0">
-          <CardHeader title="Sales by category" />
-          <DonutChart data={d.breakdowns.byCategory} nameKey="name" valueKey="revenue" label="Revenue by category" />
+          <CardHeader title="Gross item sales by category" description="Item prices × quantity, before order-level adjustments." />
+          <DonutChart data={d.breakdowns.byCategory} nameKey="name" valueKey="revenue" label="Gross item sales by category" totalLabel="Gross item sales" />
         </Card>
         <Card className="min-w-0">
           <CardHeader title="Best sellers" description="By revenue" />
