@@ -361,7 +361,7 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
               {mode === 'ai' && aiMessages.length > 0 && (
                 <button
                   onClick={handleResetAi}
-                  className="p-1.5 rounded-xl hover:bg-white/10 text-emerald-200 hover:text-white transition-colors cursor-pointer"
+                  className="grid size-11 sm:size-8 place-items-center rounded-xl hover:bg-white/10 text-emerald-200 hover:text-white transition-colors cursor-pointer"
                   title="Start new conversation"
                   aria-label="Start new conversation"
                 >
@@ -370,7 +370,7 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
               )}
               <button
                 onClick={() => setIsOpen(false)}
-                className="grid size-10 sm:size-8 place-items-center rounded-xl hover:bg-white/10 text-emerald-200 hover:text-white transition-colors cursor-pointer"
+                className="grid size-11 sm:size-8 place-items-center rounded-xl hover:bg-white/10 text-emerald-200 hover:text-white transition-colors cursor-pointer"
                 aria-label="Close Chat"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -595,7 +595,7 @@ export default function CustomerSupportChat({ isOpen, setIsOpen }) {
                 aria-label="Ask Glome AI Guide"
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
-                placeholder="Ask about shoes, sizes, deals, shipping..."
+                placeholder="Ask about shoes or shipping..."
                 className="flex-1 min-h-11 sm:min-h-0 px-3.5 py-2.5 text-base sm:text-xs bg-[#FAF9F6] border border-gray-200 rounded-xl focus:outline-none focus:border-[#8E4E14] focus:ring-1 focus:ring-[#8E4E14]"
                 disabled={aiMutation.isPending}
                 maxLength={1000}

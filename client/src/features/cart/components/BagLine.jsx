@@ -32,12 +32,12 @@ export default function BagLine({ item, compact = false }) {
         </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-3">
-          <div className="flex h-10 items-center rounded-full border border-line" role="group" aria-label={`Quantity of ${item.name}`}>
+          <div className="flex h-11 sm:h-10 items-center rounded-full border border-line" role="group" aria-label={`Quantity of ${item.name}`}>
             <button
               type="button"
               onClick={() => dispatch(setQuantity({ ...key, quantity: item.quantity - 1 }))}
               aria-label="Decrease quantity"
-              className="grid h-10 w-10 place-items-center"
+              className="grid h-11 w-11 sm:h-10 sm:w-10 place-items-center"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -47,7 +47,7 @@ export default function BagLine({ item, compact = false }) {
               onClick={() => dispatch(setQuantity({ ...key, quantity: item.quantity + 1 }))}
               disabled={item.quantity >= max}
               aria-label="Increase quantity"
-              className="grid h-10 w-10 place-items-center disabled:opacity-40"
+              className="grid h-11 w-11 sm:h-10 sm:w-10 place-items-center disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -55,7 +55,7 @@ export default function BagLine({ item, compact = false }) {
           <button
             type="button"
             onClick={() => dispatch(removeItem(key))}
-            className="flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-muted hover:bg-danger-soft hover:text-danger"
+            className="flex h-11 sm:h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-muted hover:bg-danger-soft hover:text-danger"
           >
             <Trash2 className="h-4 w-4" aria-hidden /> Remove
           </button>

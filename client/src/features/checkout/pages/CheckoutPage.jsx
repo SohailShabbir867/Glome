@@ -643,7 +643,7 @@ export default function CheckoutPage() {
                     type="text"
                     value={formData.customerNote}
                     onChange={(e) => setFormData({ ...formData, customerNote: e.target.value })}
-                    placeholder="Special instructions for rider (e.g., ring bell twice)"
+                    placeholder="Rider instructions (optional)"
                     className="w-full min-h-11 sm:min-h-0 rounded-xl border border-gray-200 bg-[#fbf9f5] px-3.5 py-2.5 text-base sm:text-xs text-[#14211d] focus:border-[#0b3b2c] focus:bg-white focus:outline-none"
                   />
                 </div>

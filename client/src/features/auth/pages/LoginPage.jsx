@@ -240,14 +240,14 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full min-h-11 rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-11 text-base sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
+                  className="w-full min-h-11 rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-12 sm:pr-11 text-base sm:text-sm text-[#012D1D] placeholder-gray-400 focus:border-[#012D1D] focus:outline-none transition-all"
                 />
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
                 <button
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 grid size-9 place-items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                  className="absolute right-0.5 sm:right-1.5 top-1/2 -translate-y-1/2 grid size-11 sm:size-9 place-items-center text-gray-400 hover:text-gray-600 cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
@@ -256,12 +256,12 @@ export default function LoginPage() {
 
             {/* Remember Me */}
             <div className="flex items-center">
-              <label className="flex items-center gap-2 text-xs text-[#596b63] cursor-pointer">
+              <label className="inline-flex min-h-11 sm:min-h-0 items-center gap-2.5 text-xs text-[#596b63] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-[#012D1D] focus:ring-[#012D1D]"
+                  className="relative h-4 w-4 rounded border-gray-300 text-[#012D1D] focus:ring-[#012D1D] before:absolute before:-inset-3.5 sm:before:hidden"
                 />
                 <span>Remember me for 30 days</span>
               </label>

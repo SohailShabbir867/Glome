@@ -186,7 +186,7 @@ export default function CartPage() {
                             )
                           }
                           aria-label={`Decrease quantity for ${item.name}`}
-                          className="size-10 sm:size-8 rounded-lg hover:bg-white text-[#14211d] font-bold flex items-center justify-center transition-colors text-base sm:text-sm cursor-pointer"
+                          className="size-11 sm:size-8 rounded-lg hover:bg-white text-[#14211d] font-bold flex items-center justify-center transition-colors text-base sm:text-sm cursor-pointer"
                         >
                           -
                         </button>
@@ -207,7 +207,7 @@ export default function CartPage() {
                             )
                           }
                           aria-label={`Increase quantity for ${item.name}`}
-                          className="size-10 sm:size-8 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#14211d] font-bold flex items-center justify-center transition-colors text-base sm:text-sm cursor-pointer"
+                          className="size-11 sm:size-8 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#14211d] font-bold flex items-center justify-center transition-colors text-base sm:text-sm cursor-pointer"
                         >
                           +
                         </button>
@@ -231,7 +231,7 @@ export default function CartPage() {
                           )
                         }
                         aria-label={`Remove ${item.name} from bag`}
-                        className="grid size-10 sm:size-8 place-items-center text-gray-400 hover:text-rose-600 transition-colors rounded-xl hover:bg-rose-50 cursor-pointer"
+                        className="grid size-11 sm:size-8 place-items-center text-gray-400 hover:text-rose-600 transition-colors rounded-xl hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
