@@ -155,13 +155,20 @@ test('admins cannot create, promote, modify, or reset super_admin or admin accou
   });
   assert.equal(promoteRes.status, 403);
 
-  // 3. Admin cannot modify or block a super_admin
+  // 3. Admin cannot modify, demote, or block a super_admin
   const touchSuperRes = await api(`/staff/team/${superAdmin._id}`, {
     token: adminToken,
     method: 'PUT',
     body: { status: 'blocked' },
   });
   assert.equal(touchSuperRes.status, 403);
+
+  const demoteSuperRes = await api(`/staff/team/${superAdmin._id}`, {
+    token: adminToken,
+    method: 'PUT',
+    body: { role: 'admin', name: 'Tampered Super' },
+  });
+  assert.equal(demoteSuperRes.status, 403);
 
   // 4. Admin cannot reset super_admin password
   const resetSuperRes = await api(`/staff/team/${superAdmin._id}/password`, {
@@ -191,8 +198,12 @@ test('custom permissions and customer restrictions are enforced on the server', 
   assert.equal((await api('/staff/inventory', { token: adminToken })).status, 200);
   assert.equal((await api('/staff/coupons', { token: adminToken })).status, 200);
 
-  // restricted admin with only 'orders' permission can access orders, blocked from customer-only/unpermitted
+  // restricted admin with only 'orders' permission can access orders, blocked from out-of-scope routes
   assert.equal((await api('/staff/orders', { token: restrictedAdmin })).status, 200);
+  assert.equal((await api('/staff/products', { token: restrictedAdmin })).status, 403);
+  assert.equal((await api('/staff/settings', { token: restrictedAdmin })).status, 403);
+  assert.equal((await api('/staff/team', { token: restrictedAdmin })).status, 403);
+  assert.equal((await api('/staff/marketing/campaigns', { token: restrictedAdmin })).status, 403);
   assert.equal((await api('/staff/team', { token: customerToken })).status, 403);
   assert.equal((await api('/staff/analytics/admin', { token: customerToken })).status, 403);
 });

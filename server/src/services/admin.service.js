@@ -150,6 +150,11 @@ export const updateStaff = async (id, data, actor) => {
     throw ApiError.forbidden('Only super administrators can assign admin or super admin roles');
   }
 
+  // Only super_admin can change staff permissions (prevents self-escalation via self-update)
+  if (data.permissions !== undefined && actor?.role !== ROLES.SUPER_ADMIN) {
+    throw ApiError.forbidden('Only super administrators can modify staff permissions');
+  }
+
   if (isSelf && data.role && data.role !== user.role) {
     throw ApiError.badRequest('You cannot change your own role');
   }

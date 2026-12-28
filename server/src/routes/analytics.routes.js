@@ -20,7 +20,7 @@ router.post('/track', trackLimiter, optionalAuth, validate({ body: ctrl.trackBod
 router.get(
   '/staff/analytics/admin',
   protect,
-  authorize(OWNER_ROLES, PERMISSIONS.REPORTS_VIEW),
+  authorize(OWNER_ROLES, PERMISSIONS.REPORTS_VIEW, 'reports'),
   validate({ query: ctrl.rangeQuery }),
   ctrl.adminDashboard,
 );

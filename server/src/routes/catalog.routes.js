@@ -7,7 +7,8 @@ import * as v from '../validators/product.validator.js';
 import * as ctrl from '../controllers/catalog.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(OWNER_ROLES, 'products', 'inventory')];
+const catalogRead = [protect, authorize(OWNER_ROLES, 'products', 'inventory', PERMISSIONS.PRODUCTS_MANAGE)];
+const inventoryRead = [protect, authorize(OWNER_ROLES, 'products', 'inventory', PERMISSIONS.INVENTORY_ADJUST)];
 const owner = [protect, authorize(OWNER_ROLES, PERMISSIONS.PRODUCTS_MANAGE)];
 
 // ---- Public ---------------------------------------------------------
@@ -18,11 +19,11 @@ router.get('/products/:slug/related', validate({ params: slugParams }), ctrl.rel
 router.get('/categories', ctrl.listCategories);
 
 // ---- Staff (read) -----------------------------------------------------
-router.get('/staff/products', ...staff, validate({ query: v.adminListQuery }), ctrl.adminList);
-router.get('/staff/products/:id', ...staff, validate({ params: idParams }), ctrl.adminGet);
-router.get('/staff/inventory', ...staff, validate({ query: v.inventoryQuery }), ctrl.inventory);
-router.get('/staff/products/:id/stock-history', ...staff, validate({ params: idParams }), ctrl.stockHistory);
-router.get('/staff/categories', ...staff, ctrl.adminCategories);
+router.get('/staff/products', ...catalogRead, validate({ query: v.adminListQuery }), ctrl.adminList);
+router.get('/staff/products/:id', ...catalogRead, validate({ params: idParams }), ctrl.adminGet);
+router.get('/staff/inventory', ...inventoryRead, validate({ query: v.inventoryQuery }), ctrl.inventory);
+router.get('/staff/products/:id/stock-history', ...inventoryRead, validate({ params: idParams }), ctrl.stockHistory);
+router.get('/staff/categories', ...catalogRead, ctrl.adminCategories);
 
 // ---- Owner (write) -----------------------------------------------------
 router.post('/staff/products', ...owner, validate({ body: v.productBody }), ctrl.createProduct);

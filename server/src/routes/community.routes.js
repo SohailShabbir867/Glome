@@ -8,11 +8,15 @@ import * as v from '../validators/misc.validator.js';
 import * as ctrl from '../controllers/community.controller.js';
 
 const router = Router();
-const staff = [protect, authorize(OWNER_ROLES, 'customers', 'messages')];
+const messagesStaff = [protect, authorize(OWNER_ROLES, 'messages')];
+const exchangesStaff = [protect, authorize(OWNER_ROLES, 'exchanges')];
+const customersStaff = [protect, authorize(OWNER_ROLES, 'customers')];
 const ownerStaff = [protect, authorize(OWNER_ROLES, PERMISSIONS.STAFF_MANAGE)];
+const settingsRead = [protect, authorize(OWNER_ROLES, PERMISSIONS.STORE_SETTINGS, 'settings')];
 const ownerSettings = [protect, authorize(OWNER_ROLES, PERMISSIONS.STORE_SETTINGS)];
 const ownerLogs = [protect, authorize(OWNER_ROLES, PERMISSIONS.LOGS_VIEW)];
 const ownerCustomerStatus = [protect, authorize(OWNER_ROLES, PERMISSIONS.CUSTOMERS_BLOCK)];
+const reviewsRead = [protect, authorize(OWNER_ROLES, 'reviews', PERMISSIONS.REVIEWS_DELETE)];
 const ownerReviews = [protect, authorize(OWNER_ROLES, PERMISSIONS.REVIEWS_DELETE)];
 
 // Forms anyone can submit are rate limited so they cannot be used to flood the inbox.
@@ -57,28 +61,28 @@ router.get('/messages/mine', protect, ctrl.customerChatHistory);
 router.post('/messages/chat', chatLimiter, protect, validate({ body: v.chatMessageBody }), ctrl.sendCustomerChat);
 
 // ---- Staff -------------------------------------------------------------------------------------------
-router.get('/staff/messages', ...staff, validate({ query: v.listQuery }), ctrl.listMessages);
+router.get('/staff/messages', ...messagesStaff, validate({ query: v.listQuery }), ctrl.listMessages);
 router.post(
   '/staff/messages/:id/reply',
-  ...staff,
+  ...messagesStaff,
   validate({ params: idParams, body: v.messageReplyBody }),
   ctrl.replyMessage,
 );
 router.put(
   '/staff/messages/:id/status',
-  ...staff,
+  ...messagesStaff,
   validate({ params: idParams, body: v.messageStatusBody }),
   ctrl.setMessageStatus,
 );
-router.get('/staff/exchanges', ...staff, validate({ query: v.listQuery }), ctrl.listExchanges);
+router.get('/staff/exchanges', ...exchangesStaff, validate({ query: v.listQuery }), ctrl.listExchanges);
 router.put(
   '/staff/exchanges/:id',
-  ...staff,
+  ...exchangesStaff,
   validate({ params: idParams, body: v.exchangeUpdateBody }),
   ctrl.updateExchange,
 );
-router.get('/staff/customers', ...staff, validate({ query: v.customersQuery }), ctrl.listCustomers);
-router.get('/staff/customers/:id', ...staff, validate({ params: idParams }), ctrl.getCustomer);
+router.get('/staff/customers', ...customersStaff, validate({ query: v.customersQuery }), ctrl.listCustomers);
+router.get('/staff/customers/:id', ...customersStaff, validate({ params: idParams }), ctrl.getCustomer);
 
 // ---- Owner only -----------------------------------------------------------------------------------------
 router.put(
@@ -87,7 +91,7 @@ router.put(
   validate({ params: idParams, body: v.customerStatusBody }),
   ctrl.setCustomerStatus,
 );
-router.get('/staff/reviews', ...ownerReviews, validate({ query: v.listQuery }), ctrl.moderationList);
+router.get('/staff/reviews', ...reviewsRead, validate({ query: v.listQuery }), ctrl.moderationList);
 router.delete('/staff/reviews/:id', ...ownerReviews, validate({ params: idParams }), ctrl.deleteReview);
 
 router.get('/staff/team', ...ownerStaff, ctrl.listStaff);
@@ -109,7 +113,7 @@ router.get('/staff/audit-log', ...ownerLogs, validate({ query: v.logQuery }), ct
 router.get('/staff/email-log', ...ownerLogs, validate({ query: v.logQuery }), ctrl.emailLog);
 router.get('/staff/subscribers', ...ownerLogs, validate({ query: v.logQuery }), ctrl.subscribers);
 
-router.get('/staff/settings', ...ownerSettings, ctrl.getSettings);
+router.get('/staff/settings', ...settingsRead, ctrl.getSettings);
 router.put('/staff/settings', ...ownerSettings, validate({ body: v.settingsBody }), ctrl.updateSettings);
 
 export default router;
