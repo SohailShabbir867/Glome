@@ -93,7 +93,7 @@ jobs:
         run: node --test client/tests/requestPolicy.test.js client/tests/session.integration.test.js client/tests/checkout-settings.test.js client/tests/checkout-quote.test.js
 
       - name: Admin dashboard regression tests
-        run: node --test client/tests/admin-heatmap.test.js
+        run: node --test client/tests/admin-heatmap.test.js client/src/features/dashboard/charts.test.js
       - name: Admin KPI formatting and layout regression tests
         run: node --test client/tests/a09-kpi-layout.test.js
 
