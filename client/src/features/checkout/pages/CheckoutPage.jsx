@@ -1,3 +1,4 @@
+import SessionStatus from '@/features/auth/components/SessionStatus';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -143,9 +144,7 @@ export default function CheckoutPage() {
       }
     };
     loadSettings();
-    return () => {
-      active = false;
-    };
+    return <SessionStatus />;
   }, []);
 
   // Fetch real quote from server
