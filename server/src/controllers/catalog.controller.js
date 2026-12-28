@@ -71,6 +71,20 @@ export const restoreProduct = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Product restored', data: product });
 });
 
+export const deleteProduct = asyncHandler(async (req, res) => {
+  const deleted = await products.deleteProduct(req.params.id);
+  await audit(req, {
+    action: 'product.delete',
+    entity: 'Product',
+    entityId: deleted._id,
+    summary: `${deleted.name} (${deleted.status})`,
+  });
+  return sendSuccess(res, {
+    message: 'Product deleted',
+    data: { _id: deleted._id, slug: deleted.slug, status: deleted.status },
+  });
+});
+
 // ---- Staff: inventory ----------------------------------------------------
 export const inventory = asyncHandler(async (req, res) => {
   const { items, meta } = await products.inventoryRows(req.validated.query);

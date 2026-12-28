@@ -1,3 +1,11 @@
+export const PRODUCT_STATUS = Object.freeze({
+  DRAFT: 'draft',
+  ACTIVE: 'active',
+  ARCHIVED: 'archived',
+});
+
+export const PRODUCT_STATUS_LIST = Object.freeze(Object.values(PRODUCT_STATUS));
+
 export const PAYMENT_METHOD = Object.freeze({
   COD: 'cod',
   CARD: 'card',

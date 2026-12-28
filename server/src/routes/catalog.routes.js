@@ -35,6 +35,7 @@ router.put(
 );
 router.post('/staff/products/:id/archive', ...owner, validate({ params: idParams }), ctrl.archiveProduct);
 router.post('/staff/products/:id/restore', ...owner, validate({ params: idParams }), ctrl.restoreProduct);
+router.delete('/staff/products/:id', ...owner, validate({ params: idParams }), ctrl.deleteProduct);
 router.post(
   '/staff/products/:id/stock',
   protect,

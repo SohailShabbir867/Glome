@@ -2,11 +2,47 @@ import mongoose from 'mongoose';
 import { Product } from '../models/Product.model.js';
 import { Category } from '../models/Category.model.js';
 import { StockMovement } from '../models/StockMovement.model.js';
+import { Order } from '../models/Order.model.js';
+import { Review } from '../models/Review.model.js';
+import { Cart } from '../models/Cart.model.js';
+import { User } from '../models/User.model.js';
+import { PRODUCT_STATUS, PRODUCT_STATUS_LIST } from '../constants/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { scheduleRagSync } from './rag.service.js';
 
 const NEW_PRODUCT_DAYS = 30;
+
+// Storefront queries serve only active products and stay compatible with legacy docs lacking `status`.
+export const PUBLIC_ACTIVE_FILTER = Object.freeze({
+  isActive: true,
+  status: { $nin: [PRODUCT_STATUS.DRAFT, PRODUCT_STATUS.ARCHIVED] },
+});
+
+export const resolveProductStatus = (product) => {
+  if (product?.status && PRODUCT_STATUS_LIST.includes(product.status)) {
+    return product.status;
+  }
+  return product?.isActive === false ? PRODUCT_STATUS.ARCHIVED : PRODUCT_STATUS.ACTIVE;
+};
+
+export const normalizeProductStatusInput = (data, existingProduct = null) => {
+  const next = { ...data };
+  if (next.status !== undefined) {
+    next.isActive = next.status === PRODUCT_STATUS.ACTIVE;
+  } else if (next.isActive !== undefined) {
+    if (next.isActive) {
+      next.status = PRODUCT_STATUS.ACTIVE;
+    } else {
+      const currentStatus = existingProduct ? resolveProductStatus(existingProduct) : null;
+      next.status = currentStatus === PRODUCT_STATUS.DRAFT ? PRODUCT_STATUS.DRAFT : PRODUCT_STATUS.ARCHIVED;
+    }
+  } else if (!existingProduct) {
+    next.status = PRODUCT_STATUS.ACTIVE;
+    next.isActive = true;
+  }
+  return next;
+};
 
 // Fields every product list/detail response is built from.
 const computedFields = {
@@ -74,7 +110,7 @@ export const sanitizePublicProduct = (p) => {
  * One aggregation does the filtering and counting, so page and total stay consistent.
  */
 export const listProducts = async (q) => {
-  const match = { isActive: true };
+  const match = { ...PUBLIC_ACTIVE_FILTER };
   const textSearch = Boolean(q.q);
   // A hyphen is a token boundary in text search. Separate the two shirt departments.
   if (textSearch) {
@@ -145,7 +181,7 @@ export const listProducts = async (q) => {
 
 // Data for the filter sidebar: brands, sizes, colours and the price range of what is for sale.
 export const getFacets = async ({ category, audience } = {}) => {
-  const match = { isActive: true };
+  const match = { ...PUBLIC_ACTIVE_FILTER };
   if (category) match.category = { $in: await resolveCategoryIds(category) };
   if (audience) match.audience = { $in: [audience, 'unisex'] };
 
@@ -179,7 +215,7 @@ export const getFacets = async ({ category, audience } = {}) => {
 };
 
 export const getProductBySlug = async (slug) => {
-  const product = await Product.findOne({ slug, isActive: true })
+  const product = await Product.findOne({ slug, ...PUBLIC_ACTIVE_FILTER })
     .populate('category', 'name slug parent')
     .select('-costPrice -createdBy')
     .lean({ virtuals: true });
@@ -188,10 +224,10 @@ export const getProductBySlug = async (slug) => {
 };
 
 export const getRelated = async (slug, limit = 4) => {
-  const product = await Product.findOne({ slug }).select('category audience').lean();
+  const product = await Product.findOne({ slug, ...PUBLIC_ACTIVE_FILTER }).select('category audience').lean();
   if (!product) return [];
   const items = await Product.find({
-    isActive: true,
+    ...PUBLIC_ACTIVE_FILTER,
     category: product.category,
     _id: { $ne: product._id },
   })
@@ -211,15 +247,35 @@ const withComputedProductFields = (p) => {
     : 0;
   const finalPrice = Math.round((p.price || 0) * (1 - (p.discountPercent || 0) / 100) * 100) / 100;
   const isLowStock = totalStock <= (p.lowStockThreshold ?? 5);
-  return { ...p, totalStock, finalPrice, isLowStock };
+  const status = resolveProductStatus(p);
+  return { ...p, status, isActive: status === PRODUCT_STATUS.ACTIVE, totalStock, finalPrice, isLowStock };
 };
 
 export const adminListProducts = async (q) => {
   const filter = {};
-  if (q.q) filter.$or = [{ name: new RegExp(escapeRegex(q.q), 'i') }, { 'variants.sku': new RegExp(escapeRegex(q.q), 'i') }];
+  const andClauses = [];
+  if (q.q) {
+    andClauses.push({
+      $or: [{ name: new RegExp(escapeRegex(q.q), 'i') }, { 'variants.sku': new RegExp(escapeRegex(q.q), 'i') }],
+    });
+  }
   if (q.category) filter.category = q.category;
-  if (q.status === 'active') filter.isActive = true;
-  if (q.status === 'archived') filter.isActive = false;
+  if (q.status === PRODUCT_STATUS.DRAFT) {
+    filter.status = PRODUCT_STATUS.DRAFT;
+  } else if (q.status === PRODUCT_STATUS.ARCHIVED) {
+    andClauses.push({
+      $or: [{ status: PRODUCT_STATUS.ARCHIVED }, { status: { $exists: false }, isActive: false }],
+    });
+  } else if (q.status === PRODUCT_STATUS.ACTIVE) {
+    andClauses.push({
+      $or: [{ status: PRODUCT_STATUS.ACTIVE }, { status: { $exists: false }, isActive: true }],
+    });
+  }
+  if (andClauses.length === 1) {
+    Object.assign(filter, andClauses[0]);
+  } else if (andClauses.length > 1) {
+    filter.$and = andClauses;
+  }
   if (q.featured) filter.isFeatured = true;
   if (q.trending) filter.isTrending = true;
   if (q.lowStock) {
@@ -266,7 +322,8 @@ export const createProduct = async (data, userId) => {
   const category = await Category.exists({ _id: data.category });
   if (!category) throw ApiError.badRequest('Category does not exist');
 
-  const product = await Product.create({ ...data, createdBy: userId });
+  const payload = normalizeProductStatusInput(data);
+  const product = await Product.create({ ...payload, createdBy: userId });
   await StockMovement.insertMany(
     product.variants.map((v) => ({
       product: product._id,
@@ -311,7 +368,8 @@ export const updateProduct = async (id, data, userId) => {
     data.variants = merged;
   }
 
-  product.set(data);
+  const normalized = normalizeProductStatusInput(data, product);
+  product.set(normalized);
   await product.save();
 
   if (newVariants.length > 0) {
@@ -340,17 +398,71 @@ export const updateProduct = async (id, data, userId) => {
 };
 
 export const archiveProduct = async (id) => {
-  const product = await Product.findByIdAndUpdate(id, { isActive: false }, { returnDocument: 'after' });
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { status: PRODUCT_STATUS.ARCHIVED, isActive: false },
+    { returnDocument: 'after' },
+  );
   if (!product) throw ApiError.notFound('Product not found');
   scheduleRagSync();
   return product;
 };
 
 export const restoreProduct = async (id) => {
-  const product = await Product.findByIdAndUpdate(id, { isActive: true }, { returnDocument: 'after' });
+  const product = await Product.findByIdAndUpdate(
+    id,
+    { status: PRODUCT_STATUS.ACTIVE, isActive: true },
+    { returnDocument: 'after' },
+  );
   if (!product) throw ApiError.notFound('Product not found');
   scheduleRagSync();
   return product;
+};
+
+/**
+ * Permanently deletes a draft or archived product that is not referenced by any order.
+ * Active products must be archived first; products with order history stay archived.
+ */
+export const deleteProduct = async (id) => {
+  const product = await Product.findById(id).lean();
+  if (!product) throw ApiError.notFound('Product not found');
+
+  const status = resolveProductStatus(product);
+  if (status === PRODUCT_STATUS.ACTIVE) {
+    throw ApiError.conflict('Archive this product before deleting it');
+  }
+
+  const hasOrderReference = await Order.exists({ 'items.product': id });
+  if (hasOrderReference) {
+    throw ApiError.conflict('Cannot delete a product that is referenced by existing orders. Keep it archived instead.');
+  }
+
+  const deleted = await Product.findOneAndDelete({
+    _id: id,
+    $or: [
+      { status: { $in: [PRODUCT_STATUS.DRAFT, PRODUCT_STATUS.ARCHIVED] } },
+      { status: { $exists: false }, isActive: false },
+    ],
+  }).lean();
+
+  if (!deleted) {
+    throw ApiError.conflict('Archive this product before deleting it');
+  }
+
+  await Promise.all([
+    StockMovement.deleteMany({ product: id }),
+    Review.deleteMany({ product: id }),
+    Cart.updateMany({ 'items.product': id }, { $pull: { items: { product: id } } }),
+    User.updateMany({ wishlist: id }, { $pull: { wishlist: id } }),
+  ]);
+
+  scheduleRagSync();
+  return {
+    _id: deleted._id,
+    name: deleted.name,
+    slug: deleted.slug,
+    status: resolveProductStatus(deleted),
+  };
 };
 
 /**
@@ -410,6 +522,7 @@ export const inventoryRows = async ({ q, lowOnly, page, limit }) => {
         brand: 1,
         image: { $arrayElemAt: ['$images.url', 0] },
         lowStockThreshold: 1,
+        status: { $ifNull: ['$status', { $cond: ['$isActive', PRODUCT_STATUS.ACTIVE, PRODUCT_STATUS.ARCHIVED] }] },
         isActive: 1,
         variantId: '$variants._id',
         sku: '$variants.sku',

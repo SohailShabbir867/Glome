@@ -294,6 +294,7 @@ describe('RBAC-SCOPED-READ-001 & A12-RBAC-001: staff route enforcement (isolated
       ['GET', '/api/v1/staff/products', [FIXTURES.superAdmin, FIXTURES.fullAdmin, FIXTURES.catalogAdmin, FIXTURES.catalogWriteAdmin], [FIXTURES.ordersAdmin, FIXTURES.marketingAdmin, FIXTURES.customer]],
       ['GET', '/api/v1/staff/inventory', [FIXTURES.superAdmin, FIXTURES.fullAdmin, FIXTURES.catalogAdmin, FIXTURES.catalogWriteAdmin], [FIXTURES.ordersAdmin, FIXTURES.marketingAdmin]],
       ['POST', '/api/v1/staff/products', [FIXTURES.superAdmin, FIXTURES.fullAdmin, FIXTURES.catalogWriteAdmin], [FIXTURES.catalogAdmin, FIXTURES.ordersAdmin, FIXTURES.marketingAdmin]],
+      ['DELETE', '/api/v1/staff/products/:id', [FIXTURES.superAdmin, FIXTURES.fullAdmin, FIXTURES.catalogWriteAdmin], [FIXTURES.catalogAdmin, FIXTURES.ordersAdmin, FIXTURES.marketingAdmin, FIXTURES.customer]],
       ['POST', '/api/v1/staff/products/:id/stock', [FIXTURES.superAdmin, FIXTURES.fullAdmin, FIXTURES.catalogWriteAdmin], [FIXTURES.catalogAdmin, FIXTURES.ordersAdmin, FIXTURES.marketingAdmin]],
       ['GET', '/api/v1/staff/reviews', [FIXTURES.superAdmin, FIXTURES.fullAdmin, FIXTURES.catalogAdmin], [FIXTURES.ordersAdmin, FIXTURES.marketingAdmin]],
       ['DELETE', '/api/v1/staff/reviews/:id', [FIXTURES.superAdmin, FIXTURES.fullAdmin], [FIXTURES.catalogAdmin, FIXTURES.ordersAdmin, FIXTURES.marketingAdmin]],
