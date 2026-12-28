@@ -40,7 +40,7 @@ export default function AdminOverviewPage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="space-y-6"
+      className="min-w-0 space-y-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -82,7 +82,7 @@ export default function AdminOverviewPage() {
 
       {/* KPIs */}
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
-        <StatCard label="Revenue" value={money(k.revenue.value)} change={k.revenue.change} hint={money(k.revenue.value)} spark={spark('revenue')} color={PALETTE[0]} />
+        <StatCard label="Revenue" value={money(k.revenue.value)} change={k.revenue.change} hint="Total sales in selected period" spark={spark('revenue')} color={PALETTE[0]} />
         <StatCard label="Orders" value={num(k.orders.value)} change={k.orders.change} hint={`${num(k.units.value)} items sold`} spark={spark('orders')} color={PALETTE[1]} />
         <StatCard label="Average order" value={money(k.aov.value)} change={k.aov.change} hint="Per order" color={PALETTE[2]} />
         <StatCard label="Gross profit" value={money(k.profit.value)} change={k.profit.change} hint={`${percent(margin, 0)} margin`} color={PALETTE[3]} />
@@ -92,12 +92,12 @@ export default function AdminOverviewPage() {
 
       {/* Revenue + attention */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Sales over time" description="Compared with the period before" />
           <RevenueChart series={d.overview.series} bucket={d.overview.bucket} />
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Needs your attention" />
           <ul className="space-y-2.5">
             <Attention to="/admin/orders?status=pending" icon={ShoppingBag} count={q?.toConfirm} label="Orders to confirm" />
@@ -111,15 +111,15 @@ export default function AdminOverviewPage() {
 
       {/* Breakdowns */}
       <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-        <Card>
-          <CardHeader title="Sales by category" />
-          <DonutChart data={d.breakdowns.byCategory} nameKey="name" valueKey="revenue" label="Revenue by category" />
+        <Card className="min-w-0">
+          <CardHeader title="Gross item sales by category" description="Item prices × quantity, before order-level adjustments." />
+          <DonutChart data={d.breakdowns.byCategory} nameKey="name" valueKey="revenue" label="Gross item sales by category" totalLabel="Gross item sales" />
         </Card>
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Best sellers" description="By revenue" />
           <BarList rows={d.breakdowns.topProducts} labelKey="name" valueKey="revenue" image="image" sub={(r) => `${r.units} sold · ${money(r.profit)} profit`} />
         </Card>
-        <Card className="lg:col-span-2 2xl:col-span-1">
+        <Card className="min-w-0 lg:col-span-2 2xl:col-span-1">
           <CardHeader title="How customers pay" />
           <DonutChart data={d.breakdowns.byPayment.map((p) => ({ name: PAY_LABEL[p.method] || p.method, revenue: p.revenue }))} nameKey="name" valueKey="revenue" label="Revenue by payment method" height={180} />
         </Card>
@@ -131,7 +131,7 @@ export default function AdminOverviewPage() {
           <CardHeader title="When customers order" description="Orders by day and hour" />
           <Heatmap rows={d.heatmap} />
         </Card>
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="From browsing to buying" description="Shopping sessions that reached each step" />
           <Funnel steps={d.funnel.steps} />
           {d.funnel.mostViewed.length > 0 && (
@@ -153,7 +153,7 @@ export default function AdminOverviewPage() {
 
       {/* Customers + places */}
       <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Customers" />
           <dl className="grid grid-cols-3 gap-3 text-center">
             <Mini label="Repeat buyers" value={percent(d.customers.repeatRate, 0)} />
@@ -173,11 +173,11 @@ export default function AdminOverviewPage() {
             </div>
           )}
         </Card>
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Where orders go" description="Top cities by revenue" />
           <BarList rows={d.breakdowns.byCity} labelKey="city" valueKey="revenue" color={PALETTE[2]} sub={(r) => `${r.orders} orders`} />
         </Card>
-        <Card className="lg:col-span-2 2xl:col-span-1">
+        <Card className="min-w-0 lg:col-span-2 2xl:col-span-1">
           <CardHeader title="Admin fulfillment" description="Orders handled in this period" />
           {d.team.length === 0 ? (
             <EmptyState title="No handled orders yet" description="Orders show up here once an admin confirms them." />
@@ -199,7 +199,7 @@ export default function AdminOverviewPage() {
 
       {/* Stock + Active Offers + Marketing */}
       <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Inventory health" action={<Link to="/admin/inventory" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Manage stock <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-2">
             <Mini label="Units in stock" value={num(d.inventory.units)} />
@@ -225,7 +225,7 @@ export default function AdminOverviewPage() {
           )}
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title="Offers & markdowns" action={<Link to="/admin/offers" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Manage offers <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
           <dl className="grid grid-cols-2 gap-3">
             <Mini label="Products on sale" value={num(offers.discountedProducts || 0)} />
@@ -255,7 +255,7 @@ export default function AdminOverviewPage() {
           )}
         </Card>
 
-        <Card className="lg:col-span-2 2xl:col-span-1">
+        <Card className="min-w-0 lg:col-span-2 2xl:col-span-1">
           <CardHeader title="Marketing" action={<Link to="/admin/campaigns" className="flex items-center gap-1 text-sm font-semibold text-caramel hover:underline">Campaigns <ArrowRight className="h-4 w-4" aria-hidden /></Link>} />
           <dl className="grid grid-cols-3 gap-3">
             <Mini label="Newsletter subscribers" value={num(d.marketing.subscribers.subscribed || 0)} />

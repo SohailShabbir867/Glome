@@ -109,7 +109,7 @@ test('catalog API client forwards status filter params and executes create/updat
   };
 
   try {
-    await listStaffProducts({ status: 'draft', q: 'glome', page: 2, limit: 12 });
+    await listStaffProducts({ status: 'draft', lowStock: true, q: 'glome', page: 2, limit: 12 });
     await listStaffProducts({ status: '', page: 1, limit: 12 });
     await createStaffProduct({ name: 'Draft Runner', ...normalizeProductPayloadStatus('draft') });
     await updateStaffProduct('prod-1', { name: 'Published Runner', ...normalizeProductPayloadStatus('active') });
@@ -121,7 +121,7 @@ test('catalog API client forwards status filter params and executes create/updat
       url: '/staff/products',
       params: {
         status: 'draft',
-        lowStock: undefined,
+        lowStock: true,
         q: 'glome',
         category: undefined,
         trending: undefined,
