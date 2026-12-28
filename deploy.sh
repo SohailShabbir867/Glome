@@ -204,6 +204,68 @@ publish_frontend() {
   ok "Frontend published ($(find "$web_root" -type f 2>/dev/null | wc -l | tr -d ' ') files)."
 }
 
+# Install the repository-managed host nginx site, validate the complete nginx
+# configuration, and reload only after validation succeeds. Keep the prior file
+# and enabled-site target so a rejected candidate never becomes the on-disk
+# config used by a later reload.
+install_nginx_config() {
+  local source="$APP_DIR/deploy/nginx/$DOMAIN.conf"
+  local site="/etc/nginx/sites-available/$DOMAIN.conf"
+  local enabled="/etc/nginx/sites-enabled/$DOMAIN.conf"
+  local backup="/etc/nginx/.${DOMAIN}.conf.backup.$$"
+  local had_site=0 had_enabled=0 old_enabled_target=""
+  local -a SUDO=()
+
+  [ -f "$source" ] || die "The repository nginx config is missing: $source"
+  if [ "$(id -u)" -ne 0 ]; then SUDO=(sudo); fi
+
+  if "${SUDO[@]}" test -e "$enabled" && ! "${SUDO[@]}" test -L "$enabled"; then
+    die "$enabled exists and is not a symlink; refusing to replace it."
+  fi
+  if "${SUDO[@]}" test -e "$site"; then
+    "${SUDO[@]}" cp -a "$site" "$backup" || die "Could not back up the current nginx site config."
+    had_site=1
+  fi
+  if "${SUDO[@]}" test -L "$enabled"; then
+    old_enabled_target="$("${SUDO[@]}" readlink "$enabled")"
+    had_enabled=1
+  fi
+
+  restore_nginx_config() {
+    if [ "$had_site" -eq 1 ]; then
+      "${SUDO[@]}" mv -f "$backup" "$site" || warn "Could not restore the previous nginx site file from $backup."
+    else
+      "${SUDO[@]}" rm -f "$site"
+    fi
+    if [ "$had_enabled" -eq 1 ]; then
+      "${SUDO[@]}" ln -sfn "$old_enabled_target" "$enabled"
+    else
+      "${SUDO[@]}" rm -f "$enabled"
+    fi
+  }
+
+  say "Installing nginx config for $DOMAIN"
+  if ! "${SUDO[@]}" install -m 0644 "$source" "$site.new.$$" \
+    || ! "${SUDO[@]}" mv -f "$site.new.$$" "$site" \
+    || ! "${SUDO[@]}" ln -sfn "$site" "$enabled"; then
+    "${SUDO[@]}" rm -f "$site.new.$$"
+    restore_nginx_config
+    die "Could not install the nginx config; the previous config was restored."
+  fi
+
+  if ! "${SUDO[@]}" nginx -t; then
+    restore_nginx_config
+    die "Nginx config validation failed; the previous config was restored and nginx was not reloaded."
+  fi
+  if ! "${SUDO[@]}" systemctl reload nginx; then
+    restore_nginx_config
+    die "Nginx reload failed; the previous config was restored."
+  fi
+
+  "${SUDO[@]}" rm -f "$backup"
+  ok "Nginx config installed, validated, and reloaded."
+}
+
 # ------------------------------------------------------------------------------
 # 0. Preconditions and lock
 # ------------------------------------------------------------------------------
@@ -295,7 +357,7 @@ else
       package.json | package-lock.json | npm-shrinkwrap.json | server/package.json | server/package-lock.json | client/package.json | client/package-lock.json)
         NEED_DEPS=1
         ;;
-      ecosystem.config.cjs | docker-compose.yml | docker-compose.db.yml | nginx.vps.conf.example)
+      ecosystem.config.cjs | docker-compose.yml | docker-compose.db.yml | nginx.vps.conf.example | deploy/nginx/*)
         NEED_CONFIG=1
         ;;
       server/*) DETECT_BACKEND=1 ;;
@@ -379,6 +441,7 @@ fi
 info "backend:  $( [ "$RUN_BACKEND" -eq 1 ] && echo yes || echo 'no (unchanged)' )"
 info "frontend: $( [ "$RUN_FRONTEND" -eq 1 ] && echo yes || echo 'no (unchanged)' )"
 info "deps:     $( [ "$NEED_DEPS" -eq 1 ] && echo 'npm ci/install' || echo 'no (unchanged)' )"
+info "nginx:    $( [ "$RUN_BACKEND" -eq 1 ] && echo "install deploy/nginx/$DOMAIN.conf, validate, reload" || echo 'no (unchanged)' )"
 
 if [ "$DRY_RUN" -eq 1 ]; then
   printf '\n%sDry run: the checkout was not updated and nothing was built or deployed.%s\n' "$DIM" "$OFF"
@@ -623,15 +686,13 @@ if [ "$RUN_FRONTEND" -eq 1 ]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 10. nginx reverse proxy (only reload if nginx config exists and sudo is available)
+# 10. nginx reverse proxy (install and validate the repository config before reload)
 # ------------------------------------------------------------------------------
 if command -v nginx > /dev/null 2>&1 && [ "$RUN_BACKEND" -eq 1 ]; then
   if [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
-    if sudo nginx -t > /dev/null 2>&1; then
-      sudo systemctl reload nginx 2>/dev/null || true
-    fi
+    install_nginx_config
   else
-    info "Skipping nginx reload (run 'sudo nginx -t && sudo systemctl reload nginx' after configuring your nginx site)."
+    info "Skipping nginx config install and reload (configure sudo so it can run nginx validation and reload)."
   fi
 fi
 

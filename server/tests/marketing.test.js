@@ -273,6 +273,20 @@ test('deploy scripts and docker compose enforce secure configuration', async () 
   const pm2Idx = deployScript.indexOf('pm2 reload ecosystem.config.cjs');
   const buildIdx = deployScript.indexOf('npm run build -w client');
   assert.ok(pm2Idx !== -1 && buildIdx !== -1 && pm2Idx < buildIdx, 'deploy.sh must deploy backend server before building frontend');
+
+  const dryRunIdx = deployScript.indexOf('if [ "$DRY_RUN" -eq 1 ]; then');
+  const nginxInstallIdx = deployScript.indexOf('    install_nginx_config');
+  const nginxValidateIdx = deployScript.indexOf('nginx -t');
+  const nginxRestoreIdx = deployScript.indexOf('restore_nginx_config', nginxValidateIdx);
+  const nginxValidationFailureIdx = deployScript.indexOf('Nginx config validation failed', nginxValidateIdx);
+  const nginxReloadIdx = deployScript.indexOf('systemctl reload nginx');
+  assert.ok(dryRunIdx !== -1 && nginxInstallIdx > dryRunIdx, 'dry-run must exit before nginx installation runs');
+  assert.ok(deployScript.includes('deploy/nginx/$DOMAIN.conf'), 'deploy.sh must install the domain nginx config from the repository');
+  assert.ok(nginxValidateIdx !== -1 && nginxReloadIdx > nginxValidateIdx, 'nginx config must be validated before reload');
+  assert.ok(
+    nginxRestoreIdx > nginxValidateIdx && nginxValidationFailureIdx > nginxRestoreIdx && nginxReloadIdx > nginxValidationFailureIdx,
+    'invalid nginx config must restore the prior file and skip reload',
+  );
 });
 
 test('newsletter subscription requires double opt-in confirmation (SRV-012)', async () => {
