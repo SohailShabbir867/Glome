@@ -115,6 +115,11 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
+    // Explicit reverse-proxy hop count for Express `trust proxy` (e.g. 1 behind Nginx, 2 behind Cloudflare + Nginx).
+    TRUST_PROXY_HOPS: z.preprocess(
+      (v) => (v === '' || v === null || v === undefined ? undefined : v),
+      z.coerce.number().int().min(0).max(5).optional(),
+    ),
     // Public URL of the shop, used for links inside emails.
     APP_URL: z.string().url().default('https://glome.devsohail.tech'),
   })
@@ -139,7 +144,11 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = { ...parsed.data, APP_URL: parsed.data.APP_URL || parsed.data.CLIENT_URL.split(',')[0].trim() };
+export const env = {
+  ...parsed.data,
+  TRUST_PROXY_HOPS: parsed.data.TRUST_PROXY_HOPS ?? (parsed.data.NODE_ENV === 'production' ? 1 : 0),
+  APP_URL: parsed.data.APP_URL || parsed.data.CLIENT_URL.split(',')[0].trim(),
+};
 export const isProduction = env.NODE_ENV === 'production';
 
 export const allowedClientOrigins = Array.from(

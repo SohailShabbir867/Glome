@@ -6,9 +6,9 @@ import hpp from 'hpp';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
-import rateLimit from 'express-rate-limit';
 
 import { env, isProduction, allowedClientOrigins } from './config/env.js';
+import { apiReadLimiter, apiWriteLimiter } from './middlewares/rateLimit.middleware.js';
 import routes from './routes/index.js';
 import { verifyStripeEvent, handleStripeEvent } from './services/stripe.service.js';
 import { asyncHandler } from './utils/asyncHandler.js';
@@ -28,8 +28,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Needed when running behind Nginx / a cloud proxy so rate limiting sees the real IP.
-if (isProduction) app.set('trust proxy', 1);
+// Needed when running behind Nginx / a cloud proxy so rate limiting sees the real client IP.
+// Set TRUST_PROXY_HOPS=2 when fronted by two hops (e.g. Cloudflare -> Nginx -> Node).
+if (env.TRUST_PROXY_HOPS > 0) app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 // Top-level container / load-balancer health probe (before rate limits)
 app.get('/health', (req, res) => {
@@ -87,15 +88,7 @@ if (env.NODE_ENV !== 'test') {
   }
 }
 
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: env.NODE_ENV === 'test' ? 10000 : 500,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { success: false, message: 'Too many requests, please try again later' },
-});
-
-app.use(['/api', '/v1'], globalLimiter);
+app.use(['/api', '/v1'], apiReadLimiter, apiWriteLimiter);
 
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use('/api/v1', routes);
