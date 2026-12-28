@@ -70,7 +70,6 @@ export default function SocialAuthButtons({
     queryKey: ['authProviders'],
     queryFn: async () => (await get('/auth/providers')).data,
     staleTime: 60000,
-    retry: 1,
   });
 
   const start = async (kind) => {
