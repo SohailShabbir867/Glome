@@ -3,6 +3,7 @@ import RootLayout from '@/app/RootLayout';
 import StoreLayout from '@/layouts/StoreLayout';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import RoleRoute from '@/routes/RoleRoute';
+import AdminPermissionRoute from '@/routes/AdminPermissionRoute';
 import { ADMIN_ROLES } from '@/constants/roles';
 import LandingPage from '@/features/landing/pages/LandingPage';
 import ShopPage from '@/features/shop/pages/ShopPage';
@@ -130,21 +131,21 @@ export const router = createBrowserRouter([
             element: <DashboardLayout title="Admin" />,
             children: [
               { index: true, lazy: AdminOverviewPage },
-              { path: 'orders', lazy: StaffOrdersPage },
-              { path: 'exchanges', lazy: ExchangesPage },
-              { path: 'products', lazy: ProductsAdminPage },
-              { path: 'inventory', lazy: InventoryPage },
-              { path: 'reviews', lazy: ReviewsAdminPage },
-              { path: 'customers', lazy: CustomersPage },
-              { path: 'messages', lazy: MessagesPage },
-              { path: 'campaigns', lazy: CampaignsPage },
-              { path: 'automations', lazy: AutomationsPage },
-              { path: 'offers', lazy: CouponsPage },
-              { path: 'coupons', lazy: CouponsPage },
-              { path: 'reports', lazy: ReportsPage },
-              { path: 'team', lazy: TeamPage },
-              { path: 'activity', lazy: ActivityPage },
-              { path: 'settings', lazy: SettingsPage },
+              { path: 'orders', element: <AdminPermissionRoute section="orders" />, children: [{ index: true, lazy: StaffOrdersPage }] },
+              { path: 'exchanges', element: <AdminPermissionRoute section="exchanges" />, children: [{ index: true, lazy: ExchangesPage }] },
+              { path: 'products', element: <AdminPermissionRoute section="products" />, children: [{ index: true, lazy: ProductsAdminPage }] },
+              { path: 'inventory', element: <AdminPermissionRoute section="inventory" />, children: [{ index: true, lazy: InventoryPage }] },
+              { path: 'reviews', element: <AdminPermissionRoute section="reviews" />, children: [{ index: true, lazy: ReviewsAdminPage }] },
+              { path: 'customers', element: <AdminPermissionRoute section="customers" />, children: [{ index: true, lazy: CustomersPage }] },
+              { path: 'messages', element: <AdminPermissionRoute section="messages" />, children: [{ index: true, lazy: MessagesPage }] },
+              { path: 'campaigns', element: <AdminPermissionRoute section="campaigns" />, children: [{ index: true, lazy: CampaignsPage }] },
+              { path: 'automations', element: <AdminPermissionRoute section="automations" />, children: [{ index: true, lazy: AutomationsPage }] },
+              { path: 'offers', element: <AdminPermissionRoute section="offers" />, children: [{ index: true, lazy: CouponsPage }] },
+              { path: 'coupons', element: <AdminPermissionRoute section="offers" />, children: [{ index: true, lazy: CouponsPage }] },
+              { path: 'reports', element: <AdminPermissionRoute section="reports" />, children: [{ index: true, lazy: ReportsPage }] },
+              { path: 'team', element: <AdminPermissionRoute section="team" />, children: [{ index: true, lazy: TeamPage }] },
+              { path: 'activity', element: <AdminPermissionRoute section="activity" />, children: [{ index: true, lazy: ActivityPage }] },
+              { path: 'settings', element: <AdminPermissionRoute section="settings" />, children: [{ index: true, lazy: SettingsPage }] },
             ],
           },
         ],
