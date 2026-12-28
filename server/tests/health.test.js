@@ -25,15 +25,16 @@ test('invalid slug and cast errors are sanitized without echoing internal values
 });
 
 test('global rate limiter is applied to both /api/v1 and /v1 mounts (INF-016, SRV-008)', async () => {
-  // /api/v1/health via api helper
-  const rawApiRes = await api('/health', { raw: true });
-  assert.equal(rawApiRes.status, 200);
+  // Health probes intentionally bypass rate limits. Use an unknown API path to verify
+  // the shared limiter is mounted on both prefixes without testing the health exemption.
+  const rawApiRes = await api('/__rate_limit_probe', { raw: true });
+  assert.equal(rawApiRes.status, 404);
   assert.ok(rawApiRes.headers.get('ratelimit'), 'Rate limit header should be present on /api/v1');
 
-  // /v1/health directly
-  const v1Url = rawApiRes.url.replace('/api/v1/health', '/v1/health');
+  // /v1 prefix
+  const v1Url = rawApiRes.url.replace('/api/v1/__rate_limit_probe', '/v1/__rate_limit_probe');
   const rawV1Res = await fetch(v1Url);
-  assert.equal(rawV1Res.status, 200);
+  assert.equal(rawV1Res.status, 404);
   assert.ok(rawV1Res.headers.get('ratelimit'), 'Rate limit header should be present on /v1');
 });
 
@@ -71,4 +72,3 @@ test('X-Request-Id header validates client input and falls back to UUID (LIVE-01
   assert.notEqual(resId, 'bad<script>id$$');
   assert.match(resId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 });
-
