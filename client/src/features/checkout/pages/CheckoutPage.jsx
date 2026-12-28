@@ -392,7 +392,7 @@ export default function CheckoutPage() {
   };
 
   if (!isAuthReady) {
-    return <SessionStatus />;
+    return <SessionStatus label="Preparing checkout..." />;
   }
 
   return (

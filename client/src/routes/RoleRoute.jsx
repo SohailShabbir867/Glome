@@ -14,7 +14,7 @@ export default function RoleRoute({ allowedRoles }) {
   const location = useLocation();
 
   if (!isAuthReady) {
-    return <SessionStatus />;
+    return <SessionStatus embedded={!allowedRoles} />;
   }
 
   if (!user) {

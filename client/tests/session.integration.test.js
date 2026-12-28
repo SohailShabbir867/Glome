@@ -63,3 +63,29 @@ test('temporary failure preserves an existing user and manual retry restores the
   assert.equal(store.getState().auth.isAuthReady, true);
   assert.equal(calls, 2);
 });
+
+test('SessionStatus renders spinner, responsive spacing, accessible retry button, and embedded height', () => {
+  store.dispatch({ type: 'auth/setAuthReady', payload: false });
+  const pendingHtml = render();
+  assert.match(pendingHtml, /animate-spin/);
+  assert.match(pendingHtml, /Verifying session\.\.\./);
+  assert.match(pendingHtml, /min-h-dvh/);
+  assert.match(pendingHtml, /px-4/);
+
+  const checkoutHtml = renderToString(
+    React.createElement(Provider, { store }, React.createElement(SessionStatus, { label: 'Preparing checkout...' }))
+  );
+  assert.match(checkoutHtml, /Preparing checkout\.\.\./);
+  assert.match(checkoutHtml, /min-h-dvh/);
+
+  const embeddedHtml = renderToString(
+    React.createElement(Provider, { store }, React.createElement(SessionStatus, { embedded: true }))
+  );
+  assert.match(embeddedHtml, /min-h-\[55dvh\]/);
+
+  store.dispatch({ type: 'auth/setSessionError' });
+  const errorHtml = render();
+  assert.match(errorHtml, /px-4/);
+  assert.match(errorHtml, /text-center/);
+  assert.match(errorHtml, /<button[^>]*min-h-11[^>]*>Try again<\/button>/);
+});

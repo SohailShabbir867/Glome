@@ -15,7 +15,7 @@ const LINKS = [
 export default function AccountLayout() {
   const user = useSelector(selectCurrentUser);
   return (
-    <main id="main" className="bg-cream min-h-screen">
+    <main id="main" className="bg-cream min-h-[55dvh]">
       <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
