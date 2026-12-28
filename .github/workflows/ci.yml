@@ -83,6 +83,9 @@ jobs:
       - name: Storefront regression tests
         run: node --test client/tests/storefront.test.js
 
+      - name: Storefront category link regression tests
+        run: npm run test:shop-links -w client
+
       - name: Admin filter regression tests
         run: node --test client/tests/admin-filters.test.js client/tests/a09-currency.test.js
 
