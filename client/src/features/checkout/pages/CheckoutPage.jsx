@@ -28,6 +28,7 @@ import { selectCurrentUser, selectIsAuthReady } from '@/features/auth/authSlice'
 import { api } from '@/lib/api';
 import { imageUrl } from '@/lib/format';
 import { loadCheckoutSettings } from '../loadCheckoutSettings';
+import { buildQuoteRequest, createQuoteRequester } from '../quoteRequest';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -52,7 +53,6 @@ export default function CheckoutPage() {
   // Location promo transfer if available
   const locationState = location.state || {};
   const [promoCode, setPromoCode] = useState(locationState.appliedPromo || '');
-  const [appliedCoupon, setAppliedCoupon] = useState(locationState.appliedPromo || '');
   const [couponFeedback, setCouponFeedback] = useState(null);
 
   // Server quote state
@@ -136,93 +136,137 @@ export default function CheckoutPage() {
     return loadCheckoutSettings(api, setSettings);
   }, []);
 
-  // Fetch real quote from server
-  const fetchQuote = useCallback(
-    async (codeToEvaluate = appliedCoupon) => {
-      if (cartItems.length === 0) return;
-      if (!currentUser) return; // User must be authenticated to quote
+  // Refs for deduplicating quote requests and tracking mount state
+  const mountedRef = useRef(true);
+  const cartItemsRef = useRef(cartItems);
+  cartItemsRef.current = cartItems;
+  const appliedCouponRef = useRef(locationState.appliedPromo || '');
+  const quoteRequesterRef = useRef(null);
+  if (!quoteRequesterRef.current) {
+    quoteRequesterRef.current = createQuoteRequester((payload, config) =>
+      api.post('/orders/quote', payload, config)
+    );
+  }
 
-      const invalidItem = cartItems.find((item) => !item.variantId);
-      if (invalidItem) {
-        setQuoteError(`The item "${invalidItem.name || 'in your bag'}" requires a size/variant selection. Please re-add it from the catalog.`);
-        setQuoteLoading(false);
+  const userKey = currentUser?._id || currentUser?.id || (currentUser ? 'authenticated' : '');
+  const itemsSignature = JSON.stringify(
+    cartItems.map((item) => ({
+      productId: item.productId || item.id || '',
+      variantId: item.variantId || '',
+      quantity: item.quantity,
+    }))
+  );
+
+  // Fetch real quote from server (deduplicated for identical cart/coupon/user state)
+  const fetchQuote = useCallback(
+    async (codeToEvaluate = appliedCouponRef.current, { force = false, isActive } = {}) => {
+      const activeCheck = isActive || (() => mountedRef.current);
+      const items = cartItemsRef.current;
+      const preview = buildQuoteRequest(items, codeToEvaluate, userKey);
+
+      if (preview.status === 'skip') {
+        quoteRequesterRef.current.abort();
         return;
       }
 
-      setQuoteLoading(true);
+      if (preview.status === 'invalid') {
+        if (activeCheck()) {
+          setQuoteError(preview.message);
+          setQuoteLoading(false);
+        }
+        return;
+      }
+
+      let started = false;
       try {
-        const payload = {
-          items: cartItems.map((item) => ({
-            productId: item.productId || item.id,
-            variantId: item.variantId,
-            quantity: item.quantity,
-          })),
-          couponCode: codeToEvaluate ? codeToEvaluate.trim() : undefined,
-        };
-
-        const res = await api.post('/orders/quote', payload);
-        if (res.data?.data) {
-          const data = res.data.data;
-          const resolvedCode = data.coupon?.code || data.couponCode || '';
-          setQuote({
-            subtotal: data.subtotal,
-            discount: data.discount,
-            shippingFee: data.shippingFee,
-            tax: data.tax,
-            total: data.total,
-            coupon: resolvedCode ? { code: resolvedCode, description: data.coupon?.description } : null,
-            couponError: data.couponError,
-          });
-          setQuoteError(null);
-          if (data.settings) {
-            setSettings((prev) => ({ ...prev, ...data.settings }));
-          }
-
-          if (codeToEvaluate) {
-            if (data.couponError) {
-              setCouponFeedback({ type: 'error', message: data.couponError });
-              if (appliedCoupon === codeToEvaluate) {
-                setAppliedCoupon('');
-              }
-            } else if (resolvedCode) {
-              if (appliedCoupon !== resolvedCode) {
-                setAppliedCoupon(resolvedCode);
-              }
-              setCouponFeedback({
-                type: 'success',
-                message: data.coupon?.description
-                  ? `Coupon "${resolvedCode}" applied: ${data.coupon.description}`
-                  : `Coupon "${resolvedCode}" applied! Discount activated.`,
-              });
+        const result = await quoteRequesterRef.current.request({
+          cartItems: items,
+          couponCode: codeToEvaluate,
+          userKey,
+          force,
+          onStart: () => {
+            started = true;
+            if (activeCheck()) {
+              setQuoteLoading(true);
             }
-          } else {
-            setCouponFeedback(null);
+          },
+        });
+
+        if (!activeCheck() || result.status === 'stale') {
+          return;
+        }
+        if (started) {
+          setQuoteLoading(false);
+        }
+        if (result.status !== 'ok') {
+          return;
+        }
+
+        const { data, requestedCode, resolvedCode } = result;
+        setQuote({
+          subtotal: data.subtotal,
+          discount: data.discount,
+          shippingFee: data.shippingFee,
+          tax: data.tax,
+          total: data.total,
+          coupon: resolvedCode ? { code: resolvedCode, description: data.coupon?.description } : null,
+          couponError: data.couponError,
+        });
+        setQuoteError(null);
+        if (data.settings) {
+          setSettings((prev) => ({ ...prev, ...data.settings }));
+        }
+
+        if (requestedCode) {
+          if (data.couponError) {
+            setCouponFeedback({ type: 'error', message: data.couponError });
+            appliedCouponRef.current = '';
+          } else if (resolvedCode) {
+            appliedCouponRef.current = resolvedCode;
+            setCouponFeedback({
+              type: 'success',
+              message: data.coupon?.description
+                ? `Coupon "${resolvedCode}" applied: ${data.coupon.description}`
+                : `Coupon "${resolvedCode}" applied! Discount activated.`,
+            });
           }
+        } else {
+          appliedCouponRef.current = '';
+          setCouponFeedback(null);
         }
       } catch (err) {
+        if (!activeCheck()) return;
         setQuoteError(err.response?.data?.message || err.message || 'Unable to calculate quote for your cart items');
         setQuote(null);
-      } finally {
-        setQuoteLoading(false);
+        if (started) {
+          setQuoteLoading(false);
+        }
       }
     },
-    [cartItems, appliedCoupon, currentUser]
+    [userKey]
   );
 
   useEffect(() => {
-    fetchQuote(appliedCoupon);
-  }, [fetchQuote, appliedCoupon]);
+    mountedRef.current = true;
+    let active = true;
+    fetchQuote(appliedCouponRef.current, { isActive: () => active && mountedRef.current });
+    return () => {
+      active = false;
+      mountedRef.current = false;
+    };
+  }, [fetchQuote, itemsSignature]);
 
   // Handle promo code submit
   const handleApplyPromo = (e) => {
     e.preventDefault();
-    if (!promoCode.trim()) {
-      setAppliedCoupon('');
+    const trimmed = promoCode.trim();
+    if (!trimmed) {
+      appliedCouponRef.current = '';
       setCouponFeedback(null);
       fetchQuote('');
       return;
     }
-    fetchQuote(promoCode.trim());
+    fetchQuote(trimmed);
   };
 
   // Validation
@@ -783,7 +827,7 @@ export default function CheckoutPage() {
                   <p>{quoteError}</p>
                   <button
                     type="button"
-                    onClick={() => fetchQuote(appliedCoupon)}
+                    onClick={() => fetchQuote(appliedCouponRef.current, { force: true })}
                     className="text-rose-900 font-semibold underline hover:no-underline cursor-pointer"
                   >
                     Retry Quote
